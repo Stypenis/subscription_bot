@@ -29,6 +29,9 @@ Blogger self-service onboarding: connect a Telegram channel, set price/about tex
 ### Subscription page URL type (resolved from 01-RESEARCH.md Open Question 1)
 - **D-08:** The blogger's subscription page is a Telegram-only deep link (`t.me/<bot>?startapp=<slug>`), opened as a Mini App inside Telegram — not a standalone public webpage reachable from any browser. No static HTML fallback page is built in this phase.
 
+### Compliance/payment-link screen mandatoriness (resolved from 01-UI-SPEC.md discretion call)
+- **D-09:** The payment-link + ИНН self-attestation screen (Screen 3.5, inserted by the UI researcher between price and publish since the original prototype predates D-06/COMP-01) is always shown — no "skip this screen" action. However its fields (ИНН, checkbox, payment link) are all optional and do NOT gate the "Опубликовать" CTA — leaving them empty still proceeds to the published-confirmation screen, per D-02/D-03 (publishing is never blocked by compliance status). Incomplete state is surfaced later via a settings-screen banner.
+
 </decisions>
 
 <canonical_refs>

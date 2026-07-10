@@ -95,16 +95,16 @@ Corrects and extends the prototype's "Категория 1" and "Категор�
 | 1 | Channel picker | ONBD-01 | "Продолжить" | Reuse prototype Step 1 as-is: list of bot's already-admin channels (checkmark = connectable), "+" row "Добавить бота админом" if list is non-empty; if list is **empty** (D-05), show only the add-admin instructions block, no empty list — matches prototype's helper copy already present. |
 | 2 | About text | ONBD-02 | "Далее" | Reuse prototype Step 2 as-is: textarea, 300-char counter. |
 | 3 | Price + live preview | ONBD-03, ONBD-05 | "Далее" (**changed from prototype's "Опубликовать"**) | Reuse prototype Step 3 layout (price field defaulting to 500 ₽, preview card showing auto-populated channel name/photo). Button relabeled because publish no longer happens here — Step 3.5 now sits between price and the published-confirmation screen. |
-| 3.5 | Payment link + compliance self-attestation | COMP-01, D-06 | "Опубликовать" (primary) + "Пропустить, заполню позже" (secondary/skip) | **New screen, not in prototype.** See field spec and skip-affordance rationale below. |
+| 3.5 | Payment link + compliance self-attestation | COMP-01, D-06 | "Опубликовать" (single CTA, always enabled) | **New screen, not in prototype.** Always shown — no skip/bypass action — but fields may be left empty and the CTA still proceeds (D-02/D-03: publishing is never blocked by compliance status). See field spec below. |
 | 4 | Published confirmation | ONBD-04 | "Скопировать ссылку" | Reuse prototype Step 4 layout (success hero + link row), but the link value must render as `t.me/<bot_username>?startapp=<slug>` (**not** prototype's placeholder `bot.me/anya_fit` vanity format — that shape doesn't exist per D-08/RESEARCH.md Pattern 3). |
 | 5 | Channel settings / cabinet | PRICE-01 | "Сохранить" (on the price sub-screen) | Reuse prototype's "Категория 1.5" settings list (Цена, О себе, Ссылка на страницу rows). Add one row/banner not in the prototype: compliance status (see below). |
 | 5a | Price edit sub-screen | PRICE-01, PRICE-02 | "Сохранить" | New sub-screen (single numeric field, prefilled with current price) reached by tapping the "Цена" row. Must show the PRICE-02 trust copy below the field. |
 
 **Screen 3.5 field spec:**
-- ИНН field: numeric text input, label "ИНН", placeholder "10 или 12 цифр", inline format validation (10 or 12 digits) on blur — not calling any external registry (D-01).
-- Checkbox: "Подтверждаю, что являюсь самозанятым/ИП" — required checked state to enable the primary CTA on this screen, independent of the skip option.
-- Payment link field: text input, label "Ссылка на оплату (СБП / карта)", placeholder "Вставьте ссылку на оплату", no format validation beyond non-empty when filled (D-07) — this field alone does not gate the primary CTA.
-- **Skip affordance rationale:** D-02/D-03 establish that publishing is never blocked by compliance status — only the subscriber-facing "Оплатить" button is gated later. Since D-06 places this step inside the onboarding sequence (not deferred to Phase 2), the screen must still be *shown*, but it must not become a hard gate on ONBD-04's publish outcome. The "Пропустить, заполню позже" secondary action lets the blogger reach Screen 4 immediately; an incomplete compliance/payment-link state is then surfaced later via the settings-screen banner below. This is a Claude's-discretion resolution (not an explicit CONTEXT.md decision) — flag for confirmation during plan review.
+- ИНН field: numeric text input, label "ИНН", placeholder "10 или 12 цифр", inline format validation (10 or 12 digits) on blur — not calling any external registry (D-01). Optional — may be left empty.
+- Checkbox: "Подтверждаю, что являюсь самозанятым/ИП" — does NOT gate the primary CTA. Optional — may be left unchecked.
+- Payment link field: text input, label "Ссылка на оплату (СБП / карта)", placeholder "Вставьте ссылку на оплату", no format validation beyond non-empty when filled (D-07). Optional — may be left empty.
+- **Mandatory-screen, non-blocking-completion rationale (D-09, confirmed by user 2026-07-11):** The screen is always shown in the onboarding sequence — there is no "skip this screen" action, unlike an earlier draft of this spec. However D-02/D-03 remain in force: publishing is never blocked by compliance status. The single "Опубликовать" CTA is always enabled regardless of whether ИНН/checkbox/payment link are filled — the blogger sees the fields every time they onboard, but leaving them empty still proceeds to Screen 4. Any incomplete compliance/payment-link state is then surfaced later via the settings-screen banner below, so it isn't lost — just deferred.
 
 **Settings screen compliance banner (new, not in prototype):** If ИНН/checkbox or payment link is incomplete, show a banner/row above the settings list: Label "Приём оплат не подключён" + body "Заполните данные о самозанятости и ссылку на оплату, чтобы подписчики могли платить" + chevron leading to Screen 3.5's fields. Once complete, the row disappears (or becomes a plain settled state — no persistent nagging once done).
 
@@ -118,7 +118,6 @@ Corrects and extends the prototype's "Категория 1" and "Категор�
 | Primary CTA (Step 2) | "Далее" |
 | Primary CTA (Step 3) | "Далее" |
 | Primary CTA (Step 3.5) | "Опубликовать" |
-| Secondary CTA (Step 3.5, skip) | "Пропустить, заполню позже" |
 | Primary CTA (Step 4) | "Скопировать ссылку" |
 | Primary CTA (price edit) | "Сохранить" |
 | Empty state heading (no admin channels found, D-05) | "Каналов пока нет" |
@@ -146,19 +145,22 @@ Not applicable — no shadcn / component registry is used in this project (vanil
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: FLAG (non-blocking — see recommendations below)
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
 
-**Approval:** pending
+**Approval:** APPROVED (gsd-ui-checker, 2026-07-11)
+
+**Non-blocking recommendations (Dimension 2):** declare a focal point per primary screen (e.g., price field on Step 3, success checkmark on Step 4); add explicit accessibility fallback language for icon-only elements (back chevron, list-row checkmark, decorative header icon).
+
+**Post-approval edit (2026-07-11):** Screen 3.5's skip affordance was replaced with D-09 (mandatory-screen, non-blocking-completion) per user decision — see field spec above. This is a copy/flow correction within the already-approved dimensions (color/type/spacing unaffected); no re-verification needed.
 
 ---
 
 ## Open Items for Planner/Checker Confirmation
 
-1. **Screen 3.5 skip affordance** (Claude's discretion, not a locked CONTEXT.md decision) — confirm the "publish now, complete compliance later" UX resolution above matches product intent before planning locks it in.
-2. **Step 4 link format correction** — confirm the executor builds against `t.me/<bot_username>?startapp=<slug>` and not the prototype's placeholder `bot.me/<slug>` vanity string.
-3. Subscriber-facing screens in the same prototype file (offer, payment, cabinet, dashboard) are explicitly out of scope for this phase's UI-SPEC — they belong to Phases 2-4 and should get their own UI-SPEC when those phases run `/gsd-ui-phase`.
+1. **Step 4 link format correction** — confirm the executor builds against `t.me/<bot_username>?startapp=<slug>` and not the prototype's placeholder `bot.me/<slug>` vanity string.
+2. Subscriber-facing screens in the same prototype file (offer, payment, cabinet, dashboard) are explicitly out of scope for this phase's UI-SPEC — they belong to Phases 2-4 and should get their own UI-SPEC when those phases run `/gsd-ui-phase`.
