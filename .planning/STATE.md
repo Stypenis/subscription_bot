@@ -1,0 +1,84 @@
+---
+gsd_state_version: '1.0'
+status: planning
+progress:
+  total_phases: 4
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+---
+
+# Project State
+
+## Project Reference
+
+See: .planning/PROJECT.md (updated 2026-07-10)
+
+**Core value:** Подписчик платит — мгновенно получает доступ к закрытому каналу блогера; перестаёт платить или отменяет — доступ автоматически закрывается.
+**Current focus:** Phase 1 — Blogger Onboarding & Subscription Page
+
+## Current Position
+
+Phase: 1 of 4 (Blogger Onboarding & Subscription Page)
+Plan: 0 of TBD in current phase
+Status: Ready to plan
+Last activity: 2026-07-10 — Roadmap created from REQUIREMENTS.md and research/SUMMARY.md
+
+Progress: [░░░░░░░░░░] 0%
+
+## Performance Metrics
+
+**Velocity:**
+- Total plans completed: 0
+- Average duration: - min
+- Total execution time: 0 hours
+
+**By Phase:**
+
+| Phase | Plans | Total | Avg/Plan |
+|-------|-------|-------|----------|
+| - | - | - | - |
+
+**Recent Trend:**
+- Last 5 plans: -
+- Trend: -
+
+*Updated after each plan completion*
+
+## Accumulated Context
+
+### Decisions
+
+Decisions are logged in PROJECT.md Key Decisions table.
+Recent decisions affecting current work:
+
+- Pre-roadmap: MVP payment model uses blogger's own payment link + receipt upload, no payment-provider integration (payments_research.md supersedes earlier ЮKassa-in-app design)
+- Pre-roadmap: Platform commission is a configurable parameter, never hardcoded
+- Pre-roadmap: Manual ban/kick of a subscriber is explicitly out of scope for this MVP
+
+### Pending Todos
+
+None yet.
+
+### Blockers/Concerns
+
+- Phase 2 planning: "Мой Налог" PDF receipt format is unverified against a real sample — get one before building extraction logic (research/SUMMARY.md gap)
+- Phase 2 planning: exact file-hash dedup alone is insufficient for screenshot fraud (defeated by re-save/re-compress) — decide during discuss-phase whether to add perceptual hashing now or ship as a documented gap
+- Phase 2 planning: decide blogger manual-review UI location — bot inline buttons (research recommendation, cheaper) vs. a Mini App review queue screen
+- Phase 4 planning: RU 115-FZ banking-pattern risk applies to the platform's own monthly commission collection, not just bloggers — needs an explicit decision/fallback before this ships broadly, not purely an engineering call
+- Standing practice from Phase 2 onward: use a throwaway test bot/channel to walk through payment→access→revoke→renew before any deploy touching that code (no separate staging environment planned)
+
+## Deferred Items
+
+Items acknowledged and carried forward from previous milestone close:
+
+| Category | Item | Status | Deferred At |
+|----------|------|--------|-------------|
+| *(none — this is the first milestone)* | | | |
+
+## Session Continuity
+
+Last session: 2026-07-10
+Stopped at: ROADMAP.md and STATE.md created; REQUIREMENTS.md traceability populated
+Resume file: None

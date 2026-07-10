@@ -107,13 +107,47 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (populated during roadmap creation) | — | Pending |
+| ONBD-01 | Phase 1 | Pending |
+| ONBD-02 | Phase 1 | Pending |
+| ONBD-03 | Phase 1 | Pending |
+| ONBD-04 | Phase 1 | Pending |
+| ONBD-05 | Phase 1 | Pending |
+| COMP-01 | Phase 1 | Pending |
+| PRICE-01 | Phase 1 | Pending |
+| PRICE-02 | Phase 1 | Pending |
+| OFFER-01 | Phase 2 | Pending |
+| OFFER-02 | Phase 2 | Pending |
+| PAY-01 | Phase 2 | Pending |
+| PAY-02 | Phase 2 | Pending |
+| PAY-03 | Phase 2 | Pending |
+| PAY-04 | Phase 2 | Pending |
+| PAY-05 | Phase 2 | Pending |
+| PAY-06 | Phase 2 | Pending |
+| ACCESS-01 | Phase 2 | Pending |
+| ACCESS-02 | Phase 2 | Pending |
+| ACCESS-03 | Phase 2 | Pending |
+| RENEW-01 | Phase 3 | Pending |
+| RENEW-02 | Phase 3 | Pending |
+| RENEW-03 | Phase 3 | Pending |
+| CAB-01 | Phase 3 | Pending |
+| CAB-02 | Phase 3 | Pending |
+| CAB-03 | Phase 3 | Pending |
+| CAB-04 | Phase 3 | Pending |
+| CAB-05 | Phase 3 | Pending |
+| DASH-01 | Phase 4 | Pending |
+| DASH-02 | Phase 4 | Pending |
+| DASH-03 | Phase 4 | Pending |
+| DASH-04 | Phase 4 | Pending |
+| SUPP-01 | Phase 4 | Pending |
+| SUPP-02 | Phase 4 | Pending |
+| BILL-01 | Phase 4 | Pending |
+| BILL-02 | Phase 4 | Pending |
 
 **Coverage:**
-- v1 requirements: 30 total
-- Mapped to phases: 0
-- Unmapped: 30 ⚠️ (roadmap not yet created)
+- v1 requirements: 35 total (corrects earlier placeholder count of 30 recorded before the full list below was finalized)
+- Mapped to phases: 35
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-07-10*
-*Last updated: 2026-07-10 after initial definition*
+*Last updated: 2026-07-10 after roadmap creation (4 phases, full coverage)*
