@@ -24,6 +24,10 @@ Blogger self-service onboarding: connect a Telegram channel, set price/about tex
 
 ### Payment link entry (PRICE-adjacent, feeds Phase 2 PAY-01)
 - **D-06:** The blogger's payment link (existing self-employment payment link/QR, per `payments_research.md` §10) is entered during Phase 1 onboarding, in the same flow as channel/price/about — not deferred to Phase 2. Phase 2 (payment/verification) consumes this stored link; it does not collect it.
+- **D-07:** No format validation on the payment-link field beyond non-empty — matches `payments_research.md`'s explicit simplicity stance (§10: "не делать инструкции/кнопки под конкретные банки").
+
+### Subscription page URL type (resolved from 01-RESEARCH.md Open Question 1)
+- **D-08:** The blogger's subscription page is a Telegram-only deep link (`t.me/<bot>?startapp=<slug>`), opened as a Mini App inside Telegram — not a standalone public webpage reachable from any browser. No static HTML fallback page is built in this phase.
 
 </decisions>
 
