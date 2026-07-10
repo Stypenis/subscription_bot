@@ -1,0 +1,1 @@
+{"content":"SQLAlchemy 2.0 (latest 2.0.51) native async support pairs with FastAPI via create_async_engine/AsyncSession and asyncpg driver; one session per request, selectinload for one-to-many, joinedload for many-to-one.","source":"web","provider":"websearch","confidence":"HIGH","fetched_at":"2026-07-10T19:25:09.304Z","ttl":86400000,"kind":"docs"}

@@ -1,0 +1,1 @@
+{"content":"python-telegram-bot is more widely used overall, but aiogram (async-only since v3) is the better fit for high-concurrency/webhook async stacks and has first-class WebApp initData validation utilities built in.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-07-10T19:25:08.951Z","ttl":86400000,"kind":"web"}

@@ -1,0 +1,1 @@
+{"content":"Railway supports persistent services (web/worker) plus native Cron Jobs (min 5-minute granularity, UTC, crontab syntax) that must exit on completion. Good fit for a once-daily renewal-check script as its own Railway service.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-07-10T19:25:09.405Z","ttl":86400000,"kind":"web"}

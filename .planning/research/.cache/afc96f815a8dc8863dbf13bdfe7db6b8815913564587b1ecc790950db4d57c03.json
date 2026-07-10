@@ -1,0 +1,1 @@
+{"content":"Telegram Bot API createChatInviteLink supports member_limit and expire_date params; best practice for paid-access bots is member_limit=1 (single use) plus a short expire_date (24-48h) so links can't be shared/reused.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-07-10T19:23:02.821Z","ttl":86400000,"kind":"web"}

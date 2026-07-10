@@ -1,0 +1,1 @@
+{"content":"SQLite suits single-process/embedded or database-per-tenant isolation; Postgres is the right default when concurrent writers and relational complexity are expected. Railway offers one-click Postgres provisioning.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-07-10T19:25:09.254Z","ttl":86400000,"kind":"web"}

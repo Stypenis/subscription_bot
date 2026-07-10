@@ -1,0 +1,1 @@
+{"content":"APScheduler fits small single-process apps needing simple cron-like jobs with no broker; Celery Beat is for distributed/high-availability scale and requires a message broker (Redis/RabbitMQ) - unnecessary complexity for a single daily job.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-07-10T19:25:09.151Z","ttl":86400000,"kind":"web"}
