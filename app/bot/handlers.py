@@ -7,7 +7,10 @@ channels is this bot admin in" (01-RESEARCH.md Pattern 1). Gaps in listening
 create permanent, unrecoverable-without-a-manual-recheck gaps in D-04's list
 (Pitfall 1) — so this router must be live from the very first deploy.
 """
-from aiogram import F, Router
+from enum import Enum
+
+from aiogram import Bot, F, Router
+from aiogram.filters.callback_data import CallbackData
 from aiogram.filters.chat_member_updated import (
     ADMINISTRATOR,
     IS_NOT_MEMBER,
@@ -16,12 +19,19 @@ from aiogram.filters.chat_member_updated import (
     MEMBER,
     ChatMemberUpdatedFilter,
 )
-from aiogram.types import ChatMemberUpdated, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    CallbackQuery,
+    ChatMemberUpdated,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
 
 from app.db.models import Blogger
 from app.db.session import async_session_maker
-from app.services import channel_service, receipt_service, subscriber_service
+from app.services import channel_service, receipt_service, subscriber_service, subscription_service
 
 router = Router(name="channel_membership")
 
@@ -99,9 +109,12 @@ _PROVISIONAL_GRANT_TEMPLATE = (
 )
 
 
-async def _blogger_display_name(session, blogger_id: int) -> str:
+async def _blogger_row(session, blogger_id: int) -> Blogger | None:
     result = await session.execute(select(Blogger).where(Blogger.id == blogger_id))
-    blogger = result.scalar_one_or_none()
+    return result.scalar_one_or_none()
+
+
+def _blogger_display_name(blogger: Blogger | None) -> str:
     if blogger is None or not blogger.channel_title:
         return "канал"
     return blogger.channel_title
@@ -169,11 +182,24 @@ async def _handle_incoming_receipt(
             await message.answer(_INVALID_FILE_MESSAGE)
             return
 
-        blogger_name = await _blogger_display_name(session, subscriber.active_blogger_id)
+        blogger = await _blogger_row(session, subscriber.active_blogger_id)
+        blogger_name = _blogger_display_name(blogger)
         text, keyboard = _outcome_reply(
             outcome.outcome, outcome.price, blogger_name, outcome.invite_link
         )
         await message.answer(text, reply_markup=keyboard)
+
+        # D-01 (PAY-05): every submitted receipt is unconditionally queued
+        # for the blogger's manual review, regardless of the auto-check
+        # outcome -- a Payment row now exists for every reachable `outcome`
+        # value here (unreadable/no-target/invalid-file all returned above
+        # before a Payment was ever inserted, per receipt_service.py).
+        if blogger is not None:
+            await bot.send_message(
+                blogger.telegram_user_id,
+                _review_queue_text(message.from_user.username, outcome.price, kind),
+                reply_markup=build_review_keyboard(outcome.payment_id),
+            )
 
 
 @receipt_router.message(F.document)
@@ -190,3 +216,109 @@ async def on_receipt_photo(message: Message, bot) -> None:
     await _handle_incoming_receipt(
         message, bot, telegram_file=largest, content_type="image/jpeg", kind="screenshot"
     )
+
+
+# --- Blogger manual-review queue (D-01, PAY-05/PAY-06, RESEARCH.md Pattern 6) -
+#
+# Every queued payment reaches the blogger as an inline-button DM (sent from
+# _handle_incoming_receipt above). The callback handler MUST re-verify that
+# the clicking Telegram user (CallbackQuery.from_user.id) actually owns the
+# blogger row the payment belongs to BEFORE mutating anything -- a
+# payment_id round-tripped through Telegram is, in principle, client
+# suppliable, and is never itself proof of authorization (T-02-03-01, the
+# same IDOR lesson already fixed once in Phase 1's channel-preview
+# ownership check). Copy is the exact 02-UI-SPEC.md Bot Message Components
+# text.
+
+review_router = Router(name="payment_review")
+
+_REVIEW_KIND_LABELS = {"pdf": "PDF из «Мой налог»", "screenshot": "скриншот"}
+
+_CONFIRM_OUTCOME_MESSAGE = (
+    # UI-SPEC's copy carries a "{expiry_date}" placeholder, but Phase 2
+    # tracks no renewal/expiry data at all (that's Phase 3 scope) -- per the
+    # identical decision already made for Screen 3's Confirmed variant
+    # (02-02-SUMMARY.md/Task 3, "do not invent Phase 3 renewal data"), this
+    # DM uses a generic line instead of fabricating an expiry date.
+    "Оплата подтверждена ✅ Подписка активна."
+)
+
+_REJECT_OUTCOME_MESSAGE = (
+    "Блогер не подтвердил оплату. У вас есть 24 часа, чтобы прислать "
+    "корректный чек — иначе доступ к каналу будет закрыт. Пришлите чек "
+    "ещё раз прямо в этот чат."
+)
+
+_OWNERSHIP_DENIED_ALERT = "Не найдено или недоступно"
+
+
+class ReviewAction(str, Enum):
+    confirm = "confirm"
+    reject = "reject"
+
+
+class ReviewCallback(CallbackData, prefix="rev"):
+    action: ReviewAction
+    payment_id: int
+
+
+def build_review_keyboard(payment_id: int) -> InlineKeyboardMarkup:
+    """Exact D-01 button labels -- do not paraphrase (02-UI-SPEC.md)."""
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text="✅ Подтверждаю",
+        callback_data=ReviewCallback(action=ReviewAction.confirm, payment_id=payment_id),
+    )
+    builder.button(
+        text="❌ Не вижу оплаты",
+        callback_data=ReviewCallback(action=ReviewAction.reject, payment_id=payment_id),
+    )
+    return builder.as_markup()
+
+
+def _review_queue_text(username: str | None, price: int, kind: str) -> str:
+    handle = f"@{username}" if username else "без username"
+    kind_label = _REVIEW_KIND_LABELS.get(kind, kind)
+    return (
+        "Новый чек на проверку\n"
+        f"Подписчик: {handle}\n"
+        f"Сумма: {price} ₽\n"
+        f"Способ: {kind_label}\n\n"
+        "Сверьте с банком и подтвердите."
+    )
+
+
+async def _handle_review_action(
+    query: CallbackQuery, callback_data: ReviewCallback, bot: Bot, *, action: ReviewAction
+) -> None:
+    """Own-session-per-callback (matches _handle_incoming_receipt's
+    convention). The ownership re-check happens BEFORE any service call --
+    a mismatch never reaches confirm_payment/reject_payment (T-02-03-01)."""
+    async with async_session_maker() as session:
+        payment = await subscription_service.get_payment(session, callback_data.payment_id)
+        if payment is None or payment.blogger.telegram_user_id != query.from_user.id:
+            await bot.answer_callback_query(
+                query.id, text=_OWNERSHIP_DENIED_ALERT, show_alert=True
+            )
+            return
+
+        subscriber_telegram_id = payment.subscriber.telegram_user_id
+
+        if action == ReviewAction.confirm:
+            await subscription_service.confirm_payment(session, payment)
+            await bot.answer_callback_query(query.id, text="Подтверждено")
+            await bot.send_message(subscriber_telegram_id, _CONFIRM_OUTCOME_MESSAGE)
+        else:
+            await subscription_service.reject_payment(session, payment)
+            await bot.answer_callback_query(query.id, text="Отклонено")
+            await bot.send_message(subscriber_telegram_id, _REJECT_OUTCOME_MESSAGE)
+
+
+@review_router.callback_query(ReviewCallback.filter(F.action == ReviewAction.confirm))
+async def on_review_confirm(query: CallbackQuery, callback_data: ReviewCallback, bot: Bot) -> None:
+    await _handle_review_action(query, callback_data, bot, action=ReviewAction.confirm)
+
+
+@review_router.callback_query(ReviewCallback.filter(F.action == ReviewAction.reject))
+async def on_review_reject(query: CallbackQuery, callback_data: ReviewCallback, bot: Bot) -> None:
+    await _handle_review_action(query, callback_data, bot, action=ReviewAction.reject)

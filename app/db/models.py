@@ -18,7 +18,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
@@ -206,6 +206,17 @@ class Payment(Base):
     blogger_id: Mapped[int] = mapped_column(
         ForeignKey("bloggers.id"), nullable=False, index=True
     )
+    # Plan 03 deviation (Rule 2): the review-queue callback's mandatory
+    # ownership re-check (T-02-03-01 -- CallbackQuery.from_user.id ==
+    # payment.blogger.telegram_user_id) needs a way to load the owning
+    # Blogger row without a hand-rolled second query at every call site.
+    # lazy="selectin" issues that second SELECT as part of the original
+    # async query (not a deferred lazy-load, which would break under
+    # AsyncSession) -- no other model in this codebase declares an ORM
+    # relationship() (everything else uses explicit select()), so this is a
+    # narrow, purpose-built exception, not a project-wide pattern change.
+    blogger: Mapped["Blogger"] = relationship("Blogger", lazy="selectin", viewonly=True)
+    subscriber: Mapped["Subscriber"] = relationship("Subscriber", lazy="selectin", viewonly=True)
     # Copied from Blogger.price at creation time -- never re-read live
     # (Pattern 4, carried forward from Subscription.price_paid).
     price_snapshot: Mapped[int] = mapped_column(nullable=False)

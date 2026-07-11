@@ -13,12 +13,13 @@ from fastapi.staticfiles import StaticFiles
 from app.api.blogger import blogger_router, media_router
 from app.api.subscriber import subscriber_router
 from app.bot.bot import bot, dp
-from app.bot.handlers import receipt_router
+from app.bot.handlers import receipt_router, review_router
 from app.bot.handlers import router as channel_membership_router
 from app.config import settings
 
 dp.include_router(channel_membership_router)
 dp.include_router(receipt_router)
+dp.include_router(review_router)
 
 app = FastAPI(title="Subscription Bot")
 app.include_router(blogger_router)
