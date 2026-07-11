@@ -82,13 +82,11 @@ class BotChannelMembership(Base):
 
 
 class Subscription(Base):
-    """Minimal reserved shape for the price-snapshot guarantee (Pattern 4,
-    PRICE-02). Phase 2 owns the real payment/subscription-creation flow and
-    will extend this table (subscriber identity, status, expiry, etc.) --
-    this phase only needs enough columns to prove that a blogger price
-    change never cascades into an already-created row: price_paid is
-    copied from Blogger.price at row-creation time and never re-read from
-    the live column afterward.
+    """Extended in Phase 2 Plan 02 (ACCESS-01/02/03) with subscriber
+    identity, access status, and the specific invite link issued for this
+    subscription -- price_paid stays copied from Blogger.price at
+    row-creation time and never re-read from the live column afterward
+    (Pattern 4, PRICE-02, carried forward verbatim from Plan 01).
     """
 
     __tablename__ = "subscriptions"
@@ -97,7 +95,22 @@ class Subscription(Base):
     blogger_id: Mapped[int] = mapped_column(
         ForeignKey("bloggers.id"), nullable=False, index=True
     )
+    # Nullable for back-compat with any row reserved before a subscriber
+    # identity existed (Plan 01 predates Subscriber) -- every row created by
+    # this phase's flow always sets it.
+    subscriber_id: Mapped[int | None] = mapped_column(
+        ForeignKey("subscribers.id"), nullable=True, index=True
+    )
     price_paid: Mapped[int] = mapped_column(nullable=False)
+    # "provisional" (PAY-04 grant, review pending) | "active" (PAY-05
+    # confirmed) | "revoked" (PAY-06 terminal). Plan 03/04 add the
+    # confirmed/rejected states' full transitions; this plan only ever
+    # writes "provisional".
+    status: Mapped[str] = mapped_column(String, nullable=False, default="provisional")
+    invite_link: Mapped[str | None] = mapped_column(String, nullable=True)
+    joined_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -119,6 +132,18 @@ class Subscriber(Base):
     telegram_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     offer_accepted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    # Set whenever this subscriber successfully loads a blogger's
+    # payment-info screen (app/api/subscriber.py::payment_info) -- Plan 02
+    # deviation (Rule 2): a receipt arrives as a bare Telegram chat message
+    # with no query params (02-RESEARCH.md Hard Problem 1), so the
+    # receipt-intake bot handler has no other way to know which blogger a
+    # given receipt is for. This is a best-effort "last blogger this
+    # subscriber was about to pay" signal, not a full multi-blogger
+    # in-flight-payment tracker -- acceptable for MVP's linear
+    # Offer -> Payment -> receipt flow.
+    active_blogger_id: Mapped[int | None] = mapped_column(
+        ForeignKey("bloggers.id"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -148,4 +173,64 @@ class ChannelLink(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class Payment(Base):
+    """A single submitted receipt (PAY-02/03/04) -- always inserted exactly
+    once per received message, regardless of the auto-check outcome (Pattern
+    5: the payment is unconditionally queued for review, even when no grant
+    happened). file_bytes/file_content_type mirror
+    Blogger.channel_photo/channel_photo_content_type's bytea + content-type
+    pair (CLAUDE.md MVP storage decision).
+
+    chek_number (PDF dedup) and file_hash (screenshot dedup, D-02) are the
+    real DB-level dedup guard via the unique constraints below -- Postgres
+    allows multiple NULLs, so a screenshot's null chek_number and a PDF's
+    null file_hash never false-collide. A *duplicate* submission (the same
+    chek_number/file_hash as an already-stored Payment) is still recorded as
+    its own row, but with chek_number/file_hash left NULL -- the DB
+    constraint only ever holds the value once, on the legitimate first
+    submission; a concurrent-race duplicate that slips past the app-layer
+    pre-check hits the constraint on insert and is caught and re-classified
+    as "duplicate" by receipt_service (not an app-layer check-then-insert
+    race, RESEARCH.md Pattern 4/8).
+    """
+
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subscriber_id: Mapped[int] = mapped_column(
+        ForeignKey("subscribers.id"), nullable=False, index=True
+    )
+    blogger_id: Mapped[int] = mapped_column(
+        ForeignKey("bloggers.id"), nullable=False, index=True
+    )
+    # Copied from Blogger.price at creation time -- never re-read live
+    # (Pattern 4, carried forward from Subscription.price_paid).
+    price_snapshot: Mapped[int] = mapped_column(nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)  # "pdf" | "screenshot"
+    file_bytes: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    file_content_type: Mapped[str] = mapped_column(String, nullable=False)
+    chek_number: Mapped[str | None] = mapped_column(String, nullable=True)
+    file_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+    amount_extracted: Mapped[int | None] = mapped_column(nullable=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="pending_review")
+    # PAY-06: set when a blogger rejects or an auto-check finds a violation
+    # -- the resubmission-window state machine itself (the sweep that acts
+    # on a lapsed deadline) is Plan 03/04 scope; this plan only stores the
+    # column.
+    resubmission_deadline: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # The Telegram message's own `date` field (RESEARCH.md Pattern 3) -- the
+    # timestamp used for screenshot receipts, never EXIF/file metadata.
+    message_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("blogger_id", "chek_number", name="uq_payments_blogger_chek"),
+        UniqueConstraint("blogger_id", "file_hash", name="uq_payments_blogger_filehash"),
     )
