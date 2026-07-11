@@ -191,6 +191,58 @@
 
       <button class="cta-button" id="settings-compliance-save" type="button">Сохранить</button>
     </section>
+
+    <!-- Subscriber Screen 1 — Offer (OFFER-01, OFFER-02). Server-driven:
+         shown only when GET /api/subscriber/state returns screen=offer. -->
+    <section id="offer-section" class="hidden">
+      <div class="screen__label">Оферта</div>
+      <div class="card-white">
+        <p class="offer-body">Оформляя подписку, вы соглашаетесь с условиями доступа к закрытому каналу блогера, порядком оплаты и автоматического продления. Оплата производится напрямую по ссылке блогера; доступ к каналу открывается автоматически после проверки чека.</p>
+        <a class="offer-fulltext-link" id="offer-fulltext-link" href="#">Открыть полный текст →</a>
+      </div>
+      <button class="cta-button" id="offer-accept-button" type="button">Принимаю</button>
+    </section>
+
+    <!-- Subscriber Screen 1a — Offer full text (read-only, back returns to Screen 1) -->
+    <section id="offer-fulltext-section" class="hidden">
+      <div class="card-white">
+        <p class="offer-body">Оформляя подписку, вы соглашаетесь с условиями доступа к закрытому каналу блогера, порядком оплаты и автоматического продления. Оплата производится напрямую по ссылке блогера; доступ к каналу открывается автоматически после проверки чека.</p>
+      </div>
+    </section>
+
+    <!-- Subscriber Screen 2 — Payment instructions (PAY-01). Server-driven:
+         shown only when GET /api/subscriber/state returns screen=payment.
+         No file-upload widget here — receipt intake is a bot chat message. -->
+    <section id="payment-section" class="hidden">
+      <div id="payment-blocked" class="empty-state hidden">
+        <p class="empty-state__body">Приём оплат временно недоступен. Автор канала ещё не завершил настройку — попробуйте позже.</p>
+      </div>
+
+      <div id="payment-content" class="hidden">
+        <ul class="channel-list">
+          <li class="list-row">
+            <span class="list-row__name">Сумма</span>
+            <span class="list-row__value" id="payment-price-value">—</span>
+          </li>
+        </ul>
+
+        <a class="link-card" id="payment-link-card" href="#">
+          <div class="link-card__body">
+            <div class="link-card__title">Ссылка на оплату</div>
+            <div class="link-card__subtitle">СБП / карта</div>
+          </div>
+          <span class="link-card__chev" aria-hidden="true">&#8250;</span>
+        </a>
+
+        <ol class="instruction-list">
+          <li>Переведите <span id="payment-instruction-price">—</span> ₽ по ссылке выше</li>
+          <li>Сохраните чек — PDF из «Мой налог» или скриншот перевода</li>
+          <li>Пришлите чек прямо в этот чат с ботом — не через Mini App</li>
+        </ol>
+
+        <button class="cta-button" id="payment-cta-button" type="button">Перейти к оплате</button>
+      </div>
+    </section>
   </main>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>

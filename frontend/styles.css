@@ -493,3 +493,70 @@ html, body {
   padding: 0 var(--space-sm);
   margin-top: var(--space-xs);
 }
+
+/* Subscriber Screen 1/1a — Offer (OFFER-01/02) */
+.offer-body {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text);
+  margin: 0 0 var(--space-md) 0;
+}
+
+.offer-fulltext-link {
+  display: inline-block;
+  color: var(--color-accent);
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  text-decoration: none;
+}
+
+/* Subscriber Screen 2 — Payment instructions (PAY-01) */
+.link-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  background: var(--color-accent);
+  border-radius: 10px;
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link-card__title {
+  font-size: var(--font-body-size);
+  font-weight: 600;
+  color: #fff;
+}
+
+.link-card__subtitle {
+  font-size: var(--font-label-size);
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.8);
+  margin-top: var(--space-xs);
+}
+
+.link-card__chev {
+  color: #fff;
+  font-size: 20px;
+}
+
+.instruction-list {
+  list-style: decimal;
+  padding-left: var(--space-lg);
+  margin: 0 0 var(--space-md) 0;
+}
+
+.instruction-list li {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text);
+  margin-bottom: var(--space-sm);
+}
+
+.instruction-list li:last-child {
+  margin-bottom: 0;
+}

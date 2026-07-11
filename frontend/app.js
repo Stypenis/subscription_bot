@@ -1,10 +1,19 @@
 /**
- * Onboarding flow — Screen 1 (channel picker, ONBD-01, D-04/D-05),
+ * Onboarding flow (blogger) — Screen 1 (channel picker, ONBD-01, D-04/D-05),
  * Screen 2 (about text, ONBD-02), Screen 3 (price + live preview, ONBD-03/05),
  * Screen 3.5 (payment link + compliance self-attestation, COMP-01, D-06/D-09),
  * Screen 4 (published confirmation, ONBD-04), Screen 5 (settings/cabinet,
  * PRICE-01) with the compliance banner, Screen 5a (price edit sub-screen,
  * PRICE-01/PRICE-02).
+ *
+ * Subscriber flow (Phase 2 Plan 01) — Screen 1 (offer, OFFER-01/02),
+ * Screen 1a (offer full text), Screen 2 (payment instructions, PAY-01).
+ * Entered when the Mini App is opened with a start_param slug and the
+ * current Telegram user is NOT that slug's owner (see initApp below) — the
+ * blogger-owner keeps the onboarding/settings flow above. The gated screen
+ * is always chosen server-side by GET /api/subscriber/state; the client
+ * never decides screen=offer vs screen=payment on its own (UI-SPEC routing
+ * rule, T-02-01-02).
  *
  * Reads Telegram.WebApp.initData and sends it as the auth header on every
  * API call (X-Telegram-Init-Data — matches app/api/deps.py). Screen 3's
@@ -87,9 +96,24 @@
   var settingsPaymentLinkInput = document.getElementById("settings-payment-link-input");
   var settingsComplianceSave = document.getElementById("settings-compliance-save");
 
+  var offerSection = document.getElementById("offer-section");
+  var offerFulltextLink = document.getElementById("offer-fulltext-link");
+  var offerAcceptButton = document.getElementById("offer-accept-button");
+
+  var offerFulltextSection = document.getElementById("offer-fulltext-section");
+
+  var paymentSection = document.getElementById("payment-section");
+  var paymentBlocked = document.getElementById("payment-blocked");
+  var paymentContent = document.getElementById("payment-content");
+  var paymentPriceValue = document.getElementById("payment-price-value");
+  var paymentInstructionPrice = document.getElementById("payment-instruction-price");
+  var paymentLinkCard = document.getElementById("payment-link-card");
+  var paymentCtaButton = document.getElementById("payment-cta-button");
+
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
   var lastSettings = null;
+  var subscriberSlug = null; // blogger_slug this subscriber session is scoped to
 
   function getInitData() {
     if (tg && tg.initData) {
@@ -116,10 +140,15 @@
     settings: { title: "Настройки", subtitle: "" },
     priceEdit: { title: "Цена подписки", subtitle: "" },
     settingsCompliance: { title: "Приём оплат", subtitle: "" },
+    offer: { title: "Оферта", subtitle: "" },
+    offerFulltext: { title: "Оферта", subtitle: "Полный текст" },
+    payment: { title: "Оплата и подтверждение", subtitle: "" },
   };
 
-  // Screens with no meaningful "back" destination hide the Telegram back button.
-  var NO_BACK_SCREENS = { channels: true };
+  // Screens with no meaningful "back" destination hide the Telegram back
+  // button. offer/payment are subscriber-flow entry points — whichever one
+  // GET /api/subscriber/state names is the first screen of that session.
+  var NO_BACK_SCREENS = { channels: true, offer: true, payment: true };
 
   function hideAllSections() {
     listSection.classList.add("hidden");
@@ -131,6 +160,9 @@
     settingsSection.classList.add("hidden");
     priceEditSection.classList.add("hidden");
     settingsComplianceSection.classList.add("hidden");
+    offerSection.classList.add("hidden");
+    offerFulltextSection.classList.add("hidden");
+    paymentSection.classList.add("hidden");
   }
 
   function showScreen(name) {
@@ -179,6 +211,13 @@
         settingsAttestedCheckbox.checked = !!lastSettings.attested;
         settingsPaymentLinkInput.value = lastSettings.payment_link || "";
       }
+    } else if (name === "offer") {
+      offerSection.classList.remove("hidden");
+    } else if (name === "offerFulltext") {
+      offerFulltextSection.classList.remove("hidden");
+    } else if (name === "payment") {
+      paymentSection.classList.remove("hidden");
+      loadPaymentInfo();
     }
   }
 
@@ -195,6 +234,8 @@
       showScreen("settings");
     } else if (currentScreen === "settings" || currentScreen === "published") {
       showScreen("channels");
+    } else if (currentScreen === "offerFulltext") {
+      showScreen("offer");
     } else if (tg) {
       tg.close();
     }
@@ -631,5 +672,156 @@
     });
   }
 
-  loadChannels();
+  // --- Subscriber Screen 1/1a: Offer (OFFER-01, OFFER-02) -----------------
+
+  if (offerFulltextLink) {
+    offerFulltextLink.addEventListener("click", function (event) {
+      event.preventDefault();
+      showScreen("offerFulltext");
+    });
+  }
+
+  if (offerAcceptButton) {
+    offerAcceptButton.addEventListener("click", function () {
+      offerAcceptButton.disabled = true;
+      apiFetch("/api/subscriber/accept-offer", { method: "POST" })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function () {
+          offerAcceptButton.disabled = false;
+          // OFFER-02: acceptance is never re-shown once set. The server
+          // already recorded it — advance straight to Screen 2 rather than
+          // re-querying /state.
+          showScreen("payment");
+        })
+        .catch(function () {
+          offerAcceptButton.disabled = false;
+          if (tg && tg.showAlert) {
+            tg.showAlert("Не удалось принять оферту. Попробуйте ещё раз.");
+          }
+        });
+    });
+  }
+
+  // --- Subscriber Screen 2: Payment instructions (PAY-01) -----------------
+
+  function openPaymentLink() {
+    var link = paymentLinkCard.dataset.paymentLink;
+    if (!link) {
+      return;
+    }
+    // External browser, not an in-app webview — payment happens outside the
+    // bot's control (project's core payment constraint).
+    if (tg && tg.openLink) {
+      tg.openLink(link);
+    } else {
+      window.open(link, "_blank");
+    }
+  }
+
+  if (paymentLinkCard) {
+    paymentLinkCard.addEventListener("click", function (event) {
+      event.preventDefault();
+      openPaymentLink();
+    });
+  }
+
+  if (paymentCtaButton) {
+    paymentCtaButton.addEventListener("click", openPaymentLink);
+  }
+
+  function loadPaymentInfo() {
+    paymentContent.classList.add("hidden");
+    paymentBlocked.classList.add("hidden");
+
+    apiFetch(
+      "/api/subscriber/payment-info?blogger_slug=" + encodeURIComponent(subscriberSlug)
+    )
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        // eligible is the only authority — mirrors payments_ready (D-03,
+        // T-04-02). payment_link is only ever present when eligible is true.
+        if (!data.eligible) {
+          paymentBlocked.classList.remove("hidden");
+          return;
+        }
+        paymentPriceValue.textContent = data.price + " ₽";
+        paymentInstructionPrice.textContent = data.price;
+        paymentLinkCard.dataset.paymentLink = data.payment_link || "";
+        paymentContent.classList.remove("hidden");
+      })
+      .catch(function () {
+        paymentBlocked.classList.remove("hidden");
+      });
+  }
+
+  // --- Subscriber flow entry: server-driven routing (OFFER-01/02, T-02-01-02) ---
+
+  function loadSubscriberState() {
+    apiFetch("/api/subscriber/state?blogger_slug=" + encodeURIComponent(subscriberSlug))
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        // The client never decides the gated screen itself — it only
+        // renders whichever screen the server names.
+        showScreen(data.screen === "payment" ? "payment" : "offer");
+      })
+      .catch(function () {
+        // Network/auth failure: fall back to the offer screen rather than
+        // fabricating a client-side "already accepted" assumption.
+        showScreen("offer");
+      });
+  }
+
+  function enterSubscriberFlow(slug) {
+    subscriberSlug = slug;
+    loadSubscriberState();
+  }
+
+  // --- App entry: decide subscriber-vs-blogger context --------------------
+
+  function initApp() {
+    var startParam = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    if (!startParam) {
+      // No start_param (e.g. opened via the bot's Menu Button) — this is
+      // always the blogger's own onboarding/settings flow.
+      loadChannels();
+      return;
+    }
+
+    // A start_param slug is present. Reuse GET /api/blogger/settings'
+    // ownership resolution (resolve_own_blogger) to decide who is opening
+    // this link: 200 means the authenticated Telegram user owns this slug
+    // (the blogger revisiting their own page) and keeps the existing
+    // onboarding/settings flow; 403/404 means they don't (any other
+    // Telegram user opening the shared subscription link) and enters the
+    // gated subscriber flow instead. This never mutates data for a
+    // non-owner (resolve_own_blogger's start_param branch is read-only).
+    apiFetch("/api/blogger/settings")
+      .then(function (response) {
+        if (response.ok) {
+          loadChannels();
+        } else {
+          enterSubscriberFlow(startParam);
+        }
+      })
+      .catch(function () {
+        enterSubscriberFlow(startParam);
+      });
+  }
+
+  initApp();
 })();
