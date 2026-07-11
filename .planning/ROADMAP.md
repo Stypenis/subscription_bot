@@ -14,7 +14,7 @@ A single shared Telegram bot + Mini App takes a blogger from zero to a live, pri
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Blogger Onboarding & Subscription Page** - Blogger connects a channel, sets price/description, clears compliance, and gets a live subscription page (completed 2026-07-11)
-- [ ] **Phase 2: Subscriber Payment & Access** - Subscriber accepts the offer, pays via the blogger's link, submits a receipt, and gets automatic (provisional + reviewed) channel access
+- [x] **Phase 2: Subscriber Payment & Access** - Subscriber accepts the offer, pays via the blogger's link, submits a receipt, and gets automatic (provisional + reviewed) channel access (completed 2026-07-11)
 - [ ] **Phase 3: Subscription Lifecycle & Cabinet** - Subscriber self-manages their subscription; renewal reminders, grace period, and revocation run automatically
 - [ ] **Phase 4: Blogger Operations & Platform Billing** - Blogger sees revenue/churn dashboard and gets support messages; platform bills its own commission monthly
 
@@ -68,7 +68,7 @@ Plans:
   4. Blogger can manually approve or reject a queued payment by comparing it against their own bank; a rejected subscriber has 24 hours to resubmit a valid receipt before access is revoked.
   5. Access handling is correct at the edges: an already-joined subscriber never gets a duplicate invite link, and any failure adding a subscriber to the channel notifies the blogger instead of failing silently.
 
-**Plans**: 3/4 plans executed
+**Plans**: 4/4 plans complete
 Plans:
 **Wave 1**
 
@@ -84,7 +84,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 02-04-PLAN.md — Join-detection revoke-on-join + allowed_updates webhook fix + resubmission-lapse revoke (ACCESS-01, ACCESS-02, PAY-06)
+- [x] 02-04-PLAN.md — Join-detection revoke-on-join + allowed_updates webhook fix + resubmission-lapse revoke (ACCESS-01, ACCESS-02, PAY-06)
 
 **UI hint**: yes
 
@@ -129,6 +129,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Blogger Onboarding & Subscription Page | 4/4 | Complete   | 2026-07-11 |
-| 2. Subscriber Payment & Access | 3/4 | In Progress|  |
+| 2. Subscriber Payment & Access | 4/4 | Complete   | 2026-07-11 |
 | 3. Subscription Lifecycle & Cabinet | 0/TBD | Not started | - |
 | 4. Blogger Operations & Platform Billing | 0/TBD | Not started | - |
