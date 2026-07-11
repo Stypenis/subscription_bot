@@ -68,7 +68,24 @@ Plans:
   4. Blogger can manually approve or reject a queued payment by comparing it against their own bank; a rejected subscriber has 24 hours to resubmit a valid receipt before access is revoked.
   5. Access handling is correct at the edges: an already-joined subscriber never gets a duplicate invite link, and any failure adding a subscriber to the channel notifies the blogger instead of failing silently.
 
-**Plans**: TBD
+**Plans**: 4 plans
+Plans:
+**Wave 1**
+
+- [ ] 02-01-PLAN.md — Offer-acceptance gate + Payment-instructions screen (OFFER-01, OFFER-02, PAY-01)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 02-02-PLAN.md — Receipt intake + auto-verification + provisional channel access grant (PAY-02, PAY-03, PAY-04, ACCESS-01, ACCESS-02, ACCESS-03)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 02-03-PLAN.md — Blogger manual review inline buttons + reject→24h resubmission window (PAY-05, PAY-06)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 02-04-PLAN.md — Join-detection revoke-on-join + allowed_updates webhook fix + resubmission-lapse revoke (ACCESS-01, ACCESS-02, PAY-06)
+
 **UI hint**: yes
 
 ### Phase 3: Subscription Lifecycle & Cabinet
@@ -112,6 +129,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Blogger Onboarding & Subscription Page | 4/4 | Complete   | 2026-07-11 |
-| 2. Subscriber Payment & Access | 0/TBD | Not started | - |
+| 2. Subscriber Payment & Access | 0/4 | Not started | - |
 | 3. Subscription Lifecycle & Cabinet | 0/TBD | Not started | - |
 | 4. Blogger Operations & Platform Billing | 0/TBD | Not started | - |
