@@ -208,3 +208,123 @@ html, body {
 .hidden {
   display: none !important;
 }
+
+/* Shared white card + primary CTA (Screens 2 & 3, 01-UI-SPEC.md Color: Accent 10%) */
+.card-white {
+  background: var(--color-card);
+  border-radius: 10px;
+  padding: var(--space-md);
+  margin-bottom: var(--space-sm);
+}
+
+.cta-button {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-lg);
+  padding: var(--space-md);
+  min-height: 44px;
+  border: none;
+  border-radius: 10px;
+  background: var(--color-accent);
+  color: #fff;
+  font-family: var(--font-family);
+  font-size: var(--font-body-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cta-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.channel-row {
+  cursor: pointer;
+}
+
+.channel-row.channel-row--selected {
+  background: rgba(0, 122, 255, 0.06);
+}
+
+.channel-row__check {
+  color: var(--color-text-secondary);
+}
+
+.channel-row--selected .channel-row__check {
+  color: var(--color-success);
+}
+
+.field-error {
+  color: var(--color-destructive);
+  font-size: var(--font-label-size);
+  font-weight: 400;
+  padding: 0 var(--space-sm);
+  margin-top: calc(-1 * var(--space-sm));
+  margin-bottom: var(--space-sm);
+}
+
+/* Screen 2 — About text */
+.about-textarea {
+  width: 100%;
+  min-height: 120px;
+  border: none;
+  outline: none;
+  resize: vertical;
+  font-family: var(--font-family);
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+.char-counter {
+  text-align: right;
+  font-size: var(--font-label-size);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin-top: var(--space-xs);
+}
+
+/* Screen 3 — Price field (Display 28/600, the hero/focal point) + preview */
+.price-field {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+}
+
+.price-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-family: var(--font-family);
+  font-size: var(--font-display-size);
+  font-weight: 600;
+  color: var(--color-text);
+  min-width: 0;
+}
+
+.price-input__suffix {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.preview-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.preview-card__photo {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-bg);
+}
+
+.preview-card__title {
+  font-size: var(--font-body-size);
+  font-weight: 600;
+}

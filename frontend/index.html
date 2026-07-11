@@ -25,6 +25,7 @@
         <span class="add-admin-row__icon" aria-hidden="true">+</span>
         <span>Добавить бота админом</span>
       </button>
+      <button class="cta-button" id="channel-continue" type="button" disabled>Продолжить</button>
     </section>
 
     <!-- Empty state (D-05): no empty list, just add-admin instructions -->
@@ -33,6 +34,40 @@
       <p class="empty-state__body">
         Бот увидит канал только после того, как вы добавите его администратором — единственное ручное действие, без BotFather.
       </p>
+    </section>
+
+    <!-- Screen 2 — About text (ONBD-02) -->
+    <section id="about-section" class="hidden">
+      <div class="screen__label">О себе</div>
+      <div class="card-white">
+        <textarea
+          id="about-input"
+          class="about-textarea"
+          maxlength="300"
+          placeholder="Расскажите о себе и своём канале..."
+        ></textarea>
+        <div class="char-counter"><span id="about-counter">0</span>/300</div>
+      </div>
+      <p id="about-error" class="field-error hidden">Слишком длинный текст — сократите до 300 символов.</p>
+      <button class="cta-button" id="about-continue" type="button">Далее</button>
+    </section>
+
+    <!-- Screen 3 — Price + live preview (ONBD-03, ONBD-05) -->
+    <section id="price-section" class="hidden">
+      <div class="screen__label">Цена подписки</div>
+      <div class="card-white price-field">
+        <input id="price-input" class="price-input" type="number" min="1" step="1" value="500" inputmode="numeric" />
+        <span class="price-input__suffix">₽ / мес</span>
+      </div>
+      <p id="price-error" class="field-error hidden">Укажите цену больше 0 ₽.</p>
+
+      <div class="screen__label">Предпросмотр страницы</div>
+      <div class="card-white preview-card">
+        <img id="preview-photo" class="preview-card__photo hidden" alt="" />
+        <div class="preview-card__title" id="preview-title">Загрузка...</div>
+      </div>
+
+      <button class="cta-button" id="price-continue" type="button">Далее</button>
     </section>
   </main>
 
