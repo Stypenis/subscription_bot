@@ -34,7 +34,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. After publishing, the blogger receives a unique subscription page URL that automatically shows the channel's name/photo without manual entry.
   5. Blogger can change the subscription price at any time from their cabinet; the change applies only to new payments/renewals, never to already-paid periods.
 
-**Plans**: 2/4 plans executed
+**Plans**: 3/4 plans executed
 Plans:
 **Wave 1**
 
@@ -46,7 +46,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 01-03-PLAN.md — Payment link + ИНН self-attestation + publish to a shareable t.me deep link (ONBD-04, COMP-01 capture)
+- [x] 01-03-PLAN.md — Payment link + ИНН self-attestation + publish to a shareable t.me deep link (ONBD-04, COMP-01 capture)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -111,7 +111,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Blogger Onboarding & Subscription Page | 2/4 | In Progress|  |
+| 1. Blogger Onboarding & Subscription Page | 3/4 | In Progress|  |
 | 2. Subscriber Payment & Access | 0/TBD | Not started | - |
 | 3. Subscription Lifecycle & Cabinet | 0/TBD | Not started | - |
 | 4. Blogger Operations & Platform Billing | 0/TBD | Not started | - |
