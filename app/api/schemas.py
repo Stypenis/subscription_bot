@@ -52,3 +52,46 @@ class PublishIn(BaseModel):
 class PublishOut(BaseModel):
     page_url: str
     slug: str
+
+
+class PriceChangeIn(BaseModel):
+    """PATCH /api/blogger/price body (Plan 04, PRICE-01).
+
+    A positive number is the only server-side constraint (ASVS V5, T-04-04);
+    changing price touches ONLY Blogger.price -- PRICE-02 (no effect on
+    already-paid periods) is guaranteed by the snapshot data model, not by
+    this schema.
+    """
+
+    price: float = Field(gt=0)
+
+
+class ComplianceUpdateIn(BaseModel):
+    """PATCH /api/blogger/compliance body (Plan 04).
+
+    Mirrors PublishIn's deliberately unconstrained inn/attested/payment_link
+    shape -- these fields never block anything (D-02/D-09); the payment gate
+    is decided separately by blogger_service.can_accept_payments.
+    """
+
+    inn: str | None = Field(default=None)
+    attested: bool = False
+    payment_link: str | None = Field(default=None)
+
+
+class SettingsOut(BaseModel):
+    """GET/PATCH /api/blogger/{settings,price,compliance} response (Plan 04).
+
+    payments_ready is derived from blogger_service.can_accept_payments --
+    the single server-side source of truth for COMP-01/D-03. The client
+    receives only this boolean, never the raw compliance fields as an
+    authority it could compute its own answer from.
+    """
+
+    about: str | None
+    price: int | None
+    payment_link: str | None
+    inn: str | None
+    attested: bool
+    page_url: str | None
+    payments_ready: bool

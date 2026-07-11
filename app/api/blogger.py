@@ -8,10 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import AuthenticatedBlogger, get_current_blogger
 from app.api.schemas import (
     ChannelPreviewOut,
+    ComplianceUpdateIn,
     OnboardingDetailsIn,
     OnboardingDetailsOut,
+    PriceChangeIn,
     PublishIn,
     PublishOut,
+    SettingsOut,
 )
 from app.bot.bot import bot
 from app.db.models import Blogger, BotChannelMembership
@@ -108,6 +111,72 @@ async def publish(
             detail="Этот канал уже подключён другим блогером. Если это ошибка, напишите в поддержку.",
         ) from exc
     return PublishOut(page_url=page_url, slug=slug)
+
+
+async def _resolve_owned_blogger(
+    session: AsyncSession, auth: AuthenticatedBlogger
+) -> Blogger:
+    """Shared ownership resolution for settings/price/compliance routes
+    (Security Domain V4, Pitfall 4) -- turns blogger_service's resolution
+    errors into the HTTP-layer 403/404."""
+    try:
+        return await blogger_service.resolve_own_blogger(
+            session, auth.telegram_user_id, auth.start_param
+        )
+    except blogger_service.NoSuchBloggerError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Blogger not found"
+        ) from exc
+    except blogger_service.NotBloggerOwnerError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to act on this blogger",
+        ) from exc
+
+
+@blogger_router.get("/settings", response_model=SettingsOut)
+async def get_settings(
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SettingsOut:
+    """Settings screen (Screen 5) payload: current price/about, compliance
+    state, page URL, and the server-computed payments_ready gate (D-03)."""
+    blogger = await _resolve_owned_blogger(session, auth)
+    return SettingsOut(**blogger_service.get_settings(blogger))
+
+
+@blogger_router.patch("/price", response_model=SettingsOut)
+async def change_price(
+    payload: PriceChangeIn,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SettingsOut:
+    """Price-edit sub-screen (Screen 5a, PRICE-01). Updates ONLY
+    Blogger.price -- PRICE-02 (no effect on already-paid periods) is
+    guaranteed by the snapshot data model, not by this route."""
+    blogger = await _resolve_owned_blogger(session, auth)
+    blogger = await blogger_service.change_price(session, blogger, payload.price)
+    return SettingsOut(**blogger_service.get_settings(blogger))
+
+
+@blogger_router.patch("/compliance", response_model=SettingsOut)
+async def update_compliance(
+    payload: ComplianceUpdateIn,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SettingsOut:
+    """Settings-screen compliance banner target: lets the blogger complete
+    ИНН/attestation/payment-link after publish, so can_accept_payments
+    (D-03) can flip to True."""
+    blogger = await _resolve_owned_blogger(session, auth)
+    blogger = await blogger_service.update_compliance(
+        session,
+        blogger,
+        inn=payload.inn,
+        attested=payload.attested,
+        payment_link=payload.payment_link,
+    )
+    return SettingsOut(**blogger_service.get_settings(blogger))
 
 
 @media_router.get("/media/channel/{chat_id}")

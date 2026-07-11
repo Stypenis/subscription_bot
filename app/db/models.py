@@ -81,6 +81,28 @@ class BotChannelMembership(Base):
     )
 
 
+class Subscription(Base):
+    """Minimal reserved shape for the price-snapshot guarantee (Pattern 4,
+    PRICE-02). Phase 2 owns the real payment/subscription-creation flow and
+    will extend this table (subscriber identity, status, expiry, etc.) --
+    this phase only needs enough columns to prove that a blogger price
+    change never cascades into an already-created row: price_paid is
+    copied from Blogger.price at row-creation time and never re-read from
+    the live column afterward.
+    """
+
+    __tablename__ = "subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    blogger_id: Mapped[int] = mapped_column(
+        ForeignKey("bloggers.id"), nullable=False, index=True
+    )
+    price_paid: Mapped[int] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class ChannelLink(Base):
     """Enforces one-channel-to-one-blogger (01-RESEARCH.md Pitfall 2).
 

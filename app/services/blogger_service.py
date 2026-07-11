@@ -32,6 +32,29 @@ class ChannelAlreadyClaimedError(Exception):
         super().__init__(f"chat_id {chat_id} is already linked to another blogger")
 
 
+class NoSuchBloggerError(Exception):
+    """Raised when a request's start_param (slug) doesn't resolve to any
+    published blogger. The API layer turns this into a 404."""
+
+    def __init__(self, slug: str):
+        self.slug = slug
+        super().__init__(f"no blogger published with slug {slug!r}")
+
+
+class NotBloggerOwnerError(Exception):
+    """Raised when the authenticated Telegram user is not the owner of the
+    blogger row identified by their initData start_param (Pitfall 4): a
+    valid HMAC signature only proves this session's initData wasn't
+    tampered with -- it never proves the caller is entitled to act on the
+    blogger identified by a slug/start_param that is, by design, public
+    (anyone can share/open the same subscription-page link). The API layer
+    turns this into a 403."""
+
+    def __init__(self, slug: str):
+        self.slug = slug
+        super().__init__(f"authenticated user does not own blogger with slug {slug!r}")
+
+
 def validate_inn(inn: str | None) -> bool:
     """Format-only ИНН check (D-01): 10 or 12 digits, no external registry
     call. An empty/None value is considered valid here (nothing to flag —
@@ -55,6 +78,96 @@ async def get_or_create_blogger(session: AsyncSession, telegram_user_id: int) ->
         select(Blogger).where(Blogger.telegram_user_id == telegram_user_id)
     )
     return result.scalar_one()
+
+
+async def resolve_own_blogger(
+    session: AsyncSession, telegram_user_id: int, start_param: str | None
+) -> Blogger:
+    """Resolve the blogger row a settings/price/compliance request should
+    act on (Security Domain V4, Pitfall 4).
+
+    If the request carries a start_param -- the blogger revisiting their own
+    published t.me/<bot>?startapp=<slug> link -- that slug's owner MUST
+    match the authenticated Telegram user id; start_param presence alone is
+    never sufficient authorization, since the same public link can be
+    opened by anyone. Falls back to the caller's own blogger row
+    (self-scoped, e.g. opened via the bot's Menu Button with no
+    start_param) otherwise.
+    """
+    if start_param:
+        result = await session.execute(select(Blogger).where(Blogger.slug == start_param))
+        blogger = result.scalar_one_or_none()
+        if blogger is None:
+            raise NoSuchBloggerError(start_param)
+        if blogger.telegram_user_id != telegram_user_id:
+            raise NotBloggerOwnerError(start_param)
+        return blogger
+
+    return await get_or_create_blogger(session, telegram_user_id)
+
+
+async def change_price(session: AsyncSession, blogger: Blogger, new_price: float) -> Blogger:
+    """PRICE-01/PRICE-02: update ONLY Blogger.price. Never touches any
+    subscription/payment row -- PRICE-02 (no effect on already-paid
+    periods) is guaranteed by the price-snapshot data model (Pattern 4:
+    every subscription row copies price into its own price_paid at creation
+    time), not by this function reaching into other tables."""
+    blogger.price = int(new_price)
+    session.add(blogger)
+    await session.commit()
+    await session.refresh(blogger)
+    return blogger
+
+
+async def update_compliance(
+    session: AsyncSession,
+    blogger: Blogger,
+    *,
+    inn: str | None,
+    attested: bool,
+    payment_link: str | None,
+) -> Blogger:
+    """Update the compliance/payment fields from the settings screen (same
+    verbatim-storage, non-blocking shape as publish() -- D-01/D-06/D-07)."""
+    blogger.inn = inn or None
+    blogger.self_employed_attested = bool(attested)
+    blogger.payment_link = payment_link or None
+    session.add(blogger)
+    await session.commit()
+    await session.refresh(blogger)
+    return blogger
+
+
+def can_accept_payments(blogger: Blogger) -> bool:
+    """COMP-01/D-03 server-side payment gate -- the single source of truth
+    Phase 2 must consult before activating the "Оплатить" flow for
+    subscribers. True only once the self-employment attestation is complete
+    (ИНН present AND the checkbox confirmed). Exposed to the client only as
+    a boolean (SettingsOut.payments_ready) -- never as the authority
+    itself (T-04-02); the client cannot flip this by hiding/showing a
+    button."""
+    return bool(blogger.inn) and bool(blogger.self_employed_attested)
+
+
+def get_settings(blogger: Blogger) -> dict:
+    """Assemble the settings-screen payload (Screen 5): current price/about,
+    compliance/payment-link state (for pre-filling the compliance edit
+    fields), the live page_url, and the server-computed payments_ready
+    gate."""
+    page_url = (
+        f"https://t.me/{settings.bot_username}?startapp={blogger.slug}"
+        if blogger.slug
+        else None
+    )
+    return {
+        "about": blogger.about,
+        "price": blogger.price,
+        "payment_link": blogger.payment_link,
+        "inn": blogger.inn,
+        "attested": bool(blogger.self_employed_attested),
+        "page_url": page_url,
+        "payments_ready": can_accept_payments(blogger),
+    }
 
 
 async def save_onboarding_details(
