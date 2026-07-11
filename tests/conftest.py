@@ -36,7 +36,11 @@ from app.main import app  # noqa: E402
 
 
 def sign_init_data(
-    user_id: int, *, first_name: str = "Blogger", start_param: str | None = None
+    user_id: int,
+    *,
+    first_name: str = "Blogger",
+    start_param: str | None = None,
+    auth_date: datetime | None = None,
 ) -> str:
     """Build a validly HMAC-signed Telegram WebApp initData string.
 
@@ -45,11 +49,14 @@ def sign_init_data(
     https://core.telegram.org/bots/webapps#validating-data-received-via-the-web-app
     (also documented in 01-RESEARCH.md Pattern 3). Signed with TEST_BOT_TOKEN
     so the app under test (configured with the same token) accepts it.
+
+    `auth_date` defaults to now; pass an explicit (possibly stale) datetime to
+    test the initData freshness check in app.api.deps.
     """
     user_payload = {"id": user_id, "is_bot": False, "first_name": first_name}
     data = {
         "user": json.dumps(user_payload, separators=(",", ":")),
-        "auth_date": str(int(datetime.now(timezone.utc).timestamp())),
+        "auth_date": str(int((auth_date or datetime.now(timezone.utc)).timestamp())),
     }
     if start_param:
         data["start_param"] = start_param

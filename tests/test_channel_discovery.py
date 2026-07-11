@@ -58,6 +58,41 @@ async def test_missing_or_tampered_init_data_returns_401_and_never_touches_db(
 
 
 @pytest.mark.asyncio
+async def test_stale_init_data_is_rejected(client, valid_init_data):
+    """Security regression: initData older than the freshness window must be
+    rejected even though its HMAC signature is valid — otherwise a captured/
+    leaked initData string would remain usable forever (replay)."""
+    from datetime import timedelta
+
+    stale = valid_init_data(
+        user_id=555111222, auth_date=datetime.now(timezone.utc) - timedelta(hours=25)
+    )
+
+    response = await client.get(
+        "/api/blogger/channels", headers={"X-Telegram-Init-Data": stale}
+    )
+
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_fresh_init_data_within_window_is_accepted(client, valid_init_data):
+    """A signed initData well within the freshness window is still accepted
+    (guards against an overly aggressive freshness check)."""
+    from datetime import timedelta
+
+    fresh = valid_init_data(
+        user_id=555111333, auth_date=datetime.now(timezone.utc) - timedelta(hours=1)
+    )
+
+    response = await client.get(
+        "/api/blogger/channels", headers={"X-Telegram-Init-Data": fresh}
+    )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
 async def test_promoted_membership_appears_in_channel_list(client, valid_init_data):
     """Test C: after a my_chat_member promotion event, GET /api/blogger/channels
     (authenticated as the user who added the bot) returns that chat."""
