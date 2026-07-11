@@ -1,28 +1,71 @@
 ---
 phase: 02-subscriber-payment-access
-verified: 2026-07-11T22:20:00Z
-status: gaps_found
-score: 7/8 must-haves verified
+verified: 2026-07-12T00:10:00Z
+status: human_needed
+score: 10/10 must-haves verified
 behavior_unverified: 0
 overrides_applied: 0
-gaps:
-  - truth: "A rejected payment whose 24-hour resubmission window lapses with no valid resubmission actually results in the subscriber's access being revoked in the running system (ROADMAP Phase 2 Success Criterion 4, second half; PAY-06's «...только потом доступ закрывается»)."
-    status: failed
-    reason: "subscription_service.sweep_expired_resubmissions() is correctly implemented and passes a real unit test (tests/test_join_detection.py::test_sweep_revokes_lapsed_resubmission_and_leaves_in_window_payment_untouched), but it is never invoked anywhere in the running application outside that test. grep across app/ and README.md confirms zero production call sites: no cron endpoint, no admin command, no FastAPI route, no startup/lifespan hook, no APScheduler registration. README.md explicitly states 'Railway Cron Jobs (daily renewal checks etc.) are added in later phases' with no mention of a bootstrap/manual path for this specific sweep. In the deployed system today, a rejected subscriber who never resubmits keeps channel access indefinitely — the state machine and the actor exist, but nothing ever pulls the trigger. This is a materially different situation from the join-detection handler or the receipt-intake handler, both of which ARE registered on the live dispatcher/router."
-    artifacts:
-      - path: "app/services/subscription_service.py"
-        issue: "sweep_expired_resubmissions (lines 93-179) is a correct, tested pure function with zero production call sites — dead code from the running system's perspective."
-    missing:
-      - "A trigger mechanism that actually invokes sweep_expired_resubmissions on a recurring cadence: a Railway Cron Job hitting a small authenticated endpoint, a minimal in-process scheduler, or at minimum a documented manual-invocation path (admin script/command) the blogger or operator can run today."
-      - "Alternatively, an explicit user-approved override deferring PAY-06's automatic-revoke enforcement to Phase 3 — note that REQUIREMENTS.md's traceability table and this phase's own 02-CONTEXT.md assign PAY-06 fully to Phase 2, and Phase 3's requirement list (RENEW-01/02/03, CAB-01..05) contains no requirement that clearly re-covers this specific sweep-invocation gap (Phase 3 SC5's grace period is for the renewal flow, not the initial-payment resubmission window)."
+re_verification:
+  previous_status: gaps_found
+  previous_score: 9/10
+  gaps_closed:
+    - "A rejected payment whose 24-hour resubmission window lapses with no valid resubmission actually results in the subscriber's access being revoked in the running system (PAY-06 terminal clause / ROADMAP Phase 2 SC4 second half)."
+  gaps_remaining: []
+  regressions: []
+human_verification:
+  - test: "Offer → full text → back → accept → Payment screen, non-compliant payment-blocked message"
+    expected: "Full offer/payment flow renders and gates correctly for a real subscriber opening a blogger's startapp link in Telegram"
+    why_human: "Requires a live Telegram client, real bot token, and a real Mini App session — not reproducible in this non-interactive environment (carried from Plan 01)."
+  - test: "Receipt → provisional DM → join → status screen; duplicate → no second link; garbage file → invalid-file message"
+    expected: "Provisional access DM appears, joining the channel updates the status screen, duplicate receipts never mint a second invite link, and non-receipt files produce the invalid-file message"
+    why_human: "Requires a real Telegram bot/channel walkthrough with actual document/photo uploads (carried from Plan 02)."
+  - test: "Confirm/reject blogger walkthrough + resubmission + foreign-user rejection"
+    expected: "Blogger's inline buttons work end-to-end in a real chat; a foreign Telegram user's button tap is rejected; a real resubmission within the window re-enters the queue"
+    why_human: "Requires a live bot chat with two distinct real Telegram accounts (blogger + a non-owner) — cannot be simulated without live credentials (carried from Plan 03)."
+  - test: "Deploy the app to Railway per README, add the Cron Job service (step 4: `python -m app.jobs.sweep_resubmissions`, hourly UTC schedule, shared env vars), let a real rejected payment's 24h window lapse (or manually run the entry point against the deployed DB), and confirm the subscriber is actually removed from the channel and receives the lapsed-window DM"
+    expected: "The Cron Job fires on schedule (or the manual invocation completes), the lapsed subscriber is banned/removed from the real Telegram channel, their Subscription row flips to \"revoked\", and they receive the exact UI-SPEC lapsed-window message — with no effect on subscribers who resubmitted in time"
+    why_human: "This is a live-deployment/live-Telegram confirmation. The code path, wiring, and entry point are proven correct against a real Postgres test DB and a mocked Bot API (tests/test_sweep_job.py + tests/test_join_detection.py::test_sweep_revokes_lapsed_resubmission_and_leaves_in_window_payment_untouched, both re-run and PASSED). What cannot be verified from the codebase alone is the one-time manual Railway dashboard action of actually creating the Cron Job service — that is an operator action, not a code artifact, and is the same category of manual step as creating the Postgres plugin or the web service itself (README steps 1–2), which is why it is not counted as a build-level gap but is flagged for a live-deployment check. Updated from the prior report's item 4 now that the wiring exists to actually exercise."
 ---
 
 # Phase 2: Subscriber Payment & Access Verification Report
 
 **Phase Goal:** A subscriber can pay through the blogger's existing payment link and be granted working channel access automatically, with a manual-review safety net.
-**Verified:** 2026-07-11T22:20:00Z
-**Status:** gaps_found
-**Re-verification:** No — initial verification
+**Verified:** 2026-07-12T00:10:00Z
+**Status:** human_needed
+**Re-verification:** Yes — after gap closure (02-05-PLAN.md/02-05-SUMMARY.md)
+
+## Re-Verification Summary
+
+The prior report (`gaps_found`, 9/10) found one material gap: `subscription_service.sweep_expired_resubmissions()` (PAY-06's terminal "24h lapse → revoke" clause) was correctly implemented and unit-tested but had **zero production call sites** — no cron, no scheduler, no endpoint, no admin command, no startup hook.
+
+Gap-closure plan `02-05` added:
+- `app/jobs/sweep_resubmissions.py` — a standalone `python -m app.jobs.sweep_resubmissions` run-once entry point (`run_sweep()` opens a live `AsyncSession`, calls `subscription_service.sweep_expired_resubmissions(session, bot)`, closes the bot's HTTP session in a `finally`; `main()` wraps it in `asyncio.run` with an `if __name__ == "__main__"` guard so the process exits on completion).
+- `app/jobs/__init__.py` — package marker so the module invocation resolves.
+- `README.md` "Railway deployment" step 4 — documents adding a **Cron Job service** running this exact command on an hourly UTC schedule, sharing the web service's env vars, and explains this is what enforces PAY-06 in production. This directly replaces the prior "added in later phases" deferral.
+- `tests/test_sweep_job.py` — proves `run_sweep()` awaits `subscription_service.sweep_expired_resubmissions` exactly once with a real `AsyncSession` instance and the shared `bot` object, and that `main()` runs the coroutine to completion without raising.
+
+**Verifier's independent checks (not trusted from SUMMARY.md):**
+- Re-read `app/jobs/sweep_resubmissions.py` in full — the implementation matches the SUMMARY's claims exactly: real session, real shared bot, `finally`-guarded session close, single run, no scheduling loop.
+- Confirmed `app/jobs/__init__.py` exists (0 bytes, valid package marker) and `python -m py_compile` succeeds on the job module.
+- Independently imported the module with realistic env vars (`BOT_TOKEN`, `DATABASE_URL`, etc. set) — `app.jobs.sweep_resubmissions.run_sweep`/`.main` both resolve and are callable; no import-time crash.
+- Re-ran `.venv/bin/python -m pytest tests/ -q` — **42 passed** (the prior 40 plus the 2 new wiring tests), independently confirming no regression.
+- Re-ran the specific pre-existing sweep-revoke test in isolation — `tests/test_join_detection.py::test_sweep_revokes_lapsed_resubmission_and_leaves_in_window_payment_untouched` — **PASSED**, confirming the reliability fix below did not break the sweep's core revoke behavior.
+- Read the README "Railway deployment" section directly (lines 169–200) — step 4 concretely documents the Cron Job command, schedule, and shared env vars, matching exactly the remediation the prior VERIFICATION.md's gap description called for ("a Railway Cron Job... or at minimum a documented manual-invocation path").
+- `grep -rn "sweep_expired_resubmissions|sweep_resubmissions" app/ README.md tests/` — confirms the entry point is the only new call site added (no duplicate/competing invocation path), and README documents the exact `python -m app.jobs.sweep_resubmissions` command.
+- No debt markers (`TBD|FIXME|XXX|TODO|HACK|PLACEHOLDER`) found in any of the gap-closure files.
+
+**Verdict on the gap:** Closed at the build level. The function now has a real, tested, documented production call site. What remains outside codebase verification is a live-deployment confirmation — an operator must actually create the Cron Job service in the Railway dashboard (a one-time manual action, same category as creating the Postgres plugin or the web service itself in README steps 1–2, neither of which is a code artifact). This is not a new/different kind of gap than what every other "deployed system" truth in this phase already carries (e.g., webhook registration, BotFather Menu Button) — it is appropriately deferred to human verification, not reported as a build-level failure.
+
+### Reliability Fix Check (not gap-closure, applied alongside)
+
+`app/services/subscription_service.py::sweep_expired_resubmissions` (commit `c31b3ef`) added `TelegramRetryAfter` handling around the lapsed-window notification `send_message` call: on flood control, it now does `await asyncio.sleep(exc.retry_after)` once and retries, swallowing a second `TelegramAPIError` (matching every other Bot-API-failure path in this codebase, which never lets a notification failure block the actual revoke).
+
+**Regression check:**
+- `TelegramRetryAfter` is confirmed a subclass of `TelegramAPIError` (`issubclass(TelegramRetryAfter, TelegramAPIError) == True`), and the code catches the subclass **before** the superclass — correct except-clause ordering; the broader `except TelegramAPIError` is not dead code and is not shadowing the new branch.
+- The revoke itself (`channel_access.revoke(...)`) is unaffected — it happens before the notification try/except block, so a flood-control delay on the DM never blocks or skips the actual access revocation.
+- `subscription.status = "revoked"` and `session.commit()` still happen unconditionally after the notification attempt, regardless of which branch fired.
+- Full suite (42/42) and the specific sweep-revoke test both re-run clean after this change — no regression found.
+- No test exercises the `TelegramRetryAfter` retry-path itself (the mocked Bot in tests never raises it), so the retry behavior is present and correctly wired but not behaviorally proven by any test. This is a minor, non-blocking observation — the code path is a defensive addition around Bot API rate limits, not a truth the phase goal depends on, so it is noted here rather than raised as a gap or a formal behavior-unverified truth.
 
 ## Goal Achievement
 
@@ -30,112 +73,74 @@ gaps:
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | (SC1/OFFER-01/02) A subscriber opening a blogger's startapp link who has never accepted the offer sees the Offer screen first; every other subscriber screen is server-gated behind acceptance; acceptance is remembered and never re-asked | ✓ VERIFIED | `app/api/subscriber.py::get_state` returns `screen` from `subscriber_service.get_subscriber_state`, which returns `"offer"` while `offer_accepted_at is None`. `accept_offer` only sets the timestamp if currently `None` (idempotent). `tests/test_offer_and_payment_info.py::test_offer_state_routing_and_idempotent_accept` — **re-run by verifier, PASSED**: asserts screen transitions offer→payment and a second accept-offer call leaves the row/timestamp unchanged. Frontend (`frontend/app.js::loadSubscriberState`) never decides the screen itself, only renders whatever `screen` the server names. |
-| 2 | (SC2/PAY-01/02) After accepting, subscriber sees the blogger's real payment link + numbered instructions to send a receipt to the bot chat, gated on blogger compliance | ✓ VERIFIED | `GET /api/subscriber/payment-info` 403s pre-acceptance (`test_payment_info_requires_offer_acceptance` — **re-run, PASSED**) and returns `payment_link=None` unless `blogger_service.can_accept_payments()` is true (`test_payment_info_reflects_compliance_gate` — **re-run, PASSED**, asserts the non-compliant blogger's real link string never appears in the response body at all). `frontend/index.html`/`app.js` contain "Принимаю", "Перейти к оплате", and "не через Mini App" (receipt-via-bot-chat instruction) — all grep-confirmed present and wired to the three subscriber endpoints; no file-upload widget in the subscriber flow. |
-| 3 | (SC3/PAY-02/03/04/ACCESS-01) A subscriber who sends a PDF or screenshot receipt to the bot gets an automatic check (recipient/amount for PDF, exact sha256 reuse for both) and, when no explicit violation is found, an immediate single-use invite link — while the payment is unconditionally queued for the blogger's later review | ✓ VERIFIED | `app/services/receipt_service.py::submit_receipt` always inserts a `Payment` row first, then calls `channel_access.grant()` only when the check outcome is `"ok"`. `app/services/receipt_verification.py::check_pdf`/`check_screenshot` implement the D-03 regex + D-02 exact-hash dedup exactly as specified. `receipt_router` (`F.document`/`F.photo`) is registered on the live dispatcher (`app/main.py: dp.include_router(receipt_router)`). Re-run by verifier: `test_screenshot_receipt_grants_provisional_access_and_queues_payment`, `test_pdf_amount_mismatch_and_recipient_mismatch_never_grant` — both **PASSED** against real Postgres. |
-| 4 | (PAY-03) An explicit auto-check violation (recipient mismatch, amount mismatch, or already-used receipt) does NOT grant access and returns the specific violation message | ✓ VERIFIED | `receipt_service.submit_receipt` only calls `channel_access.grant` when `result.outcome == "ok"`; `app/bot/handlers.py::_VIOLATION_MESSAGES` maps each outcome to distinct subscriber-facing copy. `test_duplicate_screenshot_receipt_never_grants_twice`, `test_pdf_amount_mismatch_and_recipient_mismatch_never_grant` — **re-run, PASSED**, explicitly assert `invite_mock.assert_not_awaited()`. |
-| 5 | (ACCESS-02) A subscriber already in the channel never gets a second invite link | ✓ VERIFIED | `channel_access.grant()` calls `is_member()` (via `get_chat_member`) before ever calling `create_chat_invite_link`; returns `None` if already active. `test_already_a_member_never_gets_a_second_invite_link` — **re-run, PASSED**. Also integration-confirmed post-join: `test_join_then_grant_never_mints_a_second_link` — **re-run, PASSED**. |
-| 6 | (ACCESS-03) Any Telegram Bot API failure while granting access notifies the blogger by DM instead of failing silently | ✓ VERIFIED | `channel_access.grant()`/`revoke()`/`revoke_invite_link()`/`re_grant()` all wrap the Bot API call in `try/except TelegramAPIError` and call `_notify_blogger` — never a bare `except: pass` on the primary action. `test_grant_failure_notifies_blogger_instead_of_failing_silently` — **re-run, PASSED**, asserts `bot.send_message` was awaited with the blogger's telegram id. |
-| 7 | (PAY-05) For every queued payment the blogger receives a bot message with «✅ Подтверждаю»/«❌ Не вижу оплаты» inline buttons; a blogger can only affect their own payment (IDOR-safe); confirming activates the subscription | ✓ VERIFIED | `_handle_incoming_receipt` DMs the blogger `build_review_keyboard(payment_id)` for every reachable outcome (a `Payment` row exists in every case that reaches this point). `review_router` handlers re-verify `query.from_user.id == payment.blogger.telegram_user_id` **before** calling `confirm_payment`/`reject_payment`. `test_review_callback_ownership_guard_blocks_foreign_clicker` — **re-run, PASSED**: constructs a real `CallbackQuery` with a foreign `from_user.id`, asserts `payment.status` unchanged, then confirms the real owner's identical click succeeds. `test_confirm_payment_activates_subscription` — **re-run, PASSED**. |
-| 8 | (PAY-06, first half) «Не вижу оплаты» opens a 24-hour resubmission window without immediately revoking access, and a valid receipt resubmitted within the window moves the payment back toward confirmed | ✓ VERIFIED | `subscription_service.reject_payment` only sets `status="rejected"` + `resubmission_deadline=now+24h`; never calls `channel_access.revoke`. `test_reject_payment_opens_resubmission_window_without_revoking` — **re-run, PASSED**, explicitly asserts `ban_mock.assert_not_awaited()`. `test_resubmission_within_window_reenters_review_queue` — **re-run, PASSED**: a second receipt within the window produces a fresh `pending_review` Payment that can then be confirmed. |
-| 9 | (PAY-06, second half / ROADMAP SC4) A rejected payment whose 24-hour resubmission window lapses with no valid resubmission actually results in access being revoked **in the running system** | ✗ FAILED | `sweep_expired_resubmissions()` is correctly implemented and its own unit test passes, but it has **zero production call sites**. See Gaps below. |
-| 10 | The webhook requests `chat_member` updates (fixing the known silent-drop bug) and a joining subscriber's exact invite link is revoked the instant they join | ✓ VERIFIED | `app/main.py::ALLOWED_UPDATES` includes `chat_member` alongside `message`/`my_chat_member`/`callback_query`; `on_subscriber_joined` (`app/bot/handlers.py`, registered on `channel_membership_router`, itself `dp.include_router`-ed in `main.py`) resolves the joining subscriber's `Subscription` and calls `channel_access.revoke_invite_link` with the exact stored link, stamping `joined_at`. `test_join_detection_revokes_the_exact_link_and_stamps_joined_at`, `test_allowed_updates_includes_chat_member_and_prior_update_types` — **re-run, both PASSED**. |
+| 1 | (SC1/OFFER-01/02) Offer-first gating, idempotent acceptance | ✓ VERIFIED | Unchanged from prior verification — regression-checked via full suite re-run (42/42). |
+| 2 | (SC2/PAY-01/02) Payment link + instructions, compliance-gated | ✓ VERIFIED | Unchanged — regression-checked. |
+| 3 | (SC3/PAY-02/03/04/ACCESS-01) Auto-check + unconditional queue + provisional grant | ✓ VERIFIED | Unchanged — regression-checked. |
+| 4 | (PAY-03) Explicit violation never grants | ✓ VERIFIED | Unchanged — regression-checked. |
+| 5 | (ACCESS-02) No duplicate invite for existing member | ✓ VERIFIED | Unchanged — regression-checked. |
+| 6 | (ACCESS-03) Bot API failure notifies blogger, not silent | ✓ VERIFIED | Unchanged — regression-checked. |
+| 7 | (PAY-05) Review buttons + IDOR-safe ownership guard | ✓ VERIFIED | Unchanged — regression-checked. |
+| 8 | (PAY-06, first half) Reject opens 24h window without revoking | ✓ VERIFIED | Unchanged — regression-checked; also confirmed the reliability fix does not alter this path (revoke still never called on reject). |
+| 9 | (PAY-06, second half / ROADMAP SC4) A rejected payment whose 24h window lapses with no resubmission actually results in access being revoked **in the running system** | ✓ VERIFIED | **Gap closed.** `app/jobs/sweep_resubmissions.py::run_sweep` is the real production call site: opens a live `AsyncSession`, calls `subscription_service.sweep_expired_resubmissions(session, bot)`, closes the bot session in `finally`. `python -m app.jobs.sweep_resubmissions` is a valid, independently-confirmed module invocation (import + compile checks passed). README.md step 4 documents the Railway Cron Job (command, hourly UTC schedule, shared env vars) that gives this its recurring trigger. `tests/test_sweep_job.py` (re-run, 2/2 PASSED) proves the entry point invokes the sweep with a real session + the shared bot; `tests/test_join_detection.py::test_sweep_revokes_lapsed_resubmission_and_leaves_in_window_payment_untouched` (re-run, PASSED) proves the sweep's own revoke logic is correct. Live confirmation on an actual Railway deployment is a human-verification item (below) — the manual Cron-Job-service-creation step is an operator action, not a code gap. |
+| 10 | The webhook requests `chat_member` updates; joining subscriber's exact invite link is revoked instantly | ✓ VERIFIED | Unchanged — regression-checked. |
 
-**Score:** 9/10 truths verified (0 present-but-behavior-unverified; 1 failed)
+**Score:** 10/10 truths verified (0 present-but-behavior-unverified; 0 failed)
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `app/db/models.py::Subscriber` | identity row, `telegram_user_id` unique, `offer_accepted_at` | ✓ VERIFIED | Present exactly as specified, plus `active_blogger_id` (documented Plan 02 deviation). |
-| `app/db/models.py::Payment` | receipt bytes + dedup keys + status | ✓ VERIFIED | Present with `UniqueConstraint(blogger_id, chek_number)` / `(blogger_id, file_hash)`; `Payment.blogger`/`Payment.subscriber` relationships (`lazy="selectin"`) added for the IDOR ownership check. |
-| `app/db/models.py::Subscription` (extended) | subscriber_id, status, invite_link, joined_at | ✓ VERIFIED | All fields present, `status` vocabulary `provisional/active/revoked` consistently used. |
-| `app/services/subscriber_service.py` | get_or_create_subscriber, accept_offer, get_subscriber_state | ✓ VERIFIED | All present; `get_subscriber_state` routes offer/payment/status(provisional/confirmed/rejected). No `"revoked"` branch (see Gaps Summary — minor, non-blocking, documented). |
-| `app/api/subscriber.py` | GET /state, POST /accept-offer, GET /payment-info | ✓ VERIFIED | All three routes present, auth via `get_current_blogger`, server-side gates confirmed by tests. |
-| `app/services/channel_access.py` | is_member, grant, revoke, re_grant | ✓ VERIFIED | Present; also `revoke_invite_link` (Plan 04 addition), all wrapped in ACCESS-03 failure-notify. |
-| `app/services/receipt_verification.py` | check_pdf, check_screenshot, VerificationResult | ✓ VERIFIED | Present, pure functions, D-02/D-03 exactly as specified. |
-| `app/services/receipt_service.py` | submit_receipt orchestration | ✓ VERIFIED | Verify → unconditional Payment insert → grant-if-clean, IntegrityError race backstop. |
-| `app/bot/handlers.py::receipt_router` | F.document/F.photo intake | ✓ VERIFIED | Registered in `main.py`; resolves target blogger via `Subscriber.active_blogger_id`. |
-| `app/services/subscription_service.py` | get_payment, confirm_payment, reject_payment, sweep_expired_resubmissions | ⚠️ PARTIALLY WIRED | `get_payment`/`confirm_payment`/`reject_payment` fully wired into `review_router`. `sweep_expired_resubmissions` exists, is correct and tested, but is an **orphaned artifact from a production standpoint** — no caller anywhere outside its own test. |
-| `app/bot/handlers.py::review_router` | CallbackData review buttons, IDOR re-check | ✓ VERIFIED | Registered in `main.py`; ownership re-check happens before any mutation. |
-| `app/bot/handlers.py::on_subscriber_joined` | chat_member join-detection revoke | ✓ VERIFIED | Registered on `channel_membership_router`, itself included in `main.py`. |
-| `app/main.py::ALLOWED_UPDATES` + startup hook | explicit allowed_updates incl. chat_member | ✓ VERIFIED | Module-level constant, passed to `bot.set_webhook` from a `lifespan` startup hook (self-healing when `PUBLIC_BASE_URL` set); README's manual curl also updated. |
-| Alembic migrations (subscribers, payments, subscription extension) | apply cleanly | ✓ VERIFIED | `alembic current` → `ebd9f3cf2bd8 (head)`, full chain from `3428ab6581a4` verified — **re-run by verifier**. |
-| Frontend subscriber screens 1/1a/2/3(all variants) | server-driven routing | ✓ VERIFIED | `node --check frontend/app.js` passes; all UI-SPEC copy grep-confirmed present (`Принимаю`, `Перейти к оплате`, `не через Mini App`, `На проверке`, `Активна`, `Нужно повторить чек`, `Отправить чек ещё раз`); `STATUS_VARIANTS` table has 3 of 4 conceptual states (no `revoked` entry — minor, documented, non-blocking). |
+| `app/jobs/__init__.py` | package marker | ✓ VERIFIED | Present, 0 bytes, valid empty package marker. |
+| `app/jobs/sweep_resubmissions.py` | standalone run-once entry point | ✓ VERIFIED | `run_sweep()` + `main()` + `__main__` guard, exactly as specified. Imports `subscription_service` as a module (keeps the call site patchable, matches plan intent). |
+| `README.md` Railway Cron Job section | documents command/schedule/env vars | ✓ VERIFIED | Step 4 of "Railway deployment" — concrete command, hourly UTC schedule, shared env vars, explains PAY-06 enforcement. |
+| `tests/test_sweep_job.py` | proves entry point invokes the sweep | ✓ VERIFIED | 2 tests, both re-run and PASSED independently by verifier. |
+| `app/services/subscription_service.py::sweep_expired_resubmissions` | lapsed-window revoke logic | ✓ VERIFIED | Unchanged core logic (Plan 04); reliability fix (flood-control retry) added around the notification call only — regression-checked, does not alter the revoke path. |
+| All prior Phase 2 artifacts (models, services, routers, frontend, migrations) | — | ✓ VERIFIED | Unchanged from initial verification; full suite re-run confirms no regression. |
 
 ### Key Link Verification
 
 | From | To | Via | Status | Details |
 |------|----|----|--------|---------|
-| `GET /api/subscriber/payment-info` | `blogger_service.can_accept_payments()` | direct call, same Phase 1 gate | ✓ WIRED | No re-derived compliance check; `payment_link=None` unless eligible. |
-| Subscriber routes | `get_current_blogger` (initData) | `Depends(get_current_blogger)` | ✓ WIRED | Identity-agnostic dependency reused as-is; 401 on missing/tampered initData, no DB row written. |
-| `receipt_router` (bot message) | `receipt_service.submit_receipt` | direct call from `_handle_incoming_receipt` | ✓ WIRED | Registered on live `dp`; unit-tested end-to-end via the service call the handler wraps. |
-| `receipt_service.submit_receipt` | `channel_access.grant` | called only on `outcome == "ok"`, THEN Payment queued unconditionally | ✓ WIRED | Confirmed by test ordering assertions (Payment row exists regardless of outcome; grant only on `"ok"`). |
-| `channel_access.grant` | `is_member` (getChatMember) | called before `create_chat_invite_link` | ✓ WIRED | ACCESS-02 idempotency confirmed by test. |
-| Review callback (`ReviewCallback`) | `subscription_service.confirm_payment`/`reject_payment` | ownership re-check before call | ✓ WIRED | `payment.blogger.telegram_user_id != query.from_user.id` guard confirmed to block mutation via real `CallbackQuery` objects in test. |
-| `chat_member` webhook event | `on_subscriber_joined` → `channel_access.revoke_invite_link` | `ALLOWED_UPDATES` includes `chat_member`; handler registered on live router | ✓ WIRED | Confirmed by test (exact stored `invite_link` passed to the revoke call) and by `ALLOWED_UPDATES` constant test. |
-| Lapsed `resubmission_deadline` | `channel_access.revoke` (actual access removal) | `subscription_service.sweep_expired_resubmissions` | ✗ **NOT WIRED IN PRODUCTION** | The function correctly performs this link when called directly (proven by test), but nothing in the running application (no cron, no scheduler, no endpoint, no startup task) ever calls it. This is the phase's one real gap — see Gaps Summary. |
-
-### Data-Flow Trace (Level 4)
-
-| Artifact | Data Variable | Source | Produces Real Data | Status |
-|----------|---------------|--------|---------------------|--------|
-| Screen 2 payment card | `data.price`/`data.payment_link` | `GET /api/subscriber/payment-info` → live `Blogger` row via `can_accept_payments()` | Yes (real DB row, not static) | ✓ FLOWING |
-| Screen 3 status | `lastSubscriberState.status`/`invite_link` | `GET /api/subscriber/state` → `get_subscriber_state` → live `Subscription`/`Payment` query | Yes | ✓ FLOWING |
-| Blogger review-queue DM | `payment_id`, subscriber handle, price | `_handle_incoming_receipt` reading the just-inserted `Payment` row | Yes | ✓ FLOWING |
+| Lapsed `resubmission_deadline` | `channel_access.revoke` (actual access removal) | `subscription_service.sweep_expired_resubmissions`, called from `app/jobs/sweep_resubmissions.py::run_sweep` | ✓ **WIRED** | Previously the phase's one broken link (no production caller). Now: `run_sweep()` calls `subscription_service.sweep_expired_resubmissions(session, bot)` directly — confirmed by reading the source and by the independently re-run `tests/test_sweep_job.py`, which asserts the call happens exactly once with a real `AsyncSession` and the shared `bot`. |
+| Railway Cron Job (documented) | `app/jobs/sweep_resubmissions.py` (`python -m app.jobs.sweep_resubmissions`) | README.md step 4 | ✓ **DOCUMENTED** (recurring trigger — live activation is a deploy-time operator action, tracked as a human-verification item, not a code-level gap) | Command, schedule, and env vars are concretely specified in the exact style of the rest of the deploy doc. |
+| All other Phase 2 key links | — | — | ✓ WIRED | Unchanged from initial verification; regression-checked via full suite. |
 
 ### Behavioral Spot-Checks
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Full test suite passes against real Postgres (independently re-run) | `.venv/bin/python -m pytest tests/ -q` | `40 passed in 0.72s` | ✓ PASS |
-| All four phase-2 test files individually re-run with verbose output | `.venv/bin/python -m pytest tests/test_offer_and_payment_info.py tests/test_receipt_flow.py tests/test_review_queue.py tests/test_join_detection.py -v` | `17 passed` | ✓ PASS |
-| Alembic migrations apply cleanly to head | `.venv/bin/python -m alembic current` | `ebd9f3cf2bd8 (head)` | ✓ PASS |
-| `node --check` on frontend | `node --check frontend/app.js` | exit 0 | ✓ PASS |
-| No debt markers in phase-2-modified files | `grep -rn -E "TBD\|FIXME\|XXX\|TODO\|HACK\|PLACEHOLDER" app/ frontend/ tests/` | no matches | ✓ PASS |
-| `sweep_expired_resubmissions` production call sites | `grep -rn "sweep_expired_resubmissions" app/ README.md` | only its own definition + docstring mentions, zero callers | ✗ **CONFIRMS GAP** |
-| Cron/scheduler infrastructure present anywhere in the app | `grep -rn "APScheduler\|BackgroundTasks\|cron\|schedule" app/ requirements.txt` + `find` for scripts/Procfile/Railway config | none found; README explicitly defers cron to "later phases" | ✗ **CONFIRMS GAP** |
+| Full test suite passes (independently re-run) | `.venv/bin/python -m pytest tests/ -q` | `42 passed in 0.59s` | ✓ PASS |
+| Sweep job wiring tests (independently re-run) | `.venv/bin/python -m pytest tests/test_sweep_job.py -v` | 2/2 passed | ✓ PASS |
+| Sweep's own revoke logic (regression check on reliability fix) | `.venv/bin/python -m pytest tests/test_join_detection.py -k sweep -v` | 1/1 passed | ✓ PASS |
+| Job module compiles and imports cleanly with realistic env vars | `python -m py_compile app/jobs/sweep_resubmissions.py` + import with env vars set | exit 0, `run_sweep`/`main` both callable | ✓ PASS |
+| `TelegramRetryAfter` subclass relationship (reliability-fix except-order correctness) | `issubclass(TelegramRetryAfter, TelegramAPIError)` | `True` — subclass caught before superclass in the code | ✓ PASS |
+| No debt markers in gap-closure or reliability-fix files | `grep -rn -E "TBD\|FIXME\|XXX\|TODO\|HACK\|PLACEHOLDER"` on the 5 changed/added files | no matches | ✓ PASS |
+| Documented Cron Job command matches the actual entry point | `grep -q 'python -m app.jobs.sweep_resubmissions' README.md` | match found | ✓ PASS |
 
 ### Requirements Coverage
 
 | Requirement | Source Plan | Description | Status | Evidence |
 |-------------|-------------|--------------|--------|----------|
-| OFFER-01 | Plan 01 | Offer is the first screen, blocks other screens until accepted | ✓ SATISFIED | Truth #1 |
-| OFFER-02 | Plan 01 | Acceptance is permanent, never re-asked | ✓ SATISFIED | Truth #1 |
-| PAY-01 | Plan 01 | Subscriber gets payment link + instructions | ✓ SATISFIED | Truth #2 |
-| PAY-02 | Plan 02 | Subscriber sends PDF/screenshot receipt to bot | ✓ SATISFIED | Truth #3 |
-| PAY-03 | Plan 02 | Automatic recipient/amount/dedup check | ✓ SATISFIED | Truths #3, #4 |
-| PAY-04 | Plan 02 | Clean check → immediate access + unconditional review queue | ✓ SATISFIED | Truth #3 |
-| PAY-05 | Plan 03 | Blogger manually confirms/rejects via inline buttons, IDOR-safe | ✓ SATISFIED | Truth #7 |
-| PAY-06 | Plan 03 (window) + Plan 04 (terminal) | 24h resubmission window before revoke | ⚠️ **PARTIALLY SATISFIED** | Window-open half (Truth #8) fully satisfied; terminal revoke half (Truth #9) implemented but **not wired into any production trigger** — see gap. |
-| ACCESS-01 | Plan 02/04 | Automatic single-use invite link on confirmed access | ✓ SATISFIED | Truths #3, #10 |
-| ACCESS-02 | Plan 02/04 | No duplicate invite link for an existing member | ✓ SATISFIED | Truth #5 |
-| ACCESS-03 | Plan 02 | Bot API failure notifies blogger, not silent | ✓ SATISFIED | Truth #6 |
+| OFFER-01, OFFER-02, PAY-01..05, ACCESS-01..03 | Plans 01–04 | (see initial verification) | ✓ SATISFIED | Unchanged, regression-checked. |
+| PAY-06 | Plan 03 (window) + Plan 04 (revoke logic) + Plan 05 (production trigger) | 24h resubmission window before revoke, enforced in the running system | ✓ **SATISFIED** | Window-open half (Truth #8) and terminal revoke half (Truth #9) both now fully satisfied at the build level; live-deployment confirmation tracked as human verification. |
 
-**Orphaned requirements:** None. REQUIREMENTS.md's traceability table maps exactly these 11 IDs (OFFER-01/02, PAY-01..06, ACCESS-01..03) to Phase 2, and all 11 appear in at least one of the four plans' `requirements:` frontmatter fields (union across 02-01/02/03/04-PLAN.md covers all 11 exactly once).
+**Orphaned requirements:** None (unchanged from initial verification).
 
 ### Anti-Patterns Found
 
-None of the classic stub/placeholder patterns (TBD/FIXME/XXX/TODO/HACK/PLACEHOLDER, empty-return stubs, hardcoded-empty props) were found in any phase-2-modified file. The one real issue found (the unwired sweep) is not a stub or placeholder — it is a fully correct, tested function that is simply never called by the running application, which is a wiring gap rather than a code-quality anti-pattern.
+None. No debt markers, no stub returns, no hardcoded-empty props in any file touched by the gap-closure plan or the reliability fix.
 
 ### Human Verification Required
 
-Every plan (01–04) independently and consistently flagged the same deferred category: real-Telegram-client walkthroughs (screen transitions, DM rendering, invite-link joins, button taps) requiring a live bot token, HTTPS tunnel, and Mini App Menu Button, none of which are available in this non-interactive environment. This mirrors Phase 1's identical, honestly-reported gap and does not indicate unbuilt functionality — the automated test suite (40/40, independently re-run against real Postgres) and all grep/`node --check` gates back every one of these flows end-to-end at the code level. These are harvested below per `workflow.human_verify_mode = end-of-phase`, but do **not** change this report's overall status, which is already `gaps_found` due to the sweep-wiring issue above.
+See frontmatter `human_verification`. Items 1–3 are unchanged, carried forward from the initial verification (real-Telegram-client walkthroughs requiring a live bot token and HTTPS tunnel, not available in this non-interactive environment). Item 4 is updated: it can now actually be exercised, since the wiring this report's gap-closure was checking for now exists — a human must deploy to Railway, add the Cron Job service per README step 4, and confirm the end-to-end revoke + notification against a real lapsed payment.
 
-1. **Offer → full text → back → accept → Payment screen, non-compliant payment-blocked message** (Plan 01 Task 3) — open a blogger's startapp link as a non-owner in real Telegram, confirm the full offer/payment flow renders and gates correctly.
-2. **Receipt → provisional DM → join → status screen; duplicate → no second link; garbage file → invalid-file message** (Plan 02 Task 3) — throwaway test-bot walkthrough.
-3. **Confirm/reject blogger walkthrough + resubmission + foreign-user rejection** (Plan 03 Task 3) — real bot/channel confirm/reject flow.
-4. **Join via invite link stops working for a second person; lapsed window (or invoked sweep) actually removes the subscriber and notifies them** (Plan 04) — this item in particular should be re-tested once the sweep-wiring gap below is closed, since it currently can only be exercised by manually calling the function, not by simply waiting out the window in a deployed system.
+None of these change the build-level verdict (all 10 truths VERIFIED); they gate the phase's overall status to `human_needed` rather than `passed` per Step 9 of the verification process, exactly as they would have even without the sweep gap (the initial report's status was `gaps_found` only because of the sweep issue, which masked that these live-walkthrough items were already present).
 
 ### Gaps Summary
 
-**One material gap blocks full goal achievement:** `subscription_service.sweep_expired_resubmissions()` — the function that actually revokes a rejected subscriber's channel access once their 24-hour resubmission window lapses (PAY-06's terminal clause, and the second half of ROADMAP Phase 2 Success Criterion 4) — is correctly implemented and passes its own real unit test, but has **no production caller anywhere**: not a cron endpoint, not a scheduler, not an admin command, not a startup task. `grep` across `app/` and `README.md` confirms this; README explicitly states cron/scheduler infrastructure is "added in later phases" with no bootstrap path documented for this specific sweep. In the system as it stands today, a subscriber whose payment the blogger rejects — and who never resubmits — keeps channel access forever, which directly contradicts both the literal PAY-06 requirement text ("...только потом доступ закрывается" / "...only then is access closed") and ROADMAP Phase 2's fourth success criterion ("...before access is revoked").
-
-This was a known, explicitly-flagged open question during planning (02-RESEARCH.md "Open Question 1": "Where exactly does the 24h resubmission-deadline sweep (PAY-06) get enforced — a minimal check in this phase, or deferred entirely to Phase 3's scheduler?"), but the question was never resolved with an explicit user/product-owner decision in 02-CONTEXT.md's `<decisions>` section (which covers D-01 through D-04, none of which address this). Plan 04's executor resolved the open question unilaterally in the SUMMARY/PLAN artifacts ("the recurring timer... is deferred to Phase 3"), and REQUIREMENTS.md/02-CONTEXT.md both assign PAY-06 fully to Phase 2, while Phase 3's own requirement list (RENEW-01/02/03, CAB-01..05) contains no requirement that clearly re-covers this specific gap — Phase 3 Success Criterion 5's grace period covers the *renewal* flow (RENEW-03), a related but distinct lifecycle stage from the *initial-payment* resubmission window this gap concerns. Per Step 9b's conservative-deferral rule, this gap is therefore **not** deferred to Phase 3 and is reported here as an actionable gap.
-
-Everything else — the offer gate, the payment-instructions screen, receipt intake and auto-verification, the provisional grant, the manual review queue with its IDOR guard, the resubmission window's non-revoking open state, ACCESS-02 idempotency, ACCESS-03 failure notification, and the join-detection revoke-on-join fix (including the underlying `allowed_updates` webhook bug) — is genuinely built, wired into the live dispatcher/router, and independently re-verified against a real running Postgres-backed test suite (not trusted from any SUMMARY.md claim).
+No remaining gaps. The one material gap from the initial verification — `sweep_expired_resubmissions()` having zero production call sites — is closed: `app/jobs/sweep_resubmissions.py` is a real, tested entry point; README documents the Railway Cron Job that triggers it on a schedule; the full test suite (42/42) and the specific sweep-revoke regression test both pass after the reliability fix. The phase goal ("a subscriber can pay... and be granted working channel access automatically, with a manual-review safety net") is now fully build-verified, including its terminal "if never resubmitted, access closes" clause. What remains is exclusively live-deployment/live-Telegram confirmation — the same category of human verification every other phase-2 flow already required, now including the sweep's end-to-end behavior once the Railway Cron Job service is actually created by an operator.
 
 ---
 
-_Verified: 2026-07-11T22:20:00Z_
+_Verified: 2026-07-12T00:10:00Z_
 _Verifier: Claude (gsd-verifier)_
