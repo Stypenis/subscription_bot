@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Подключение канала</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="miniapp-bar">
+    <button class="miniapp-bar__back" id="back-button" type="button" aria-label="Назад">&#8249;</button>
+    <div class="miniapp-bar__titles">
+      <div class="miniapp-bar__title" id="header-title">Подключение канала</div>
+      <div class="miniapp-bar__subtitle" id="header-subtitle">Шаг 1 из 4</div>
+    </div>
+    <div class="miniapp-bar__icon" aria-hidden="true">&#9679;</div>
+  </header>
+
+  <main class="screen">
+    <!-- Non-empty state: list of bot's already-admin channels + "add another" row -->
+    <section id="channel-list-section" class="hidden">
+      <div class="screen__label">Ваши каналы</div>
+      <ul class="channel-list" id="channel-list" role="list"></ul>
+      <button class="add-admin-row" id="add-admin-row" type="button">
+        <span class="add-admin-row__icon" aria-hidden="true">+</span>
+        <span>Добавить бота админом</span>
+      </button>
+    </section>
+
+    <!-- Empty state (D-05): no empty list, just add-admin instructions -->
+    <section id="empty-state-section" class="empty-state hidden">
+      <h1 class="empty-state__heading">Каналов пока нет</h1>
+      <p class="empty-state__body">
+        Бот увидит канал только после того, как вы добавите его администратором — единственное ручное действие, без BotFather.
+      </p>
+    </section>
+  </main>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

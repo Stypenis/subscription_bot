@@ -1,0 +1,188 @@
+# Subscription Bot
+
+Единый Telegram-бот платных подписок для блогеров. Подписчик платит — мгновенно
+получает доступ к закрытому каналу блогера; перестаёт платить или отменяет —
+доступ автоматически закрывается. Блогер подключает канал за пару шагов и
+получает готовую подписную страницу (Mini App) с автоматической выдачей/отзывом
+доступа.
+
+This repo currently implements Phase 1 Plan 01 — the **Walking Skeleton**:
+a blogger adds the bot as channel admin, opens the Mini App, and sees that
+channel in a list (or add-admin instructions if the list is empty). See
+`.planning/phases/01-blogger-onboarding-subscription-page/SKELETON.md` for
+the full architectural contract.
+
+## Stack
+
+Python 3.12 · aiogram 3.29.1 (webhook mode) · FastAPI 0.139.0 · Uvicorn
+(single worker) · PostgreSQL 16 + SQLAlchemy 2.0 async + asyncpg · Alembic ·
+vanilla HTML/CSS/JS + `telegram-web-app.js` (no frontend framework/build step).
+
+One process serves the Telegram webhook, the Mini App JSON API, and the Mini
+App's static frontend — same-origin, no CORS.
+
+## Local development
+
+### 1. Python 3.12 environment
+
+The system default Python may be a newer release; this project targets 3.12
+specifically (see `.claude/CLAUDE.md`). On macOS with Homebrew:
+
+```bash
+brew install python@3.12
+/opt/homebrew/bin/python3.12 -m venv .venv
+source .venv/bin/activate
+python --version   # should print 3.12.x
+```
+
+### 2. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Postgres (local dev)
+
+Run Postgres 16 via Docker (no local server required):
+
+```bash
+docker run -d --name subscription_bot_pg \
+  -e POSTGRES_USER=subbot -e POSTGRES_PASSWORD=subbot -e POSTGRES_DB=subbot \
+  -p 5432:5432 postgres:16
+
+docker exec subscription_bot_pg psql -U subbot -d subbot -c "CREATE DATABASE subbot_dev;"
+```
+
+Alternatively, point `DATABASE_URL` at a Railway-provisioned dev database
+(Railway dashboard -> Postgres plugin -> Connect -> copy the connection
+string, then change the scheme to `postgresql+asyncpg://`).
+
+### 4. Configure environment variables
+
+```bash
+cp .env.example .env
+```
+
+Fill in `.env`:
+
+| Variable | Where to get it |
+|---|---|
+| `BOT_TOKEN` | BotFather -> your bot -> API Token |
+| `BOT_USERNAME` | BotFather -> your bot -> username (no `@`) |
+| `WEBHOOK_SECRET` | Generate locally: `python -c "import secrets;print(secrets.token_urlsafe(32))"` |
+| `DATABASE_URL` | `postgresql+asyncpg://subbot:subbot@localhost:5432/subbot_dev` (local Docker Postgres above), or the Railway connection string |
+| `PLATFORM_COMMISSION` | e.g. `10` — configurable, not used until Phase 4 |
+
+### 5. Apply database migrations
+
+```bash
+alembic upgrade head
+```
+
+`alembic revision --autogenerate` is used after any model change in
+`app/db/models.py` — always review the generated migration before applying it.
+
+### 6. Run the app
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+```
+
+Single worker is intentional (see SKELETON.md) — bot state and future
+in-process scheduling assume one process.
+
+### 7. Expose it over HTTPS and register the Telegram webhook
+
+Telegram webhooks require a public HTTPS URL even in development — use a
+tunnel instead of switching to polling mode, so dev behavior matches
+production:
+
+```bash
+# in a separate terminal
+ngrok http 8000
+# or: cloudflared tunnel --url http://localhost:8000
+```
+
+Then register the webhook (replace `<TUNNEL_HOST>` and the values from `.env`):
+
+```bash
+curl -X POST "https://api.telegram.org/bot<BOT_TOKEN>/setWebhook" \
+  -d "url=https://<TUNNEL_HOST>/webhook/telegram/<WEBHOOK_SECRET>"
+```
+
+Verify it registered correctly:
+
+```bash
+curl "https://api.telegram.org/bot<BOT_TOKEN>/getWebhookInfo"
+```
+
+### 8. One-time BotFather setup (Mini App menu button)
+
+In BotFather -> `/mybots` -> your bot -> **Bot Settings** -> **Menu Button /
+Configure Mini App**, point it at your deployed base URL (the tunnel URL
+locally, the Railway URL in production) so `t.me/<bot>?startapp=<slug>`
+launches the Mini App.
+
+### 9. Try it
+
+1. Open your bot in Telegram, tap the Menu Button to launch the Mini App.
+2. Add the bot as admin to a test channel (Telegram channel settings ->
+   Administrators -> Add Administrator -> your bot).
+3. Reopen the Mini App — the channel should appear in the list with a
+   checkmark.
+4. Remove the bot's admin rights, reopen — the channel disappears.
+5. With no admin channels at all, the Mini App shows "Каналов пока нет" and
+   the add-admin instructions instead of a blank list (D-05).
+
+## Running tests
+
+Tests use a disposable local Postgres database (`subbot_test`) and mock all
+Telegram Bot API calls — they never hit real Telegram or your dev database.
+
+```bash
+docker exec subscription_bot_pg psql -U subbot -d subbot -c "CREATE DATABASE subbot_test;"
+python -m pytest tests/ -q
+```
+
+`tests/conftest.py` sets `BOT_TOKEN`/`DATABASE_URL`/etc. to test-only values
+before importing any `app.*` module, and signs Telegram WebApp `initData`
+using the same HMAC scheme `aiogram.utils.web_app.safe_parse_webapp_init_data`
+validates against.
+
+## Railway deployment
+
+1. Create a new Railway project, add a **Postgres** plugin (connection string
+   injected automatically as an env var — convert its scheme to
+   `postgresql+asyncpg://` for `DATABASE_URL`).
+2. Add a **web service** from this repo:
+   - Start command: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`
+   - Env vars: `BOT_TOKEN`, `BOT_USERNAME`, `WEBHOOK_SECRET`, `DATABASE_URL`, `PLATFORM_COMMISSION`
+3. Once deployed, register the webhook against the Railway-assigned HTTPS
+   domain (same `setWebhook` curl as step 7 above, with `<TUNNEL_HOST>`
+   replaced by the Railway domain) and set the BotFather Menu Button /
+   Configure Mini App URL to the same domain (step 8).
+4. Railway Cron Jobs (daily renewal checks etc.) are added in later phases —
+   not part of this skeleton.
+
+## Project layout
+
+```
+app/
+├── config.py            # pydantic-settings env config
+├── db/
+│   ├── base.py           # declarative Base
+│   ├── session.py        # async engine/session
+│   └── models.py         # Blogger, BotChannelMembership
+├── bot/
+│   ├── bot.py             # aiogram Bot + Dispatcher
+│   └── handlers.py        # my_chat_member handlers (channel discovery)
+├── api/
+│   ├── deps.py            # initData auth dependency
+│   └── blogger.py         # GET /api/blogger/channels
+├── services/
+│   └── channel_service.py # upsert_membership, is_still_admin
+└── main.py                 # FastAPI app, webhook route, static mount
+frontend/                   # vanilla Mini App (Screen 1: channel picker)
+alembic/                    # migrations
+tests/                      # pytest + pytest-asyncio, mocked Telegram calls
+```

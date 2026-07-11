@@ -1,0 +1,210 @@
+/* Design tokens — 01-UI-SPEC.md (Design System, Spacing Scale, Typography, Color) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+
+:root {
+  /* Color */
+  --color-bg: #EFEFF4;
+  --color-card: #FFFFFF;
+  --color-accent: #007AFF;
+  --color-success: #34C759;
+  --color-destructive: #FF3B30;
+  --color-text: #000000;
+  --color-text-secondary: rgba(60, 60, 67, 0.6);
+  --color-hairline: rgba(0, 0, 0, 0.1);
+
+  /* Spacing scale (8-point) */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+
+  /* Typography */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body-size: 16px;
+  --font-label-size: 13px;
+  --font-heading-size: 20px;
+  --font-display-size: 28px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Header bar — persistent structural component, every screen (01-UI-SPEC.md) */
+.miniapp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  height: 44px;
+  padding: 0 var(--space-md);
+  background: var(--color-card);
+  border-bottom: 0.5px solid var(--color-hairline);
+}
+
+.miniapp-bar__back {
+  position: absolute;
+  left: var(--space-xs);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-accent);
+  font-size: 20px;
+}
+
+.miniapp-bar__titles {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.miniapp-bar__title {
+  font-size: var(--font-body-size);
+  font-weight: 600;
+}
+
+.miniapp-bar__subtitle {
+  font-size: var(--font-label-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.miniapp-bar__icon {
+  position: absolute;
+  right: var(--space-xs);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--color-text-secondary);
+}
+
+/* Screen content */
+.screen {
+  padding: var(--space-md);
+}
+
+.screen__label {
+  font-size: var(--font-label-size);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-secondary);
+  padding: 0 var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+/* Channel list (Screen 1) */
+.channel-list {
+  background: var(--color-card);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.channel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  min-height: 44px;
+  border-bottom: 0.5px solid var(--color-hairline);
+}
+
+.channel-row:last-child {
+  border-bottom: none;
+}
+
+.channel-row__title {
+  flex: 1;
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel-row__check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-success);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.add-admin-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  min-height: 44px;
+  color: var(--color-accent);
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  text-decoration: none;
+  cursor: pointer;
+  background: none;
+  border: none;
+  width: 100%;
+  text-align: left;
+}
+
+.add-admin-row__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* Empty state (D-05) — heading + body, no empty list rendered */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-2xl) var(--space-md);
+  gap: var(--space-md);
+}
+
+.empty-state__heading {
+  font-size: var(--font-heading-size);
+  font-weight: 600;
+}
+
+.empty-state__body {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.hidden {
+  display: none !important;
+}
