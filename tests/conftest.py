@@ -75,8 +75,12 @@ def valid_init_data():
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def _prepare_schema():
-    """Create all tables once per test session against the disposable test database."""
+    """(Re)create all tables once per test session against the disposable test
+    database. Drops first so the test DB always matches the current model
+    definitions even after a column is added/changed between sessions — this
+    DB is explicitly disposable (see module docstring), never shared with dev."""
     async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield
     await engine.dispose()

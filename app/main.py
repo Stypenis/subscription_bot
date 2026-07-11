@@ -9,7 +9,7 @@ from aiogram.types import Update
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.staticfiles import StaticFiles
 
-from app.api.blogger import blogger_router
+from app.api.blogger import blogger_router, media_router
 from app.bot.bot import bot, dp
 from app.bot.handlers import router as channel_membership_router
 from app.config import settings
@@ -18,6 +18,7 @@ dp.include_router(channel_membership_router)
 
 app = FastAPI(title="Subscription Bot")
 app.include_router(blogger_router)
+app.include_router(media_router)
 
 
 @app.post("/webhook/telegram/{secret}")

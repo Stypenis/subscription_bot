@@ -8,7 +8,7 @@ Plan 03, per 01-RESEARCH.md Pitfall 2.
 """
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, String, UniqueConstraint, func
+from sqlalchemy import BigInteger, DateTime, LargeBinary, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -22,6 +22,21 @@ class Blogger(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+    # Onboarding details (ONBD-02/03, Plan 02). price is the *current* asking
+    # price only (Pattern 4) — Phase 2's payment/subscription rows snapshot it
+    # at creation time, never reference this column live.
+    about: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    price: Mapped[int | None] = mapped_column(nullable=True)
+
+    # Channel selected during onboarding + its cached name/photo (ONBD-05).
+    # No unique constraint on channel_chat_id here — that lands in Plan 03 at
+    # the publish/link step (01-RESEARCH.md Pitfall 2); this column just
+    # remembers which channel this blogger is currently onboarding/previewing.
+    channel_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    channel_title: Mapped[str | None] = mapped_column(String, nullable=True)
+    channel_photo: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    channel_photo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
     __table_args__ = (UniqueConstraint("telegram_user_id", name="uq_bloggers_telegram_user_id"),)
 
