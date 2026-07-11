@@ -69,6 +69,54 @@
 
       <button class="cta-button" id="price-continue" type="button">Далее</button>
     </section>
+
+    <!-- Screen 3.5 — Payment link + compliance self-attestation (COMP-01, D-06/D-09) -->
+    <!-- Always shown, no skip action; every field below is optional and never
+         disables the "Опубликовать" CTA (D-02/D-03/D-09). -->
+    <section id="compliance-section" class="hidden">
+      <div class="screen__label">Приём оплат</div>
+
+      <div class="card-white">
+        <label class="field-label" for="inn-input">ИНН</label>
+        <input
+          id="inn-input"
+          class="text-input"
+          type="text"
+          inputmode="numeric"
+          placeholder="10 или 12 цифр"
+        />
+      </div>
+      <p id="inn-error" class="field-error hidden">Проверьте ИНН — нужно 10 или 12 цифр.</p>
+
+      <div class="card-white checkbox-row">
+        <input id="attested-checkbox" type="checkbox" />
+        <label for="attested-checkbox">Подтверждаю, что являюсь самозанятым/ИП</label>
+      </div>
+
+      <div class="card-white">
+        <label class="field-label" for="payment-link-input">Ссылка на оплату (СБП / карта)</label>
+        <input
+          id="payment-link-input"
+          class="text-input"
+          type="text"
+          placeholder="Вставьте ссылку на оплату"
+        />
+      </div>
+
+      <button class="cta-button" id="publish-button" type="button">Опубликовать</button>
+    </section>
+
+    <!-- Screen 4 — Published confirmation (ONBD-04) -->
+    <section id="published-section" class="hidden">
+      <div class="success-hero">
+        <div class="success-hero__check" aria-hidden="true">&#10003;</div>
+        <div class="success-hero__heading">Страница опубликована</div>
+      </div>
+      <div class="card-white link-row">
+        <span class="link-row__value" id="published-link"></span>
+      </div>
+      <button class="cta-button" id="copy-link-button" type="button">Скопировать ссылку</button>
+    </section>
   </main>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>

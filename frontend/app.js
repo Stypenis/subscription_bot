@@ -1,6 +1,8 @@
 /**
  * Onboarding flow — Screen 1 (channel picker, ONBD-01, D-04/D-05),
- * Screen 2 (about text, ONBD-02), Screen 3 (price + live preview, ONBD-03/05).
+ * Screen 2 (about text, ONBD-02), Screen 3 (price + live preview, ONBD-03/05),
+ * Screen 3.5 (payment link + compliance self-attestation, COMP-01, D-06/D-09),
+ * Screen 4 (published confirmation, ONBD-04).
  *
  * Reads Telegram.WebApp.initData and sends it as the auth header on every
  * API call (X-Telegram-Init-Data — matches app/api/deps.py). Screen 3's
@@ -8,8 +10,10 @@
  * because /media/channel/<chat_id> requires the same initData header as
  * every other blogger route — never a raw Telegram file URL (Pitfall 3).
  *
- * Screen 3.5 (payment link + compliance) and publish land in Plan 03; this
- * plan's flow ends after Screen 3's "Далее" persists the price.
+ * Screen 3.5 is always shown (no skip action) but every field is optional —
+ * "Опубликовать" is always enabled regardless of field state (D-09). Publish
+ * returns page_url shaped as https://t.me/<bot_username>?startapp=<slug>
+ * (D-08) — never the prototype's placeholder bot.me/<slug> vanity format.
  */
 (function () {
   "use strict";
@@ -43,6 +47,17 @@
   var previewTitle = document.getElementById("preview-title");
   var priceContinueButton = document.getElementById("price-continue");
 
+  var complianceSection = document.getElementById("compliance-section");
+  var innInput = document.getElementById("inn-input");
+  var innError = document.getElementById("inn-error");
+  var attestedCheckbox = document.getElementById("attested-checkbox");
+  var paymentLinkInput = document.getElementById("payment-link-input");
+  var publishButton = document.getElementById("publish-button");
+
+  var publishedSection = document.getElementById("published-section");
+  var publishedLinkEl = document.getElementById("published-link");
+  var copyLinkButton = document.getElementById("copy-link-button");
+
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
 
@@ -66,7 +81,12 @@
     channels: { title: "Подключение канала", subtitle: "Шаг 1 из 4" },
     about: { title: "О себе", subtitle: "Шаг 2 из 4" },
     price: { title: "Цена подписки", subtitle: "Шаг 3 из 4" },
+    compliance: { title: "Приём оплат", subtitle: "Шаг 4 из 4" },
+    published: { title: "Готово", subtitle: "" },
   };
+
+  // Screens with no meaningful "back" destination hide the Telegram back button.
+  var NO_BACK_SCREENS = { channels: true, published: true };
 
   function showScreen(name) {
     currentScreen = name;
@@ -74,6 +94,8 @@
     emptySection.classList.add("hidden");
     aboutSection.classList.add("hidden");
     priceSection.classList.add("hidden");
+    complianceSection.classList.add("hidden");
+    publishedSection.classList.add("hidden");
 
     var meta = SCREEN_META[name];
     if (meta && headerTitle && headerSubtitle) {
@@ -82,7 +104,7 @@
     }
 
     if (tg && tg.BackButton) {
-      if (name === "channels") {
+      if (NO_BACK_SCREENS[name]) {
         tg.BackButton.hide();
       } else {
         tg.BackButton.show();
@@ -96,28 +118,30 @@
     } else if (name === "price") {
       priceSection.classList.remove("hidden");
       loadChannelPreview();
+    } else if (name === "compliance") {
+      complianceSection.classList.remove("hidden");
+    } else if (name === "published") {
+      publishedSection.classList.remove("hidden");
+    }
+  }
+
+  function goBack() {
+    if (currentScreen === "about") {
+      showScreen("channels");
+    } else if (currentScreen === "price") {
+      showScreen("about");
+    } else if (currentScreen === "compliance") {
+      showScreen("price");
+    } else if (tg) {
+      tg.close();
     }
   }
 
   if (backButton) {
-    backButton.addEventListener("click", function () {
-      if (currentScreen === "about") {
-        showScreen("channels");
-      } else if (currentScreen === "price") {
-        showScreen("about");
-      } else if (tg) {
-        tg.close();
-      }
-    });
+    backButton.addEventListener("click", goBack);
   }
   if (tg && tg.BackButton) {
-    tg.BackButton.onClick(function () {
-      if (currentScreen === "about") {
-        showScreen("channels");
-      } else if (currentScreen === "price") {
-        showScreen("about");
-      }
-    });
+    tg.BackButton.onClick(goBack);
   }
 
   // --- Screen 1: channel picker -------------------------------------------
@@ -316,14 +340,83 @@
           return response.json();
         })
         .then(function () {
-          // Screen 3.5 (payment link + compliance) and publish are Plan 03 —
-          // this plan's flow ends here with the price persisted.
-          priceContinueButton.textContent = "Сохранено ✓";
-          priceContinueButton.disabled = true;
+          showScreen("compliance");
         })
         .catch(function () {
           priceError.classList.remove("hidden");
         });
+    });
+  }
+
+  // --- Screen 3.5: payment link + compliance self-attestation (COMP-01, D-06/D-09) ---
+
+  if (innInput && innError) {
+    innInput.addEventListener("blur", function () {
+      var value = innInput.value.trim();
+      if (!value) {
+        innError.classList.add("hidden");
+        return;
+      }
+      // Inline format-only check (D-01) — NEVER disables the CTA (D-09).
+      var isValidFormat = /^(\d{10}|\d{12})$/.test(value);
+      innError.classList.toggle("hidden", isValidFormat);
+    });
+  }
+
+  if (publishButton) {
+    publishButton.addEventListener("click", function () {
+      if (!selectedChannel) {
+        return;
+      }
+      publishButton.disabled = true;
+
+      apiFetch("/api/blogger/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: selectedChannel.chat_id,
+          inn: innInput.value.trim(),
+          attested: attestedCheckbox.checked,
+          payment_link: paymentLinkInput.value.trim(),
+        }),
+      })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function (result) {
+          // result.page_url is https://t.me/<bot_username>?startapp=<slug> (D-08)
+          publishedLinkEl.textContent = result.page_url.replace(/^https:\/\//, "");
+          publishedLinkEl.dataset.fullUrl = result.page_url;
+          publishButton.disabled = false;
+          showScreen("published");
+        })
+        .catch(function () {
+          publishButton.disabled = false;
+          if (tg && tg.showAlert) {
+            tg.showAlert("Не удалось опубликовать страницу. Попробуйте ещё раз.");
+          }
+        });
+    });
+  }
+
+  // --- Screen 4: published confirmation (ONBD-04) --------------------------
+
+  if (copyLinkButton) {
+    copyLinkButton.addEventListener("click", function () {
+      var fullUrl = publishedLinkEl.dataset.fullUrl || "";
+      if (!fullUrl) {
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullUrl).then(function () {
+          copyLinkButton.textContent = "Скопировано ✓";
+        });
+      } else if (tg && tg.showAlert) {
+        tg.showAlert(fullUrl);
+      }
     });
   }
 
