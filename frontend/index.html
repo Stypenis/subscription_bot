@@ -243,6 +243,19 @@
         <button class="cta-button" id="payment-cta-button" type="button">Перейти к оплате</button>
       </div>
     </section>
+
+    <!-- Subscriber Screen 3 — Access & Review status (PAY-04/05, ACCESS-01/02).
+         This plan implements ONLY the Provisional state variant (Plan 03
+         adds confirmed/rejected/revoked). Server-driven: shown only when
+         GET /api/subscriber/state returns screen=status. -->
+    <section id="status-section" class="hidden">
+      <div class="success-hero">
+        <div class="success-hero__check" aria-hidden="true">&#10003;</div>
+        <span class="status-badge status-badge--warning" id="status-badge">На проверке</span>
+        <p class="status-body" id="status-body">Доступ уже открыт. Финальную проверку блогер завершит в течение 24 часов.</p>
+      </div>
+      <button class="cta-button" id="status-cta-button" type="button">Перейти в канал</button>
+    </section>
   </main>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>

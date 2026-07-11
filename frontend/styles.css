@@ -560,3 +560,30 @@ html, body {
 .instruction-list li:last-child {
   margin-bottom: 0;
 }
+
+/* Subscriber Screen 3 — Access & Review status, Provisional variant
+   (PAY-04, 02-UI-SPEC.md Color: Warning, first use this phase). Reuses
+   .success-hero (Screen 4's green checkmark hero) as its container. */
+.status-badge {
+  display: inline-block;
+  font-size: var(--font-label-size);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.status-badge--warning {
+  background: #FFF3CD;
+  color: #856404;
+}
+
+.status-body {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text);
+  text-align: center;
+  margin: 0;
+}

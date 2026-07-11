@@ -98,11 +98,17 @@ class SettingsOut(BaseModel):
 
 
 class SubscriberStateOut(BaseModel):
-    """GET /api/subscriber/state response (Plan 01). screen is the sole
-    routing authority (UI-SPEC routing rule) -- the client renders whichever
-    screen this names, it never decides on its own."""
+    """GET /api/subscriber/state response (Plan 01, extended Plan 02).
+    screen is the sole routing authority (UI-SPEC routing rule) -- the
+    client renders whichever screen this names, it never decides on its
+    own. status/invite_link are only ever populated when screen == "status"
+    -- this plan only ever produces status="provisional" (Screen 3's
+    Provisional variant, PAY-04); Plan 03 adds confirmed/rejected/revoked.
+    """
 
     screen: str
+    status: str | None = None
+    invite_link: str | None = None
 
 
 class OfferStatusOut(BaseModel):

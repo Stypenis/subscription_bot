@@ -6,14 +6,18 @@
  * PRICE-01) with the compliance banner, Screen 5a (price edit sub-screen,
  * PRICE-01/PRICE-02).
  *
- * Subscriber flow (Phase 2 Plan 01) — Screen 1 (offer, OFFER-01/02),
- * Screen 1a (offer full text), Screen 2 (payment instructions, PAY-01).
+ * Subscriber flow (Phase 2 Plan 01/02) — Screen 1 (offer, OFFER-01/02),
+ * Screen 1a (offer full text), Screen 2 (payment instructions, PAY-01),
+ * Screen 3 (access & review status, Provisional variant only -- PAY-04,
+ * ACCESS-01/02, Plan 02; Plan 03 adds confirmed/rejected/revoked).
  * Entered when the Mini App is opened with a start_param slug and the
  * current Telegram user is NOT that slug's owner (see initApp below) — the
  * blogger-owner keeps the onboarding/settings flow above. The gated screen
  * is always chosen server-side by GET /api/subscriber/state; the client
- * never decides screen=offer vs screen=payment on its own (UI-SPEC routing
- * rule, T-02-01-02).
+ * never decides screen=offer vs screen=payment vs screen=status on its own
+ * (UI-SPEC routing rule, T-02-01-02). Receipt intake itself is NOT a Mini
+ * App form -- the subscriber sends the receipt as a bot chat message
+ * (02-RESEARCH.md Hard Problem 1); Screen 3 only ever mirrors state.
  *
  * Reads Telegram.WebApp.initData and sends it as the auth header on every
  * API call (X-Telegram-Init-Data — matches app/api/deps.py). Screen 3's
@@ -110,10 +114,16 @@
   var paymentLinkCard = document.getElementById("payment-link-card");
   var paymentCtaButton = document.getElementById("payment-cta-button");
 
+  var statusSection = document.getElementById("status-section");
+  var statusBadge = document.getElementById("status-badge");
+  var statusBody = document.getElementById("status-body");
+  var statusCtaButton = document.getElementById("status-cta-button");
+
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
   var lastSettings = null;
   var subscriberSlug = null; // blogger_slug this subscriber session is scoped to
+  var lastSubscriberState = null; // last GET /api/subscriber/state response
 
   function getInitData() {
     if (tg && tg.initData) {
@@ -143,12 +153,14 @@
     offer: { title: "Оферта", subtitle: "" },
     offerFulltext: { title: "Оферта", subtitle: "Полный текст" },
     payment: { title: "Оплата и подтверждение", subtitle: "" },
+    status: { title: "Статус подписки", subtitle: "" },
   };
 
   // Screens with no meaningful "back" destination hide the Telegram back
-  // button. offer/payment are subscriber-flow entry points — whichever one
-  // GET /api/subscriber/state names is the first screen of that session.
-  var NO_BACK_SCREENS = { channels: true, offer: true, payment: true };
+  // button. offer/payment/status are subscriber-flow entry points —
+  // whichever one GET /api/subscriber/state names is the first screen of
+  // that session.
+  var NO_BACK_SCREENS = { channels: true, offer: true, payment: true, status: true };
 
   function hideAllSections() {
     listSection.classList.add("hidden");
@@ -163,6 +175,7 @@
     offerSection.classList.add("hidden");
     offerFulltextSection.classList.add("hidden");
     paymentSection.classList.add("hidden");
+    statusSection.classList.add("hidden");
   }
 
   function showScreen(name) {
@@ -218,6 +231,9 @@
     } else if (name === "payment") {
       paymentSection.classList.remove("hidden");
       loadPaymentInfo();
+    } else if (name === "status") {
+      renderStatusScreen();
+      statusSection.classList.remove("hidden");
     }
   }
 
@@ -764,6 +780,35 @@
       });
   }
 
+  // --- Subscriber Screen 3: Access & Review status, Provisional variant
+  // (PAY-04, ACCESS-01/02) ---------------------------------------------
+
+  function renderStatusScreen() {
+    // Only the Provisional variant exists this plan -- lastSubscriberState
+    // always carries status="provisional" whenever screen === "status"
+    // (Plan 03 adds the other three variants' copy/badge branching here).
+    statusBadge.textContent = "На проверке";
+    statusBadge.className = "status-badge status-badge--warning";
+    statusBody.textContent =
+      "Доступ уже открыт. Финальную проверку блогер завершит в течение 24 часов.";
+    var inviteLink = (lastSubscriberState && lastSubscriberState.invite_link) || "";
+    statusCtaButton.dataset.inviteLink = inviteLink;
+  }
+
+  if (statusCtaButton) {
+    statusCtaButton.addEventListener("click", function () {
+      var link = statusCtaButton.dataset.inviteLink;
+      if (!link) {
+        return;
+      }
+      if (tg && tg.openLink) {
+        tg.openLink(link);
+      } else {
+        window.open(link, "_blank");
+      }
+    });
+  }
+
   // --- Subscriber flow entry: server-driven routing (OFFER-01/02, T-02-01-02) ---
 
   function loadSubscriberState() {
@@ -777,7 +822,14 @@
       .then(function (data) {
         // The client never decides the gated screen itself — it only
         // renders whichever screen the server names.
-        showScreen(data.screen === "payment" ? "payment" : "offer");
+        lastSubscriberState = data;
+        if (data.screen === "status") {
+          showScreen("status");
+        } else if (data.screen === "payment") {
+          showScreen("payment");
+        } else {
+          showScreen("offer");
+        }
       })
       .catch(function () {
         // Network/auth failure: fall back to the offer screen rather than

@@ -49,8 +49,10 @@ async def get_state(
     subscriber = await subscriber_service.get_or_create_subscriber(
         session, auth.telegram_user_id
     )
-    screen = await subscriber_service.get_subscriber_state(session, subscriber, blogger)
-    return SubscriberStateOut(screen=screen)
+    state = await subscriber_service.get_subscriber_state(session, subscriber, blogger)
+    return SubscriberStateOut(
+        screen=state.screen, status=state.status, invite_link=state.invite_link
+    )
 
 
 @subscriber_router.post("/accept-offer", response_model=OfferStatusOut)
@@ -86,6 +88,11 @@ async def payment_info(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Offer not yet accepted"
         )
+
+    # Plan 02 deviation (Rule 2): remember which blogger this subscriber is
+    # about to pay -- the receipt-intake bot handler needs this to resolve a
+    # bare chat-message receipt (see Subscriber.active_blogger_id docstring).
+    await subscriber_service.set_active_blogger(session, subscriber, blogger.id)
 
     eligible = blogger_service.can_accept_payments(blogger)
     return PaymentInfoOut(
