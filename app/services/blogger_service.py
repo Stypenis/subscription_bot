@@ -255,12 +255,23 @@ async def publish(
     (unique, Pitfall 2), generate/reuse the slug (Pattern 3), and store
     compliance/payment fields verbatim (D-06/D-07). MUST succeed even when
     inn/attested/payment_link are all empty (D-02/D-09) — the only failure
-    mode is ChannelAlreadyClaimedError. Returns (page_url, slug)."""
+    mode is ChannelAlreadyClaimedError. Returns (page_url, slug).
+
+    Only overwrites a compliance/payment field when the incoming value is
+    non-empty (Plan 04 deviation, Rule 1): once Screen 5's settings screen
+    lets a blogger complete these fields independently of onboarding, a
+    republish() call with blank fields (e.g. a blogger re-running onboarding
+    for any reason) must never silently erase compliance data already saved
+    via the settings screen. attested is likewise only ever raised to True
+    here, never forced back to False by a blank resubmission."""
     await _link_channel(session, blogger, chat_id)
 
-    blogger.inn = inn or None
-    blogger.self_employed_attested = bool(attested)
-    blogger.payment_link = payment_link or None
+    if inn:
+        blogger.inn = inn
+    if attested:
+        blogger.self_employed_attested = True
+    if payment_link:
+        blogger.payment_link = payment_link
 
     if blogger.slug is None:
         # Generated once, reused on every subsequent publish for this blogger

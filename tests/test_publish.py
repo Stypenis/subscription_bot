@@ -143,3 +143,47 @@ async def test_payment_link_stored_verbatim_and_inn_format_checked_without_exter
     assert validate_inn("123456789012") is True  # 12 digits — valid
     assert validate_inn("") is True  # empty — nothing to flag (optional field)
     assert validate_inn(None) is True
+
+
+@pytest.mark.asyncio
+async def test_republish_with_blank_compliance_fields_preserves_previously_set_values(
+    client, valid_init_data
+):
+    """Regression (Plan 04 deviation, Rule 1): once compliance data has been
+    saved (e.g. later via the Plan 04 settings screen, PATCH
+    /api/blogger/compliance), a republish() call with blank ИНН/checkbox/
+    payment-link fields must NOT silently erase it. Only a non-empty
+    incoming value may overwrite an already-set field; attested is only
+    ever raised to True, never forced back to False."""
+    init_data = valid_init_data(user_id=222000666)
+    chat_id = -1005550006
+
+    first = await client.post(
+        "/api/blogger/publish",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={
+            "chat_id": chat_id,
+            "inn": "1234567890",
+            "attested": True,
+            "payment_link": "https://example.com/pay",
+        },
+    )
+    assert first.status_code == 200
+
+    second = await client.post(
+        "/api/blogger/publish",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={"chat_id": chat_id, "inn": "", "attested": False, "payment_link": ""},
+    )
+    assert second.status_code == 200
+
+    from app.db.models import Blogger
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == 222000666)
+        )
+        blogger = result.scalar_one()
+        assert blogger.inn == "1234567890"
+        assert blogger.self_employed_attested is True
+        assert blogger.payment_link == "https://example.com/pay"
