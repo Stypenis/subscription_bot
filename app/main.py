@@ -3,6 +3,7 @@
 Uvicorn runs this with a single worker (SKELETON.md) — bot state and any
 future in-process scheduling assume one process.
 """
+import hmac
 from pathlib import Path
 
 from aiogram.types import Update
@@ -26,9 +27,11 @@ async def telegram_webhook(secret: str, request: Request) -> dict:
     """Feed raw Telegram updates into the aiogram Dispatcher (T-01-02).
 
     The path secret gates who may post updates — mismatches are rejected so
-    arbitrary posters cannot inject fake Telegram updates.
+    arbitrary posters cannot inject fake Telegram updates. Compared with
+    hmac.compare_digest (constant-time) rather than != to avoid a timing
+    side-channel on the secret.
     """
-    if secret != settings.webhook_secret:
+    if not hmac.compare_digest(secret, settings.webhook_secret):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Invalid webhook secret"
         )
