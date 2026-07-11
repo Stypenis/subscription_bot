@@ -25,8 +25,10 @@ or an admin action) so PAY-06's revocation is real today, not just modeled.
 """
 from datetime import datetime, timedelta, timezone
 
+import asyncio
+
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -168,6 +170,20 @@ async def sweep_expired_resubmissions(
                         blogger_name=_blogger_display_name(blogger)
                     ),
                 )
+            except TelegramRetryAfter as exc:
+                # Telegram flood control (Bot API 7 retry_after) — the sweep can
+                # touch many subscribers in one run; respect the wait once and
+                # retry rather than silently dropping the notification.
+                await asyncio.sleep(exc.retry_after)
+                try:
+                    await bot.send_message(
+                        subscriber.telegram_user_id,
+                        _RESUBMISSION_LAPSED_MESSAGE.format(
+                            blogger_name=_blogger_display_name(blogger)
+                        ),
+                    )
+                except TelegramAPIError:
+                    pass
             except TelegramAPIError:
                 pass
 
