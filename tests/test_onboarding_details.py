@@ -90,6 +90,45 @@ async def test_about_over_limit_and_non_positive_price_are_rejected(client, vali
     assert response.status_code == 422
 
 
+async def _seed_membership(user_id: int, chat_id: int, *, title: str = "Channel") -> None:
+    """Record chat_id as a channel this user administers (BotChannelMembership),
+    so channel-preview's ownership check (T-02-03) accepts the request."""
+    from app.db.session import async_session_maker
+    from app.services import channel_service
+
+    async with async_session_maker() as session:
+        await channel_service.upsert_membership(
+            session,
+            chat_id=chat_id,
+            title=title,
+            added_by_user_id=user_id,
+            status="administrator",
+        )
+
+
+@pytest.mark.asyncio
+async def test_channel_preview_rejects_chat_id_caller_does_not_administer(
+    client, valid_init_data, monkeypatch
+):
+    """Security regression: without a BotChannelMembership row for this
+    (user, chat_id) pair, channel-preview must reject with 403 — an
+    authenticated user must not be able to preview/cache an arbitrary
+    channel's name/photo just by guessing a chat_id (T-02-03)."""
+    init_data = valid_init_data(user_id=111000999)
+    chat_id = -1009876543299
+
+    get_chat_mock, _, _ = _install_mock_get_chat(monkeypatch, title="Someone Else's Channel", chat_id=chat_id)
+
+    response = await client.get(
+        "/api/blogger/channel-preview",
+        params={"chat_id": chat_id},
+        headers={"X-Telegram-Init-Data": init_data},
+    )
+
+    assert response.status_code == 403
+    get_chat_mock.assert_not_awaited()
+
+
 @pytest.mark.asyncio
 async def test_channel_preview_returns_title_and_token_safe_photo_url(
     client, valid_init_data, monkeypatch
@@ -98,6 +137,7 @@ async def test_channel_preview_returns_title_and_token_safe_photo_url(
     a raw Telegram file-download URL (which embeds the bot token)."""
     init_data = valid_init_data(user_id=111000333)
     chat_id = -1009876543210
+    await _seed_membership(111000333, chat_id)
 
     _install_mock_get_chat(monkeypatch, title="My Fitness Channel", chat_id=chat_id)
 
@@ -127,6 +167,7 @@ async def test_channel_preview_fetches_and_caches_photo_only_once(
     re-downloaded."""
     init_data = valid_init_data(user_id=111000444)
     chat_id = -1009876543211
+    await _seed_membership(111000444, chat_id)
 
     get_chat_mock, get_file_mock, download_file_mock = _install_mock_get_chat(
         monkeypatch, title="Second Channel", chat_id=chat_id

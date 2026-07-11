@@ -59,7 +59,26 @@ async def channel_preview(
 ) -> ChannelPreviewOut:
     """Auto-populated channel name/photo for the Screen 3 preview card
     (ONBD-05). Photo is fetched+cached server-side; the response never
-    contains a raw Telegram file-download URL (Pitfall 3, T-02-01)."""
+    contains a raw Telegram file-download URL (Pitfall 3, T-02-01).
+
+    chat_id must be a channel this authenticated user is a tracked admin of
+    (BotChannelMembership) — without this check any authenticated user could
+    preview and cache an arbitrary channel's name/photo, including channels
+    they have no relationship to (T-02-03 fix: the ownership boundary is the
+    membership table, not merely a valid initData signature)."""
+    membership_result = await session.execute(
+        select(BotChannelMembership).where(
+            BotChannelMembership.chat_id == chat_id,
+            BotChannelMembership.added_by_user_id == auth.telegram_user_id,
+            BotChannelMembership.status == "administrator",
+        )
+    )
+    if membership_result.scalar_one_or_none() is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to preview this channel",
+        )
+
     blogger = await blogger_service.get_or_create_blogger(session, auth.telegram_user_id)
     title, photo_url = await blogger_service.fetch_and_cache_channel(
         session, bot, blogger, chat_id
