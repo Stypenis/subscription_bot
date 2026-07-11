@@ -182,8 +182,21 @@ validates against.
    remember to keep the `allowed_updates` parameter, or `chat_member` join
    events silently stop being delivered. Also set the BotFather Menu Button /
    Configure Mini App URL to the same domain (step 8).
-4. Railway Cron Jobs (daily renewal checks etc.) are added in later phases —
-   not part of this skeleton.
+4. Add a **Cron Job service** from this repo for the PAY-06 resubmission
+   sweep:
+   - Command: `python -m app.jobs.sweep_resubmissions`
+   - Schedule: e.g. `0 * * * *` (hourly — comfortably above Railway Cron
+     Jobs' 5-minute minimum granularity; schedule runs in UTC). The command
+     runs the sweep once and exits, per Railway's must-exit-on-completion
+     constraint for Cron Jobs.
+   - Env vars: the same ones the web service uses — `BOT_TOKEN`,
+     `BOT_USERNAME`, `WEBHOOK_SECRET`, `DATABASE_URL`, `PLATFORM_COMMISSION`
+     — so the Cron Job shares the same database and bot identity as the web
+     service.
+   - This is what actually enforces PAY-06's 24-hour resubmission window in
+     production: a rejected subscriber who never resubmits loses channel
+     access when this job next runs. Other renewal-related Cron Jobs arrive
+     in Phase 3.
 
 ## Project layout
 
