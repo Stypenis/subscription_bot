@@ -31,3 +31,24 @@ class ChannelPreviewOut(BaseModel):
 
     title: str
     photo_url: str | None
+
+
+class PublishIn(BaseModel):
+    """POST /api/blogger/publish body (Plan 03).
+
+    inn/attested/payment_link are all optional and deliberately unconstrained
+    at the schema level (no length/format validators) — D-02/D-09 requires
+    that publishing is NEVER blocked, including by a malformed ИНН or payment
+    link. The format-only ИНН check (D-01) is a soft warning applied in
+    blogger_service.validate_inn, not a request-validation gate.
+    """
+
+    chat_id: int
+    inn: str | None = Field(default=None)
+    attested: bool = False
+    payment_link: str | None = Field(default=None)
+
+
+class PublishOut(BaseModel):
+    page_url: str
+    slug: str

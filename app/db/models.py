@@ -8,7 +8,16 @@ Plan 03, per 01-RESEARCH.md Pitfall 2.
 """
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, LargeBinary, String, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -38,6 +47,15 @@ class Blogger(Base):
     channel_photo: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     channel_photo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
+    # Compliance self-attestation (COMP-01, D-01), payment link (D-06), and
+    # publish slug (ONBD-04) — captured at publish() time (Plan 03). All
+    # optional; publishing never blocks on them (D-02/D-09). The Plan 04 gate
+    # is what actually enforces compliance before payments are accepted.
+    inn: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    self_employed_attested: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    payment_link: Mapped[str | None] = mapped_column(String, nullable=True)
+    slug: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True)
+
     __table_args__ = (UniqueConstraint("telegram_user_id", name="uq_bloggers_telegram_user_id"),)
 
 
@@ -60,4 +78,26 @@ class BotChannelMembership(Base):
         UniqueConstraint(
             "chat_id", "added_by_user_id", name="uq_bot_channel_memberships_chat_added_by"
         ),
+    )
+
+
+class ChannelLink(Base):
+    """Enforces one-channel-to-one-blogger (01-RESEARCH.md Pitfall 2).
+
+    Created only at publish() time (Plan 03) — NOT at the raw
+    BotChannelMembership upsert stage, and NOT merely when a blogger
+    selects/previews a channel during onboarding (Blogger.channel_chat_id,
+    Plan 02). Only an actual publish claims a channel; the UNIQUE constraint
+    on chat_id is what makes a concurrent second claim fail atomically.
+    """
+
+    __tablename__ = "channel_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
+    blogger_id: Mapped[int] = mapped_column(
+        ForeignKey("bloggers.id"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
