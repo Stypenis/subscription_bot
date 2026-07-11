@@ -408,3 +408,88 @@ html, body {
   color: var(--color-accent);
   word-break: break-all;
 }
+
+.secondary-link {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-md);
+  padding: var(--space-sm);
+  background: none;
+  border: none;
+  color: var(--color-accent);
+  font-family: var(--font-family);
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  cursor: pointer;
+  text-align: center;
+}
+
+/* Screen 5 — Settings/cabinet (PRICE-01) */
+.compliance-banner {
+  background: var(--color-card);
+  border-radius: 10px;
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+  cursor: pointer;
+  border-left: 3px solid var(--color-accent);
+}
+
+.compliance-banner__label {
+  font-size: var(--font-body-size);
+  font-weight: 600;
+  margin-bottom: var(--space-xs);
+}
+
+.compliance-banner__body {
+  font-size: var(--font-label-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  min-height: 44px;
+  border-bottom: 0.5px solid var(--color-hairline);
+}
+
+.list-row:last-child {
+  border-bottom: none;
+}
+
+#settings-price-row {
+  cursor: pointer;
+}
+
+.list-row__name {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.list-row__value {
+  flex: 1;
+  text-align: right;
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-row__chev {
+  color: var(--color-text-secondary);
+  font-size: 18px;
+}
+
+/* Screen 5a — Price edit trust copy (PRICE-02) */
+.trust-copy {
+  font-size: var(--font-label-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  padding: 0 var(--space-sm);
+  margin-top: var(--space-xs);
+}

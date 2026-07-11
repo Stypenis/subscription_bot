@@ -2,7 +2,9 @@
  * Onboarding flow — Screen 1 (channel picker, ONBD-01, D-04/D-05),
  * Screen 2 (about text, ONBD-02), Screen 3 (price + live preview, ONBD-03/05),
  * Screen 3.5 (payment link + compliance self-attestation, COMP-01, D-06/D-09),
- * Screen 4 (published confirmation, ONBD-04).
+ * Screen 4 (published confirmation, ONBD-04), Screen 5 (settings/cabinet,
+ * PRICE-01) with the compliance banner, Screen 5a (price edit sub-screen,
+ * PRICE-01/PRICE-02).
  *
  * Reads Telegram.WebApp.initData and sends it as the auth header on every
  * API call (X-Telegram-Init-Data — matches app/api/deps.py). Screen 3's
@@ -14,6 +16,12 @@
  * "Опубликовать" is always enabled regardless of field state (D-09). Publish
  * returns page_url shaped as https://t.me/<bot_username>?startapp=<slug>
  * (D-08) — never the prototype's placeholder bot.me/<slug> vanity format.
+ *
+ * Settings (Screen 5) reads GET /api/blogger/settings; the compliance
+ * banner is shown only when payments_ready is false (server-computed
+ * COMP-01/D-03 gate — never a client-side flag). The price row leads to
+ * Screen 5a, which PATCHes /api/blogger/price and shows the PRICE-02 trust
+ * copy verbatim.
  */
 (function () {
   "use strict";
@@ -57,9 +65,31 @@
   var publishedSection = document.getElementById("published-section");
   var publishedLinkEl = document.getElementById("published-link");
   var copyLinkButton = document.getElementById("copy-link-button");
+  var openSettingsButton = document.getElementById("open-settings-button");
+
+  var settingsSection = document.getElementById("settings-section");
+  var complianceBanner = document.getElementById("compliance-banner");
+  var settingsPriceRow = document.getElementById("settings-price-row");
+  var settingsPriceValue = document.getElementById("settings-price-value");
+  var settingsAboutValue = document.getElementById("settings-about-value");
+  var settingsLinkRow = document.getElementById("settings-link-row");
+  var settingsLinkValue = document.getElementById("settings-link-value");
+
+  var priceEditSection = document.getElementById("price-edit-section");
+  var settingsPriceInput = document.getElementById("settings-price-input");
+  var settingsPriceError = document.getElementById("settings-price-error");
+  var settingsPriceSave = document.getElementById("settings-price-save");
+
+  var settingsComplianceSection = document.getElementById("settings-compliance-section");
+  var settingsInnInput = document.getElementById("settings-inn-input");
+  var settingsInnError = document.getElementById("settings-inn-error");
+  var settingsAttestedCheckbox = document.getElementById("settings-attested-checkbox");
+  var settingsPaymentLinkInput = document.getElementById("settings-payment-link-input");
+  var settingsComplianceSave = document.getElementById("settings-compliance-save");
 
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
+  var lastSettings = null;
 
   function getInitData() {
     if (tg && tg.initData) {
@@ -83,19 +113,29 @@
     price: { title: "Цена подписки", subtitle: "Шаг 3 из 4" },
     compliance: { title: "Приём оплат", subtitle: "Шаг 4 из 4" },
     published: { title: "Готово", subtitle: "" },
+    settings: { title: "Настройки", subtitle: "" },
+    priceEdit: { title: "Цена подписки", subtitle: "" },
+    settingsCompliance: { title: "Приём оплат", subtitle: "" },
   };
 
   // Screens with no meaningful "back" destination hide the Telegram back button.
-  var NO_BACK_SCREENS = { channels: true, published: true };
+  var NO_BACK_SCREENS = { channels: true };
 
-  function showScreen(name) {
-    currentScreen = name;
+  function hideAllSections() {
     listSection.classList.add("hidden");
     emptySection.classList.add("hidden");
     aboutSection.classList.add("hidden");
     priceSection.classList.add("hidden");
     complianceSection.classList.add("hidden");
     publishedSection.classList.add("hidden");
+    settingsSection.classList.add("hidden");
+    priceEditSection.classList.add("hidden");
+    settingsComplianceSection.classList.add("hidden");
+  }
+
+  function showScreen(name) {
+    currentScreen = name;
+    hideAllSections();
 
     var meta = SCREEN_META[name];
     if (meta && headerTitle && headerSubtitle) {
@@ -122,6 +162,23 @@
       complianceSection.classList.remove("hidden");
     } else if (name === "published") {
       publishedSection.classList.remove("hidden");
+    } else if (name === "settings") {
+      settingsSection.classList.remove("hidden");
+      loadSettings();
+    } else if (name === "priceEdit") {
+      priceEditSection.classList.remove("hidden");
+      settingsPriceError.classList.add("hidden");
+      if (lastSettings && lastSettings.price != null) {
+        settingsPriceInput.value = lastSettings.price;
+      }
+    } else if (name === "settingsCompliance") {
+      settingsComplianceSection.classList.remove("hidden");
+      settingsInnError.classList.add("hidden");
+      if (lastSettings) {
+        settingsInnInput.value = lastSettings.inn || "";
+        settingsAttestedCheckbox.checked = !!lastSettings.attested;
+        settingsPaymentLinkInput.value = lastSettings.payment_link || "";
+      }
     }
   }
 
@@ -132,6 +189,12 @@
       showScreen("about");
     } else if (currentScreen === "compliance") {
       showScreen("price");
+    } else if (currentScreen === "priceEdit") {
+      showScreen("settings");
+    } else if (currentScreen === "settingsCompliance") {
+      showScreen("settings");
+    } else if (currentScreen === "settings" || currentScreen === "published") {
+      showScreen("channels");
     } else if (tg) {
       tg.close();
     }
@@ -417,6 +480,154 @@
       } else if (tg && tg.showAlert) {
         tg.showAlert(fullUrl);
       }
+    });
+  }
+
+  if (openSettingsButton) {
+    openSettingsButton.addEventListener("click", function () {
+      showScreen("settings");
+    });
+  }
+
+  // --- Screen 5: settings/cabinet (PRICE-01) ------------------------------
+
+  function loadSettings() {
+    settingsPriceValue.textContent = "…";
+    settingsAboutValue.textContent = "…";
+    settingsLinkValue.textContent = "…";
+
+    apiFetch("/api/blogger/settings")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        lastSettings = data;
+        settingsPriceValue.textContent = data.price != null ? data.price + " ₽/мес" : "—";
+        settingsAboutValue.textContent = data.about || "Не заполнено";
+        settingsLinkValue.textContent = data.page_url
+          ? data.page_url.replace(/^https:\/\//, "")
+          : "—";
+        complianceBanner.classList.toggle("hidden", !!data.payments_ready);
+      })
+      .catch(function () {
+        settingsPriceValue.textContent = "—";
+        settingsAboutValue.textContent = "—";
+        settingsLinkValue.textContent = "—";
+      });
+  }
+
+  if (settingsPriceRow) {
+    settingsPriceRow.addEventListener("click", function () {
+      showScreen("priceEdit");
+    });
+  }
+
+  if (settingsLinkRow) {
+    settingsLinkRow.addEventListener("click", function () {
+      if (!lastSettings || !lastSettings.page_url) {
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastSettings.page_url).then(function () {
+          if (tg && tg.showAlert) {
+            tg.showAlert("Ссылка скопирована");
+          }
+        });
+      } else if (tg && tg.showAlert) {
+        tg.showAlert(lastSettings.page_url);
+      }
+    });
+  }
+
+  if (complianceBanner) {
+    complianceBanner.addEventListener("click", function () {
+      showScreen("settingsCompliance");
+    });
+  }
+
+  // --- Screen 5a: price edit sub-screen (PRICE-01, PRICE-02) --------------
+
+  if (settingsPriceSave) {
+    settingsPriceSave.addEventListener("click", function () {
+      var price = parseFloat(settingsPriceInput.value);
+      if (!(price > 0)) {
+        settingsPriceError.classList.remove("hidden");
+        return;
+      }
+      settingsPriceError.classList.add("hidden");
+      settingsPriceSave.disabled = true;
+
+      apiFetch("/api/blogger/price", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ price: price }),
+      })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          lastSettings = data;
+          settingsPriceSave.disabled = false;
+          showScreen("settings");
+        })
+        .catch(function () {
+          settingsPriceSave.disabled = false;
+          settingsPriceError.classList.remove("hidden");
+        });
+    });
+  }
+
+  // --- Settings compliance banner target -----------------------------------
+
+  if (settingsInnInput && settingsInnError) {
+    settingsInnInput.addEventListener("blur", function () {
+      var value = settingsInnInput.value.trim();
+      if (!value) {
+        settingsInnError.classList.add("hidden");
+        return;
+      }
+      // Inline format-only check (D-01) — NEVER disables the CTA (D-09).
+      var isValidFormat = /^(\d{10}|\d{12})$/.test(value);
+      settingsInnError.classList.toggle("hidden", isValidFormat);
+    });
+  }
+
+  if (settingsComplianceSave) {
+    settingsComplianceSave.addEventListener("click", function () {
+      settingsComplianceSave.disabled = true;
+
+      apiFetch("/api/blogger/compliance", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inn: settingsInnInput.value.trim(),
+          attested: settingsAttestedCheckbox.checked,
+          payment_link: settingsPaymentLinkInput.value.trim(),
+        }),
+      })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          lastSettings = data;
+          settingsComplianceSave.disabled = false;
+          showScreen("settings");
+        })
+        .catch(function () {
+          settingsComplianceSave.disabled = false;
+          if (tg && tg.showAlert) {
+            tg.showAlert("Не удалось сохранить. Попробуйте ещё раз.");
+          }
+        });
     });
   }
 

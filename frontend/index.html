@@ -116,6 +116,80 @@
         <span class="link-row__value" id="published-link"></span>
       </div>
       <button class="cta-button" id="copy-link-button" type="button">Скопировать ссылку</button>
+      <button class="secondary-link" id="open-settings-button" type="button">Настройки</button>
+    </section>
+
+    <!-- Screen 5 — Settings / cabinet (PRICE-01). Reuses the prototype's
+         "Категория 1.5" settings list (Цена, О себе, Ссылка на страницу). -->
+    <section id="settings-section" class="hidden">
+      <div id="compliance-banner" class="compliance-banner hidden" role="button" tabindex="0">
+        <div class="compliance-banner__label">Приём оплат не подключён</div>
+        <div class="compliance-banner__body">Заполните данные о самозанятости и ссылку на оплату, чтобы подписчики могли платить</div>
+      </div>
+
+      <div class="screen__label">Подписка</div>
+      <ul class="channel-list" id="settings-list" role="list">
+        <li class="list-row" id="settings-price-row">
+          <span class="list-row__name">Цена</span>
+          <span class="list-row__value" id="settings-price-value">—</span>
+          <span class="list-row__chev" aria-hidden="true">&#8250;</span>
+        </li>
+        <li class="list-row" id="settings-about-row">
+          <span class="list-row__name">О себе</span>
+          <span class="list-row__value" id="settings-about-value">—</span>
+        </li>
+        <li class="list-row" id="settings-link-row">
+          <span class="list-row__name">Ссылка на страницу</span>
+          <span class="list-row__value" id="settings-link-value">—</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Screen 5a — Price edit sub-screen (PRICE-01, PRICE-02) -->
+    <section id="price-edit-section" class="hidden">
+      <div class="screen__label">Цена подписки</div>
+      <div class="card-white price-field">
+        <input id="settings-price-input" class="price-input" type="number" min="1" step="1" inputmode="numeric" />
+        <span class="price-input__suffix">₽ / мес</span>
+      </div>
+      <p id="settings-price-error" class="field-error hidden">Укажите цену больше 0 ₽.</p>
+      <p class="trust-copy">Изменение цены не затронет уже оплаченные подписки — только новые оплаты и продления.</p>
+      <button class="cta-button" id="settings-price-save" type="button">Сохранить</button>
+    </section>
+
+    <!-- Screen reached from the settings compliance banner — same field
+         shape as Screen 3.5, saved independently via PATCH /compliance. -->
+    <section id="settings-compliance-section" class="hidden">
+      <div class="screen__label">Приём оплат</div>
+
+      <div class="card-white">
+        <label class="field-label" for="settings-inn-input">ИНН</label>
+        <input
+          id="settings-inn-input"
+          class="text-input"
+          type="text"
+          inputmode="numeric"
+          placeholder="10 или 12 цифр"
+        />
+      </div>
+      <p id="settings-inn-error" class="field-error hidden">Проверьте ИНН — нужно 10 или 12 цифр.</p>
+
+      <div class="card-white checkbox-row">
+        <input id="settings-attested-checkbox" type="checkbox" />
+        <label for="settings-attested-checkbox">Подтверждаю, что являюсь самозанятым/ИП</label>
+      </div>
+
+      <div class="card-white">
+        <label class="field-label" for="settings-payment-link-input">Ссылка на оплату (СБП / карта)</label>
+        <input
+          id="settings-payment-link-input"
+          class="text-input"
+          type="text"
+          placeholder="Вставьте ссылку на оплату"
+        />
+      </div>
+
+      <button class="cta-button" id="settings-compliance-save" type="button">Сохранить</button>
     </section>
   </main>
 
