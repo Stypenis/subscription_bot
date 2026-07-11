@@ -4,8 +4,11 @@ Uvicorn runs this with a single worker (SKELETON.md) — bot state and any
 future in-process scheduling assume one process.
 """
 import hmac
+import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Update
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.staticfiles import StaticFiles
@@ -17,11 +20,48 @@ from app.bot.handlers import receipt_router, review_router
 from app.bot.handlers import router as channel_membership_router
 from app.config import settings
 
+logger = logging.getLogger(__name__)
+
 dp.include_router(channel_membership_router)
 dp.include_router(receipt_router)
 dp.include_router(review_router)
 
-app = FastAPI(title="Subscription Bot")
+# Single source of truth for the update types this webhook requests.
+# `chat_member` is NOT in Telegram's default allowed_updates set -- omitting
+# it is the known bug 02-RESEARCH.md Hard Problem 2 / Pitfall 3 flags: the
+# join-detection revoke-on-join handler (app/bot/handlers.py::on_subscriber_joined)
+# would silently never fire without it. `message`/`my_chat_member`/
+# `callback_query` are preserved exactly as Phase 1/2 already relied on.
+ALLOWED_UPDATES = ["message", "my_chat_member", "chat_member", "callback_query"]
+
+
+async def _register_webhook() -> None:
+    """Self-healing webhook registration (RESEARCH.md Pitfall 3's "more
+    robust" option): re-asserts ALLOWED_UPDATES on every app startup/redeploy
+    so the fix can never silently regress back to Telegram's default set.
+
+    Only runs when settings.public_base_url is configured (stable in
+    production, e.g. a Railway domain) -- local dev behind a tunnel whose URL
+    changes every run keeps registering the webhook manually via the README
+    setWebhook curl (which itself now documents allowed_updates too, Task 3).
+    A failure here is logged, never raised -- it must not crash app startup.
+    """
+    if not settings.public_base_url:
+        return
+    url = f"{settings.public_base_url}/webhook/telegram/{settings.webhook_secret}"
+    try:
+        await bot.set_webhook(url=url, allowed_updates=ALLOWED_UPDATES)
+    except TelegramAPIError:
+        logger.exception("Failed to self-register Telegram webhook at startup")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await _register_webhook()
+    yield
+
+
+app = FastAPI(title="Subscription Bot", lifespan=lifespan)
 app.include_router(blogger_router)
 app.include_router(media_router)
 app.include_router(subscriber_router)

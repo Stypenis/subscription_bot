@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     webhook_secret: str
     database_url: str
     platform_commission: float = 10.0
+    # Optional: the app's own public HTTPS base URL (no trailing slash), e.g.
+    # a Railway domain in production. When set, app.main registers the
+    # Telegram webhook (with the explicit allowed_updates fix, 02-RESEARCH.md
+    # Hard Problem 2) at startup -- self-healing across redeploys. When unset
+    # (e.g. local dev behind a tunnel whose URL changes every run), webhook
+    # registration stays the manual README curl step.
+    public_base_url: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -116,6 +116,30 @@ async def revoke(
         )
 
 
+async def revoke_invite_link(
+    bot: Bot, chat_id: int, invite_link: str, subscriber_user_id: int, blogger_telegram_id: int
+) -> None:
+    """Pitfall 1's actual fix: called by the chat_member join-detection
+    handler (app/bot/handlers.py::on_subscriber_joined) the instant a
+    subscriber joins via their single-use link, so it can never be
+    re-shared -- closes the reshare window immediately rather than relying
+    solely on the 48h INVITE_LINK_TTL backstop above. Only ever fires once
+    the webhook's allowed_updates includes chat_member (T-02-04-02,
+    app/main.py::ALLOWED_UPDATES). Same ACCESS-03 failure-notify wrapping as
+    grant()/revoke() -- a Bot API failure DMs the blogger, never silent."""
+    try:
+        await bot.revoke_chat_invite_link(chat_id=chat_id, invite_link=invite_link)
+    except TelegramAPIError as exc:
+        await _notify_blogger(
+            bot,
+            blogger_telegram_id,
+            REVOKE_FAILURE_TEMPLATE,
+            chat_id=chat_id,
+            subscriber_user_id=subscriber_user_id,
+            exc=exc,
+        )
+
+
 async def re_grant(
     bot: Bot, chat_id: int, subscriber_user_id: int, blogger_telegram_id: int
 ) -> str | None:

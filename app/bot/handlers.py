@@ -7,6 +7,7 @@ channels is this bot admin in" (01-RESEARCH.md Pattern 1). Gaps in listening
 create permanent, unrecoverable-without-a-manual-recheck gaps in D-04's list
 (Pitfall 1) — so this router must be live from the very first deploy.
 """
+from datetime import datetime, timezone
 from enum import Enum
 
 from aiogram import Bot, F, Router
@@ -29,9 +30,15 @@ from aiogram.types import (
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
 
-from app.db.models import Blogger
+from app.db.models import Blogger, ChannelLink, Subscriber, Subscription
 from app.db.session import async_session_maker
-from app.services import channel_service, receipt_service, subscriber_service, subscription_service
+from app.services import (
+    channel_access,
+    channel_service,
+    receipt_service,
+    subscriber_service,
+    subscription_service,
+)
 
 router = Router(name="channel_membership")
 
@@ -62,6 +69,61 @@ async def bot_demoted_or_removed(event: ChatMemberUpdated) -> None:
             added_by_user_id=event.from_user.id,
             status="left",
         )
+
+
+# --- Join-detection revoke-on-join (T-02-04-01/02, RESEARCH.md Pitfalls 1/3) -
+#
+# Only fires once the webhook's allowed_updates includes chat_member
+# (app/main.py::ALLOWED_UPDATES) -- this is the concrete bug 02-RESEARCH.md
+# Hard Problem 2 flags: chat_member is NOT in Telegram's default set, so
+# without that fix this handler is registered but silently never invoked.
+
+
+@router.chat_member(ChatMemberUpdatedFilter(member_status_changed=IS_NOT_MEMBER >> MEMBER))
+async def on_subscriber_joined(event: ChatMemberUpdated, bot: Bot) -> None:
+    """The instant a subscriber joins a channel via their single-use invite
+    link, revoke that exact link (Bot API `revoke_chat_invite_link`) so it
+    can never be re-shared (Pitfall 1 -- member_limit=1 only caps
+    *concurrent* use, the link itself stays valid until explicitly revoked).
+    Resolves which Subscription this join belongs to via
+    (Subscriber.telegram_user_id == event.from_user.id, this channel's
+    chat_id) -- own-session-per-event, matching bot_promoted's convention
+    above. Delegates the actual `bot.revoke_chat_invite_link` call to
+    channel_access.revoke_invite_link() rather than calling the Bot API
+    directly here, so the ACCESS-03 failure-notify wrapping stays in the
+    single module that owns every Bot-API channel-membership call
+    (channel_access.py's own docstring, ARCHITECTURE.md Anti-Pattern 4)."""
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Subscription, Blogger.telegram_user_id)
+            .join(Subscriber, Subscriber.id == Subscription.subscriber_id)
+            .join(Blogger, Blogger.id == Subscription.blogger_id)
+            .join(ChannelLink, ChannelLink.blogger_id == Subscription.blogger_id)
+            .where(
+                Subscriber.telegram_user_id == event.from_user.id,
+                ChannelLink.chat_id == event.chat.id,
+                Subscription.invite_link.isnot(None),
+                Subscription.joined_at.is_(None),
+            )
+        )
+        row = result.first()
+        if row is None:
+            # No matching provisional/active Subscription for this
+            # (subscriber, channel) pair -- e.g. someone who joined without
+            # ever going through this bot's payment flow. Nothing to revoke.
+            return
+
+        subscription, blogger_telegram_id = row
+        await channel_access.revoke_invite_link(
+            bot,
+            event.chat.id,
+            subscription.invite_link,
+            event.from_user.id,
+            blogger_telegram_id,
+        )
+        subscription.joined_at = datetime.now(timezone.utc)
+        session.add(subscription)
+        await session.commit()
 
 
 # --- Receipt intake (PAY-02, RESEARCH.md Pattern 3) -------------------------
