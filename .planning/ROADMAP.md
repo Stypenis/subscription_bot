@@ -68,7 +68,7 @@ Plans:
   4. Blogger can manually approve or reject a queued payment by comparing it against their own bank; a rejected subscriber has 24 hours to resubmit a valid receipt before access is revoked.
   5. Access handling is correct at the edges: an already-joined subscriber never gets a duplicate invite link, and any failure adding a subscriber to the channel notifies the blogger instead of failing silently.
 
-**Plans**: 2/4 plans executed
+**Plans**: 3/4 plans executed
 Plans:
 **Wave 1**
 
@@ -80,7 +80,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 02-03-PLAN.md — Blogger manual review inline buttons + reject→24h resubmission window (PAY-05, PAY-06)
+- [x] 02-03-PLAN.md — Blogger manual review inline buttons + reject→24h resubmission window (PAY-05, PAY-06)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -129,6 +129,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Blogger Onboarding & Subscription Page | 4/4 | Complete   | 2026-07-11 |
-| 2. Subscriber Payment & Access | 2/4 | In Progress|  |
+| 2. Subscriber Payment & Access | 3/4 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 0/TBD | Not started | - |
 | 4. Blogger Operations & Platform Billing | 0/TBD | Not started | - |
