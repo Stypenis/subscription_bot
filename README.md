@@ -72,6 +72,7 @@ Fill in `.env`:
 | `WEBHOOK_SECRET` | Generate locally: `python -c "import secrets;print(secrets.token_urlsafe(32))"` |
 | `DATABASE_URL` | `postgresql+asyncpg://subbot:subbot@localhost:5432/subbot_dev` (local Docker Postgres above), or the Railway connection string |
 | `PLATFORM_COMMISSION` | e.g. `10` — configurable, not used until Phase 4 |
+| `PUBLIC_BASE_URL` | Optional. Your app's own public HTTPS base URL, no trailing slash (e.g. the Railway domain in production). When set, the app self-registers the Telegram webhook — with the correct `allowed_updates` (see step 7) — at every startup, so a redeploy can never silently drift back to the wrong update set. Leave unset locally if you're using a tunnel whose URL changes every run; step 7's manual curl is the fallback in that case. |
 
 ### 5. Apply database migrations
 
@@ -107,8 +108,24 @@ Then register the webhook (replace `<TUNNEL_HOST>` and the values from `.env`):
 
 ```bash
 curl -X POST "https://api.telegram.org/bot<BOT_TOKEN>/setWebhook" \
-  -d "url=https://<TUNNEL_HOST>/webhook/telegram/<WEBHOOK_SECRET>"
+  -d "url=https://<TUNNEL_HOST>/webhook/telegram/<WEBHOOK_SECRET>" \
+  -d "allowed_updates=[\"message\",\"my_chat_member\",\"chat_member\",\"callback_query\"]"
 ```
+
+**Important — always pass `allowed_updates` explicitly.** Telegram's default
+`allowed_updates` set (used whenever `setWebhook` is called without this
+parameter) excludes `chat_member` — only `my_chat_member` is delivered by
+default. `chat_member` is what the join-detection handler
+(`app/bot/handlers.py::on_subscriber_joined`) needs to auto-revoke a
+subscriber's single-use invite link the instant they join; omitting
+`allowed_updates` silently disables that (no error, the handler is
+registered correctly in code, it just never receives events — this was a
+real, previously-undetected bug, fixed in Phase 2 Plan 04). The app also
+self-registers this same webhook (with the same `allowed_updates`) at
+startup whenever `PUBLIC_BASE_URL` is set (see step 4/Railway deployment
+below) — this manual curl is the fallback / one-time local-dev bootstrap for
+when that env var isn't configured (e.g. a tunnel URL that changes every
+run).
 
 Verify it registered correctly:
 
@@ -156,10 +173,14 @@ validates against.
    `postgresql+asyncpg://` for `DATABASE_URL`).
 2. Add a **web service** from this repo:
    - Start command: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`
-   - Env vars: `BOT_TOKEN`, `BOT_USERNAME`, `WEBHOOK_SECRET`, `DATABASE_URL`, `PLATFORM_COMMISSION`
-3. Once deployed, register the webhook against the Railway-assigned HTTPS
-   domain (same `setWebhook` curl as step 7 above, with `<TUNNEL_HOST>`
-   replaced by the Railway domain) and set the BotFather Menu Button /
+   - Env vars: `BOT_TOKEN`, `BOT_USERNAME`, `WEBHOOK_SECRET`, `DATABASE_URL`, `PLATFORM_COMMISSION`, `PUBLIC_BASE_URL` (set this to the Railway-assigned HTTPS domain, e.g. `https://<project>.up.railway.app` — enables the self-healing webhook registration below)
+3. Once deployed, the app registers its own webhook at startup (with the
+   correct `allowed_updates`, including `chat_member` — see step 7) as long
+   as `PUBLIC_BASE_URL` is set. If you'd rather do it manually the first
+   time (or `PUBLIC_BASE_URL` isn't set), run the same `setWebhook` curl as
+   step 7 above with `<TUNNEL_HOST>` replaced by the Railway domain — just
+   remember to keep the `allowed_updates` parameter, or `chat_member` join
+   events silently stop being delivered. Also set the BotFather Menu Button /
    Configure Mini App URL to the same domain (step 8).
 4. Railway Cron Jobs (daily renewal checks etc.) are added in later phases —
    not part of this skeleton.
