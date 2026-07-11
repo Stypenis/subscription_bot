@@ -103,6 +103,32 @@ class Subscription(Base):
     )
 
 
+class Subscriber(Base):
+    """Subscriber identity row (OFFER-01/02, Phase 2 Plan 01). Mirrors
+    Blogger's identity-row shape verbatim -- a subscriber is just a distinct
+    Telegram user, resolved/created the same get-or-create way as a blogger.
+
+    offer_accepted_at is the server-side timestamp proving OFFER-01/02: set
+    exactly once (subscriber_service.accept_offer is idempotent), never a
+    client-supplied flag, and never re-prompted once set.
+    """
+
+    __tablename__ = "subscribers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    offer_accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint("telegram_user_id", name="uq_subscribers_telegram_user_id"),
+    )
+
+
 class ChannelLink(Base):
     """Enforces one-channel-to-one-blogger (01-RESEARCH.md Pitfall 2).
 

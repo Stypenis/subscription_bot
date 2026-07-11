@@ -95,3 +95,32 @@ class SettingsOut(BaseModel):
     attested: bool
     page_url: str | None
     payments_ready: bool
+
+
+class SubscriberStateOut(BaseModel):
+    """GET /api/subscriber/state response (Plan 01). screen is the sole
+    routing authority (UI-SPEC routing rule) -- the client renders whichever
+    screen this names, it never decides on its own."""
+
+    screen: str
+
+
+class OfferStatusOut(BaseModel):
+    """POST /api/subscriber/accept-offer response (OFFER-01/02)."""
+
+    accepted: bool
+
+
+class PaymentInfoOut(BaseModel):
+    """GET /api/subscriber/payment-info response (PAY-01, Plan 01).
+
+    eligible is derived from blogger_service.can_accept_payments -- the same
+    single server-side source of truth SettingsOut.payments_ready uses. The
+    client receives only this boolean as authority; payment_link MUST be
+    None whenever eligible is False so a non-compliant blogger's payment
+    link is never leaked to a subscriber (T-02-01-03).
+    """
+
+    price: int
+    payment_link: str | None
+    eligible: bool

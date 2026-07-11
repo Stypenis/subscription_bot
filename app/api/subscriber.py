@@ -1,0 +1,95 @@
+"""Subscriber-facing Mini App API — offer gate + payment-info (OFFER-01,
+OFFER-02, PAY-01, Plan 01).
+
+Every route depends on get_current_blogger (T-02-01-01: identity-agnostic,
+reused as-is for subscriber initData auth -- never a parallel HMAC check)
+and resolves the target Blogger by slug server-side. The offer-acceptance
+and payment-eligibility gates are enforced here, not merely reflected in the
+UI (T-02-01-02): payment-info re-checks offer_accepted_at itself, and never
+trusts a client-side "accepted" flag.
+"""
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps import AuthenticatedBlogger, get_current_blogger
+from app.api.schemas import OfferStatusOut, PaymentInfoOut, SubscriberStateOut
+from app.db.models import Blogger
+from app.db.session import get_session
+from app.services import blogger_service, subscriber_service
+
+subscriber_router = APIRouter(prefix="/api/subscriber", tags=["subscriber"])
+
+
+async def _resolve_blogger_by_slug(session: AsyncSession, blogger_slug: str) -> Blogger:
+    """Resolve the target Blogger for a subscriber-facing route (T-02-01-04).
+
+    Unlike blogger.py's _resolve_owned_blogger, a subscriber is never the
+    owner -- there is no ownership check here, only slug -> row resolution.
+    Unknown slug -> 404; no owner data is ever mutated by a subscriber route.
+    """
+    result = await session.execute(select(Blogger).where(Blogger.slug == blogger_slug))
+    blogger = result.scalar_one_or_none()
+    if blogger is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Blogger not found")
+    return blogger
+
+
+@subscriber_router.get("/state", response_model=SubscriberStateOut)
+async def get_state(
+    blogger_slug: str,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SubscriberStateOut:
+    """Server-driven screen routing (OFFER-01/02): resolves the target
+    blogger, ensures the caller's own Subscriber row exists, and returns
+    which screen the Mini App must show. The client never decides this
+    itself."""
+    blogger = await _resolve_blogger_by_slug(session, blogger_slug)
+    subscriber = await subscriber_service.get_or_create_subscriber(
+        session, auth.telegram_user_id
+    )
+    screen = await subscriber_service.get_subscriber_state(session, subscriber, blogger)
+    return SubscriberStateOut(screen=screen)
+
+
+@subscriber_router.post("/accept-offer", response_model=OfferStatusOut)
+async def accept_offer(
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> OfferStatusOut:
+    """OFFER-01/02: record acceptance once. Idempotent -- calling this again
+    after acceptance is a no-op and never re-prompts the subscriber."""
+    subscriber = await subscriber_service.get_or_create_subscriber(
+        session, auth.telegram_user_id
+    )
+    await subscriber_service.accept_offer(session, subscriber)
+    return OfferStatusOut(accepted=True)
+
+
+@subscriber_router.get("/payment-info", response_model=PaymentInfoOut)
+async def payment_info(
+    blogger_slug: str,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> PaymentInfoOut:
+    """PAY-01: payment link + price, gated server-side on offer acceptance
+    (403 if unset -- OFFER-01 enforced here, not just in the UI) and on
+    blogger_service.can_accept_payments -- the SAME compliance gate Phase 1
+    built (T-02-01-03: payment_link is None whenever eligible is False, so a
+    non-compliant blogger's real payment link is never leaked)."""
+    blogger = await _resolve_blogger_by_slug(session, blogger_slug)
+    subscriber = await subscriber_service.get_or_create_subscriber(
+        session, auth.telegram_user_id
+    )
+    if subscriber.offer_accepted_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Offer not yet accepted"
+        )
+
+    eligible = blogger_service.can_accept_payments(blogger)
+    return PaymentInfoOut(
+        price=blogger.price or 0,
+        payment_link=blogger.payment_link if eligible else None,
+        eligible=eligible,
+    )
