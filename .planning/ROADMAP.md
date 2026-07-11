@@ -7,6 +7,7 @@ A single shared Telegram bot + Mini App takes a blogger from zero to a live, pri
 ## Phases
 
 **Phase Numbering:**
+
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
@@ -20,57 +21,86 @@ Decimal phases appear between their surrounding integers in numeric order.
 ## Phase Details
 
 ### Phase 1: Blogger Onboarding & Subscription Page
+
 **Goal**: A blogger can go from "nothing set up" to a live, priced subscription page they can share, entirely self-service.
 **Mode:** mvp
 **Depends on**: Nothing (first phase)
 **Requirements**: ONBD-01, ONBD-02, ONBD-03, ONBD-04, ONBD-05, COMP-01, PRICE-01, PRICE-02
 **Success Criteria** (what must be TRUE):
+
   1. Blogger connects their channel to the shared bot by adding it as admin or picking it from a list — no separate BotFather setup required.
   2. Blogger enters an "about" description and sets a subscription price (defaulting to 500₽/mo if left unset).
   3. Blogger completes a one-time INN/self-employment check before the page is allowed to accept payments.
   4. After publishing, the blogger receives a unique subscription page URL that automatically shows the channel's name/photo without manual entry.
   5. Blogger can change the subscription price at any time from their cabinet; the change applies only to new payments/renewals, never to already-paid periods.
-**Plans**: TBD
+
+**Plans**: 4 plans (walking-skeleton first, then vertical slices)
+Plans:
+**Wave 1**
+
+- [ ] 01-01-PLAN.md — Walking Skeleton: blogger opens Mini App, sees bot-admin channels (ONBD-01) + full-stack scaffold/deploy
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 01-02-PLAN.md — About text + price (default 500) + live channel name/photo preview (ONBD-02, ONBD-03, ONBD-05)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 01-03-PLAN.md — Payment link + ИНН self-attestation + publish to a shareable t.me deep link (ONBD-04, COMP-01 capture)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 01-04-PLAN.md — Settings, price editing, compliance payment-gate (PRICE-01, PRICE-02, COMP-01 gate)
+
 **UI hint**: yes
 
 ### Phase 2: Subscriber Payment & Access
+
 **Goal**: A subscriber can pay through the blogger's existing payment link and be granted working channel access automatically, with a manual-review safety net.
 **Mode:** mvp
 **Depends on**: Phase 1
 **Requirements**: OFFER-01, OFFER-02, PAY-01, PAY-02, PAY-03, PAY-04, PAY-05, PAY-06, ACCESS-01, ACCESS-02, ACCESS-03
 **Success Criteria** (what must be TRUE):
+
   1. Subscriber must accept the offer on the Mini App's first screen before any other screen is reachable; acceptance is remembered and never re-asked.
   2. Subscriber sees the blogger's payment link and instructions, then submits a payment receipt (PDF from "Мой налог" or a screenshot) to the bot.
   3. The system automatically checks the receipt (recipient matches blogger, amount matches price, receipt/screenshot not already used) and grants channel access immediately via a single-use invite link when no violation is found — while still queuing the payment in the blogger's manual-review list.
   4. Blogger can manually approve or reject a queued payment by comparing it against their own bank; a rejected subscriber has 24 hours to resubmit a valid receipt before access is revoked.
   5. Access handling is correct at the edges: an already-joined subscriber never gets a duplicate invite link, and any failure adding a subscriber to the channel notifies the blogger instead of failing silently.
+
 **Plans**: TBD
 **UI hint**: yes
 
 ### Phase 3: Subscription Lifecycle & Cabinet
+
 **Goal**: A subscriber can see and control their subscription at any time, and the system keeps active subscriptions honest — reminding, re-billing, and revoking automatically as the period turns over.
 **Mode:** mvp
 **Depends on**: Phase 2
 **Requirements**: RENEW-01, RENEW-02, RENEW-03, CAB-01, CAB-02, CAB-03, CAB-04, CAB-05
 **Success Criteria** (what must be TRUE):
+
   1. Subscriber sees a "My Subscription" screen with plan, status, expiry date, and an auto-renew toggle — or, if they have no active subscription, a dedicated screen with a path to subscribe.
   2. Subscriber gets a reminder 3 days before expiry, with wording that differs based on whether auto-renewal is on or off.
   3. The day before expiry, the system automatically requests a new renewal payment/receipt; the subscriber can also trigger renewal manually from the cabinet at the current price.
   4. Subscriber can cancel with confirmation (access continues until the paid period ends, auto-renew turns off) and can re-enable auto-renewal any time before expiry.
   5. A renewal that doesn't complete enters a 24-48h grace period with notification before access is finally revoked.
+
 **Plans**: TBD
 **UI hint**: yes
 
 ### Phase 4: Blogger Operations & Platform Billing
+
 **Goal**: A blogger can see how their subscription business is performing and reach support, while the platform collects its own commission using the same trusted payment pipeline.
 **Mode:** mvp
 **Depends on**: Phase 2, Phase 3
 **Requirements**: DASH-01, DASH-02, DASH-03, DASH-04, SUPP-01, SUPP-02, BILL-01, BILL-02
 **Success Criteria** (what must be TRUE):
+
   1. Blogger sees a dashboard with revenue for a period computed from actual confirmed payments, not subscriber count × price.
   2. Blogger sees who joined/left and who is expiring soon in the same dashboard; requests to view it from anyone other than the blogger are silently ignored.
   3. Subscriber support messages sent from the Mini App are forwarded directly to the blogger with the sender identified, rate-limited so one subscriber can't spam support.
   4. Once a month, the platform tallies each blogger's confirmed subscribers for the period and bills them a commission (a configurable parameter, never hardcoded) through the same payment-link-plus-receipt flow used for subscriber payments.
+
 **Plans**: TBD
 **UI hint**: yes
 
@@ -81,7 +111,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Blogger Onboarding & Subscription Page | 0/TBD | Not started | - |
+| 1. Blogger Onboarding & Subscription Page | 0/4 | Not started | - |
 | 2. Subscriber Payment & Access | 0/TBD | Not started | - |
 | 3. Subscription Lifecycle & Cabinet | 0/TBD | Not started | - |
 | 4. Blogger Operations & Platform Billing | 0/TBD | Not started | - |
