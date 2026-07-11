@@ -13,7 +13,7 @@ A single shared Telegram bot + Mini App takes a blogger from zero to a live, pri
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Blogger Onboarding & Subscription Page** - Blogger connects a channel, sets price/description, clears compliance, and gets a live subscription page
+- [x] **Phase 1: Blogger Onboarding & Subscription Page** - Blogger connects a channel, sets price/description, clears compliance, and gets a live subscription page (completed 2026-07-11)
 - [ ] **Phase 2: Subscriber Payment & Access** - Subscriber accepts the offer, pays via the blogger's link, submits a receipt, and gets automatic (provisional + reviewed) channel access
 - [ ] **Phase 3: Subscription Lifecycle & Cabinet** - Subscriber self-manages their subscription; renewal reminders, grace period, and revocation run automatically
 - [ ] **Phase 4: Blogger Operations & Platform Billing** - Blogger sees revenue/churn dashboard and gets support messages; platform bills its own commission monthly
@@ -34,7 +34,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   4. After publishing, the blogger receives a unique subscription page URL that automatically shows the channel's name/photo without manual entry.
   5. Blogger can change the subscription price at any time from their cabinet; the change applies only to new payments/renewals, never to already-paid periods.
 
-**Plans**: 3/4 plans executed
+**Plans**: 4/4 plans complete
 Plans:
 **Wave 1**
 
@@ -50,7 +50,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 01-04-PLAN.md — Settings, price editing, compliance payment-gate (PRICE-01, PRICE-02, COMP-01 gate)
+- [x] 01-04-PLAN.md — Settings, price editing, compliance payment-gate (PRICE-01, PRICE-02, COMP-01 gate)
 
 **UI hint**: yes
 
@@ -111,7 +111,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Blogger Onboarding & Subscription Page | 3/4 | In Progress|  |
+| 1. Blogger Onboarding & Subscription Page | 4/4 | Complete   | 2026-07-11 |
 | 2. Subscriber Payment & Access | 0/TBD | Not started | - |
 | 3. Subscription Lifecycle & Cabinet | 0/TBD | Not started | - |
 | 4. Blogger Operations & Platform Billing | 0/TBD | Not started | - |
