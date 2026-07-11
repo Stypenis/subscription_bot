@@ -6,10 +6,11 @@
  * PRICE-01) with the compliance banner, Screen 5a (price edit sub-screen,
  * PRICE-01/PRICE-02).
  *
- * Subscriber flow (Phase 2 Plan 01/02) — Screen 1 (offer, OFFER-01/02),
+ * Subscriber flow (Phase 2 Plan 01/02/03) — Screen 1 (offer, OFFER-01/02),
  * Screen 1a (offer full text), Screen 2 (payment instructions, PAY-01),
- * Screen 3 (access & review status, Provisional variant only -- PAY-04,
- * ACCESS-01/02, Plan 02; Plan 03 adds confirmed/rejected/revoked).
+ * Screen 3 (access & review status -- Provisional (PAY-04)/Confirmed
+ * (PAY-05)/Rejected-resubmission (PAY-06) variants, ACCESS-01/02; Plan 04
+ * adds the terminal Revoked variant).
  * Entered when the Mini App is opened with a start_param slug and the
  * current Telegram user is NOT that slug's owner (see initApp below) — the
  * blogger-owner keeps the onboarding/settings flow above. The gated screen
@@ -115,6 +116,7 @@
   var paymentCtaButton = document.getElementById("payment-cta-button");
 
   var statusSection = document.getElementById("status-section");
+  var statusCheck = document.getElementById("status-check");
   var statusBadge = document.getElementById("status-badge");
   var statusBody = document.getElementById("status-body");
   var statusCtaButton = document.getElementById("status-cta-button");
@@ -780,23 +782,77 @@
       });
   }
 
-  // --- Subscriber Screen 3: Access & Review status, Provisional variant
-  // (PAY-04, ACCESS-01/02) ---------------------------------------------
+  // --- Subscriber Screen 3: Access & Review status -- Provisional (PAY-04),
+  // Confirmed (PAY-05), Rejected/resubmission (PAY-06) variants
+  // (ACCESS-01/02). Plan 04 adds the terminal Revoked variant. Copy exactly
+  // matches 02-UI-SPEC.md's Screen 3 state-variant table; the Confirmed/
+  // Rejected body lines omit an {expiry_date}/violation-reason placeholder
+  // this backend has no data for yet (same "do not invent Phase 3 data"
+  // discretion already applied to the Provisional variant's DM copy). ---
+
+  var STATUS_VARIANTS = {
+    provisional: {
+      badge: "На проверке",
+      badgeClass: "status-badge--warning",
+      body: "Доступ уже открыт. Финальную проверку блогер завершит в течение 24 часов.",
+      showHero: true,
+      ctaText: "Перейти в канал",
+      ctaClass: "",
+      ctaAction: "open-invite",
+    },
+    confirmed: {
+      badge: "Активна",
+      badgeClass: "status-badge--success",
+      body: "Оплата подтверждена. Доступ активен.",
+      showHero: true,
+      ctaText: "Перейти в канал",
+      ctaClass: "green",
+      ctaAction: "open-invite",
+    },
+    rejected: {
+      badge: "Нужно повторить чек",
+      badgeClass: "status-badge--warning",
+      body:
+        "Оплата не подтверждена. У вас есть 24 часа, чтобы прислать корректный чек — " +
+        "иначе доступ к каналу будет закрыт.",
+      showHero: false,
+      ctaText: "Отправить чек ещё раз",
+      ctaClass: "",
+      ctaAction: "close",
+    },
+  };
 
   function renderStatusScreen() {
-    // Only the Provisional variant exists this plan -- lastSubscriberState
-    // always carries status="provisional" whenever screen === "status"
-    // (Plan 03 adds the other three variants' copy/badge branching here).
-    statusBadge.textContent = "На проверке";
-    statusBadge.className = "status-badge status-badge--warning";
-    statusBody.textContent =
-      "Доступ уже открыт. Финальную проверку блогер завершит в течение 24 часов.";
+    var status = (lastSubscriberState && lastSubscriberState.status) || "provisional";
+    var variant = STATUS_VARIANTS[status] || STATUS_VARIANTS.provisional;
+
+    statusBadge.textContent = variant.badge;
+    statusBadge.className = "status-badge " + variant.badgeClass;
+    statusBody.textContent = variant.body;
+
+    if (statusCheck) {
+      statusCheck.classList.toggle("hidden", !variant.showHero);
+    }
+
+    statusCtaButton.textContent = variant.ctaText;
+    statusCtaButton.className = "cta-button" + (variant.ctaClass ? " " + variant.ctaClass : "");
+    statusCtaButton.dataset.action = variant.ctaAction;
     var inviteLink = (lastSubscriberState && lastSubscriberState.invite_link) || "";
     statusCtaButton.dataset.inviteLink = inviteLink;
   }
 
   if (statusCtaButton) {
     statusCtaButton.addEventListener("click", function () {
+      if (statusCtaButton.dataset.action === "close") {
+        // Rejected variant: "Отправить чек ещё раз" returns the subscriber
+        // to the bot chat, where receipt intake actually happens (receipt
+        // upload is never a Mini App form field, 02-RESEARCH.md Hard
+        // Problem 1) -- not an in-app action.
+        if (tg && tg.close) {
+          tg.close();
+        }
+        return;
+      }
       var link = statusCtaButton.dataset.inviteLink;
       if (!link) {
         return;

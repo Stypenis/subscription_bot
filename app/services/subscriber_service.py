@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Blogger, Subscriber, Subscription
+from app.db.models import Blogger, Payment, Subscriber, Subscription
 
 
 async def get_or_create_subscriber(session: AsyncSession, telegram_user_id: int) -> Subscriber:
@@ -78,13 +78,29 @@ async def get_subscriber_state(
     """Server-driven screen-routing decision (UI-SPEC routing rule) -- the
     client never decides the gated screen itself.
 
-    "offer" while offer_accepted_at is unset; "status" (Screen 3) once a
-    provisional Subscription exists for this (subscriber, blogger) pair
-    (PAY-04) -- this plan only ever produces status="provisional", Plan 03
-    adds confirmed/rejected/revoked; otherwise "payment" (accepted, no
-    successful grant yet -- covers both "never submitted a receipt" and "a
-    submitted receipt hit an auto-check violation", since this plan builds
-    no UI variant for the latter yet).
+    "offer" while offer_accepted_at is unset; otherwise "status" (Screen 3)
+    once at least one payment/receipt exists for this (subscriber, blogger)
+    pair, in one of three states (Plan 03 extends Plan 02's provisional-only
+    routing):
+
+    - "confirmed" -- the linked Subscription is active (blogger tapped
+      "Подтверждаю", PAY-05).
+    - "provisional" -- the linked Subscription is provisional and the
+      latest Payment has not been rejected (PAY-04, Plan 02's original
+      state).
+    - "rejected" -- either the blogger tapped "Не вижу оплаты" on the
+      latest payment tied to a still-provisional Subscription (PAY-06), OR
+      no Subscription row exists at all yet and the latest Payment is
+      "pending_review" -- the latter case means the receipt hit an
+      auto-check violation and channel_access.grant() was never attempted
+      (recipient/amount/duplicate mismatch never creates a Subscription
+      row), so it is routed through the same Rejected/resubmission UI per
+      02-UI-SPEC.md's Open Item #2 default. This intentionally also covers
+      the rare ACCESS-02/03 edge case where an "ok" outcome left no new
+      Subscription row (already a member, or the grant itself failed) --
+      a documented MVP simplification, not a silent gap.
+
+    Otherwise "payment" (accepted, no receipt ever submitted).
     """
     if subscriber.offer_accepted_at is None:
         return SubscriberState(screen="offer")
@@ -96,9 +112,30 @@ async def get_subscriber_state(
         )
     )
     subscription = result.scalar_one_or_none()
+
+    payment_result = await session.execute(
+        select(Payment)
+        .where(Payment.blogger_id == blogger.id, Payment.subscriber_id == subscriber.id)
+        .order_by(Payment.created_at.desc())
+        .limit(1)
+    )
+    latest_payment = payment_result.scalar_one_or_none()
+
+    if subscription is not None and subscription.status == "active":
+        return SubscriberState(
+            screen="status", status="confirmed", invite_link=subscription.invite_link
+        )
+
     if subscription is not None and subscription.status == "provisional":
+        if latest_payment is not None and latest_payment.status == "rejected":
+            return SubscriberState(
+                screen="status", status="rejected", invite_link=subscription.invite_link
+            )
         return SubscriberState(
             screen="status", status="provisional", invite_link=subscription.invite_link
         )
+
+    if latest_payment is not None:
+        return SubscriberState(screen="status", status="rejected", invite_link=None)
 
     return SubscriberState(screen="payment")

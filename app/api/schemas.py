@@ -102,8 +102,9 @@ class SubscriberStateOut(BaseModel):
     screen is the sole routing authority (UI-SPEC routing rule) -- the
     client renders whichever screen this names, it never decides on its
     own. status/invite_link are only ever populated when screen == "status"
-    -- this plan only ever produces status="provisional" (Screen 3's
-    Provisional variant, PAY-04); Plan 03 adds confirmed/rejected/revoked.
+    -- status is one of "provisional" (PAY-04), "confirmed" (PAY-05), or
+    "rejected" (PAY-06 manual reject or an auto-check violation, Plan 03).
+    Plan 04 adds the terminal "revoked" state.
     """
 
     screen: str

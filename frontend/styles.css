@@ -579,6 +579,13 @@ html, body {
   color: #856404;
 }
 
+/* Confirmed variant (PAY-05, 02-UI-SPEC.md Color: Success) -- first
+   subscriber-facing use of the Success token Phase 1 already reserved. */
+.status-badge--success {
+  background: #D1FAE5;
+  color: #065F46;
+}
+
 .status-body {
   font-size: var(--font-body-size);
   font-weight: 400;
@@ -586,4 +593,10 @@ html, body {
   color: var(--color-text);
   text-align: center;
   margin: 0;
+}
+
+/* Confirmed variant's green CTA (02-UI-SPEC.md Copywriting Contract --
+   ".btn-main.green", matches Screen 4's success-hero checkmark color). */
+.cta-button.green {
+  background: var(--color-success);
 }
