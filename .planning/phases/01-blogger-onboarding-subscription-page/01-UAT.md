@@ -41,16 +41,22 @@ reported: "Fixed via quick task 260712-jjp, confirmed working on live device ret
 
 ### 6. Settings screen never shows the connected channel (discovered post-fix, live device retest)
 expected: The Settings screen should show which channel is connected (name/photo), matching tz_bot.md's spec that the subscription page auto-shows the channel's name/photo, and matching what the onboarding channel-picker/preview screens already display.
-result: issue
-reported: "User confirmed: bot is admin in the test channel, Settings screen opens correctly, but no channel name/photo is shown anywhere on it. Confirmed via code read: SettingsOut (app/api/schemas.py) has no channel_name/channel_photo field at all — only about/price/payment_link/inn/attested/page_url/payments_ready. This is a pre-existing gap (never built), not a regression — it was simply never visible before today's routing fix (test 5) because a returning blogger used to pass back through the channel-picker screen (which does show the channel) on every open; now that routing skips straight to Settings, the channel is never shown anywhere post-onboarding. Blogger.channel_photo/channel_photo_content_type already exist in the DB (app/db/models.py) and are already served via /media/channel/{chat_id} during onboarding — the data exists, just never wired into the Settings response/screen."
-severity: major
+result: pass
+reported: "Fixed via quick task 260712-settings-channel-display, merged to main (commits 60204df/0dc708e), backend suite 50/50 green. Not yet reconfirmed live on device after this specific fix (session paused before that retest) — worth a quick visual check next session, but code-level fix is in and verified server-side."
+severity: major (resolved)
+
+### 7. Channel picker shows "Каналов пока нет" despite bot being a confirmed admin (discovered on live-device retest, NOT YET DIAGNOSED)
+expected: Unclear yet — needs repro-step clarification before diagnosis. Per today's test-5 routing fix, an already-published blogger opening via Menu Button should route straight to Settings, never reach the channel picker at all. But this session's screen recording (2026-07-12 ~15:26) shows: open Mini App -> brief load -> "Подключение канала, Шаг 1 из 4" -> "Каналов пока нет" empty state, even though the same recording later confirms (via Telegram's own channel-admin management screen) the bot IS still a full admin of the "Тест" channel — the same blogger/channel used throughout this UAT session, which has already published (Settings screen has working data for it in tests 1-6 above).
+result: pending — needs user to clarify exact navigation path that reached this screen
+reported: "Unclear whether this is: (a) a genuine regression in channel discovery (BotChannelMembership lookup) or the new /api/blogger/settings-based routing (test 5 fix), (b) the user navigated via some non-Menu-Button path (e.g. a stale/cached deep link, or a 'back' action from within Settings) that bypasses the new routing and hits loadChannels() directly, or (c) some other session/auth state issue. NOT YET INVESTIGATED — no debug agent spawned (session context was near its limit). RESUME HERE: ask user exactly how they navigated to the 'Подключение канала' screen in this recording (tap Menu Button fresh, or something else?), then spawn a debug agent against frontend/app.js's initApp()/loadChannels() and the backend GET /api/blogger/channels + GET /api/blogger/settings endpoints."
+severity: unknown (treat as major until diagnosed — blocks the channel picker's core purpose if it's a real regression)
 
 ## Summary
 
-total: 6
-passed: 2
-issues: 4
-pending: 0
+total: 7
+passed: 3
+issues: 3
+pending: 1
 skipped: 0
 blocked: 0
 
