@@ -18,9 +18,9 @@ awaiting: user response — requires an actual Railway deployment, not available
 
 ### 1. Subscriber offer + payment-info screens in real Telegram
 expected: Open the published t.me/<bot>?startapp=<slug> link as the subscriber. Confirm the Offer screen shows first and cannot be skipped. Tap through to the full offer text and back. Accept the offer. Confirm Payment instructions show the blogger's real payment link and price (500 ₽/мес by default). Reopen the link — confirm the Offer screen is never shown again (goes straight to Payment instructions).
-result: issue
-reported: "Offer screen + full text + accept + Payment screen (amount 500₽, instructions 1-2-3) all render correctly. But tapping 'Ссылка на оплату' (payment link row) opens an in-app browser to the app's own tunnel domain showing {\"detail\":\"Not Found\"} instead of the blogger's real payment link. Reproduced twice. User notes the blogger's payment_link field may have been left empty during publish, but the app should not construct/open a broken URL on its own backend regardless — should either open the real link or show a graceful message if none is set."
-severity: major
+result: pass
+reported: "Offer screen + full text + accept + Payment screen (amount 500₽, instructions 1-2-3) all render correctly. Originally: tapping 'Ссылка на оплату' opened an in-app browser to the app's own tunnel domain showing {\"detail\":\"Not Found\"}. RE-CONFIRMED 2026-07-12 after restarting uvicorn (the normalize_payment_link + defense-in-depth fix from plan 02-06 had never been live-served before the restart): reset subscriber to a fresh pre-offer state (DB) and retested. First retest correctly showed 'Ссылка на оплату указана некорректно. Обратитесь к автору канала.' — the graceful guard working as designed, because this blogger's stored payment_link was literal test junk ('Д', a single Cyrillic character from earlier Phase 1 onboarding testing), not a URL at all. Set a realistic https:// payment_link directly in the dev DB and retested again: the real external link opened correctly in the external browser. Both the graceful-refusal path (invalid link) and the happy path (valid link) confirmed working."
+severity: major (resolved)
 
 ### 2. Receipt intake (screenshot) + provisional access grant
 expected: From the Payment instructions screen, send a screenshot (any image file) as a receipt to the bot. Confirm you get a DM with a provisional-access message and a working single-use invite link button. Tap it and join the test channel. Confirm the Mini App status screen shows "На проверке" (under review). Resend the exact same screenshot — confirm you get a "duplicate" message and no second invite link is issued. Send a non-image garbage file — confirm an invalid-file message.
@@ -46,8 +46,8 @@ result: [pending]
 ## Summary
 
 total: 5
-passed: 2
-issues: 2
+passed: 3
+issues: 1
 pending: 1
 skipped: 0
 blocked: 0
@@ -56,13 +56,11 @@ partial: 0
 ## Gaps
 
 - truth: "Tap 'Ссылка на оплату' on the Payment screen and confirm it opens the blogger's real payment link"
-  status: failed
-  reason: "User reported: tapping the payment link row opens an in-app browser to the app's own backend domain showing {\"detail\":\"Not Found\"} instead of the blogger's real payment link, reproduced twice"
-  severity: major
+  status: passed
   test: 1
   artifacts: [.planning/debug/payment-link-tap-opens-404-own-backend.md]
   missing: []
-  diagnosis: "NOT the empty-payment_link scenario originally suspected (that path is already handled safely with a silent no-op guard). Real cause: payment_link has zero URL-format validation anywhere (frontend/app.js openPaymentLink() at lines 730-742, app/api/schemas.py, app/services/blogger_service.py) — by explicit design decision (schemas.py docstring: publishing must never be blocked by this field). If the stored string is missing a http(s):// scheme (realistic paste mistake), Telegram/browser resolves it as a path relative to the Mini App's own origin instead of an external URL, hitting FastAPI's own 404. Related gap: can_accept_payments() eligibility gate never requires payment_link itself to be valid/set. Fix direction: validate/normalize payment_link at save time (auto-prepend https:// or reject via HttpUrl-based check, soft warning like the ИНН field), plus defense-in-depth validation in openPaymentLink() before navigating."
+  diagnosis: "NOT the empty-payment_link scenario originally suspected (that path is already handled safely with a silent no-op guard). Real cause: payment_link had zero URL-format validation anywhere. Fixed via plan 02-06: normalize_payment_link() prepends https:// at save time when no scheme is present, plus a defense-in-depth `new URL(link)` check in openPaymentLink() that shows a graceful 'Ссылка на оплату указана некорректно' alert instead of navigating on a malformed value. RE-CONFIRMED live 2026-07-12 (after restarting the stale uvicorn process that had never served this fix): with the test blogger's actual junk payment_link ('Д', literal test data), the graceful-refusal alert fired correctly; after setting a realistic https:// link, tapping opened it correctly in the external browser. Both paths confirmed."
 
 - truth: "Sending a non-image/non-PDF garbage file as a receipt is rejected with an invalid-file message and does NOT grant access"
   status: passed
