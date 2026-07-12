@@ -56,8 +56,9 @@ blocked: 0
   reason: "User reported: pasting text over the limit bypasses it — counter shows 301/300 and Далее stays enabled"
   severity: major
   test: 2
-  artifacts: []
+  artifacts: [.planning/debug/about-text-paste-bypasses-limit.md]
   missing: []
+  diagnosis: "Confirmed real defect (partially). frontend/app.js's input listener (fires on both typing and pasting) only updates the counter/error display — it never clamps aboutInput.value back to 300 chars after a paste, unlike native per-keystroke typing which the HTML maxlength attribute reliably blocks. So a paste can leave the field genuinely holding 301+ chars with the counter showing over-limit. The agent could NOT reproduce the second half of the report (Далее actually advancing to the price screen with over-limit text) against current code — the click-handler's length guard (app.js:376-379) blocked it in their repro. That sub-claim needs live re-verification; the confirmed defect is the missing paste-time truncation. Fix: clamp aboutInput.value = aboutInput.value.slice(0, 300) in the input listener."
 
 - truth: "Tap copy on the published t.me/<bot>?startapp=<slug> link, paste elsewhere, open the pasted link, confirm it launches the Mini App"
   status: failed
