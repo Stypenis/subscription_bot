@@ -1,18 +1,18 @@
 ---
-status: partial
+status: testing
 phase: 02-subscriber-payment-access
 source: [02-01-SUMMARY.md, 02-02-SUMMARY.md, 02-03-SUMMARY.md, 02-04-SUMMARY.md, 02-05-SUMMARY.md]
 started: 2026-07-12T01:00:00Z
-updated: 2026-07-12T02:00:00Z
+updated: 2026-07-12T10:30:00Z
 ---
 
 ## Current Test
 
-number: 2
-name: Receipt intake (screenshot) + provisional access grant
+number: 4
+name: Join-detection revoke + resubmission-lapse revoke (end-to-end)
 expected: |
-  Sending a screenshot receipt grants provisional access via a single-use invite link; resending the same screenshot is rejected as a duplicate; a non-image file is rejected as invalid.
-awaiting: user response (resume: still need to test resend-same-screenshot=duplicate, and garbage-file=invalid-file-message; also verify the duplicate "24h resubmission" DM sent twice is not a real bug)
+  The single-use invite link is revoked the instant the subscriber joins (a second person can't reuse it); a lapsed 24h resubmission window actually results in real channel removal + notification.
+awaiting: user response
 
 ## Tests
 
@@ -24,15 +24,15 @@ severity: major
 
 ### 2. Receipt intake (screenshot) + provisional access grant
 expected: From the Payment instructions screen, send a screenshot (any image file) as a receipt to the bot. Confirm you get a DM with a provisional-access message and a working single-use invite link button. Tap it and join the test channel. Confirm the Mini App status screen shows "На проверке" (under review). Resend the exact same screenshot — confirm you get a "duplicate" message and no second invite link is issued. Send a non-image garbage file — confirm an invalid-file message.
-result: partial
-reported: "PARTIALLY TESTED, session paused (token budget) — resume here next session. What worked: first receipt attempt (sent before actually opening the Payment screen properly) correctly got a graceful 'Не нашли, к какой подписке относится этот чек' message instead of silently failing. After properly opening Payment instructions and sending a screenshot, got 'Чек получен ✅ Доступ уже открыт — добро пожаловать в канал «Тест»!' with a working 'Перейти в канал' invite button; tapped it, successfully joined the test channel. NOT YET TESTED: resending the exact same screenshot (duplicate check), sending a non-image garbage file (invalid-file message). Also NOT YET VERIFIED: Mini App status screen showing 'На проверке' after joining (was not explicitly checked)."
-severity: n/a (incomplete, not a confirmed defect)
+result: issue
+reported: "First pass (prior session): properly opening Payment instructions and sending a screenshot got 'Чек получен ✅ Доступ уже открыт' with a working invite button; joined the test channel successfully. NEW FINDING this session: sending ANY file at all (not just an image) as a receipt grants access — there is no file-type validation rejecting non-image/non-PDF files, so the invalid-file-message path (expected per D-spec) does not actually gate anything. This is a fraud-surface gap: arbitrary garbage can be submitted as a 'receipt' and still provisionally unlock channel access. STILL NOT TESTED: exact-duplicate-screenshot rejection, Mini App status screen showing 'На проверке'."
+severity: blocker
 
 ### 3. Blogger manual review (confirm/reject) + resubmission window
 expected: As the blogger, open the review-queue DM for the queued payment and tap "✅ Подтверждаю". Confirm the subscriber's Mini App status screen now shows "Активна" (active) and they get a confirmation DM. (Optional second pass: submit another receipt, tap "❌ Не вижу оплаты" instead — confirm subscriber sees "Нужно повторить чек" plus a 24h resubmission DM, and that access is NOT revoked immediately.) Confirm a different Telegram account tapping the review buttons cannot approve/reject someone else's payment.
-result: partial
-reported: "PARTIALLY TESTED, session paused — resume here next session. Blogger side: review-queue DM arrived correctly ('Новый чек на проверку, Подписчик: @maga_champion_mma, Сумма: 500₽, Способ: скриншот' with Подтверждаю/Не вижу оплаты buttons). Tapped '❌ Не вижу оплаты' (reject path, not confirm) — button correctly changed to 'Отклонено' (rejected), and subscriber received the expected 24h resubmission DM ('Блогер не подтвердил оплату. У вас есть 24 часа...'). POTENTIAL ISSUE (unconfirmed): that resubmission DM appears TWICE in the subscriber's chat with identical timestamp (3:53 AM) — could be a duplicate-send bug, or could just be a screenshot artifact; needs re-verification. NOT YET TESTED: the '✅ Подтверждаю' (confirm/accept) path was never exercised — only reject was tested. NOT YET TESTED: foreign-account ownership guard (different Telegram account tapping review buttons)."
-severity: n/a (incomplete; one unconfirmed possible duplicate-DM issue noted above for next session)
+result: issue
+reported: "Blogger side: review-queue DM arrived correctly ('Новый чек на проверку, Подписчик: @maga_champion_mma, Сумма: 500₽, Способ: скриншот' with Подтверждаю/Не вижу оплаты buttons). Tapped '❌ Не вижу оплаты' (reject path) — button correctly changed to 'Отклонено', subscriber received the expected 24h resubmission DM. NEW FINDING this session: the review-queue DM is pure text — it does NOT attach/forward the actual receipt file (screenshot or PDF) the subscriber submitted, so the blogger has nothing to visually compare against their bank statement. This defeats the manual-review safety net's entire purpose (the phase's own goal statement: 'a manual-review safety net'). NOT a bug (confirmed by design, matches PAY-06 spec + earlier automated-test evidence): subscriber is NOT kicked/revoked immediately after reject — a 24h resubmission window opens first, revoke only happens later via the sweep job. POTENTIAL ISSUE (unconfirmed, carried from prior session): the 24h resubmission DM may have been sent twice with an identical timestamp — needs re-verification. NOT YET TESTED: the '✅ Подтверждаю' (confirm/accept) path; foreign-account ownership guard."
+severity: blocker
 
 ### 4. Join-detection revoke + resubmission-lapse revoke (end-to-end)
 expected: After joining via the single-use invite link (test 2), confirm that exact invite link no longer works for a second person (already revoked on join). Separately: let a rejected payment's 24h resubmission window lapse without resubmitting (or manually run the sweep job locally against the dev DB) and confirm the subscriber is actually removed from the channel and notified.
@@ -46,11 +46,11 @@ result: [pending]
 
 total: 5
 passed: 0
-issues: 1
-pending: 3
+issues: 3
+pending: 2
 skipped: 0
 blocked: 0
-partial: 2
+partial: 0
 
 ## Gaps
 
@@ -59,5 +59,21 @@ partial: 2
   reason: "User reported: tapping the payment link row opens an in-app browser to the app's own backend domain showing {\"detail\":\"Not Found\"} instead of the blogger's real payment link, reproduced twice"
   severity: major
   test: 1
+  artifacts: []
+  missing: []
+
+- truth: "Sending a non-image/non-PDF garbage file as a receipt is rejected with an invalid-file message and does NOT grant access"
+  status: failed
+  reason: "User reported: sending literally any file (not validated as image/PDF) as a receipt still grants provisional channel access — no file-type gate exists"
+  severity: blocker
+  test: 2
+  artifacts: []
+  missing: []
+
+- truth: "The blogger's review-queue DM lets them actually compare the submitted receipt against their bank (per phase goal: 'a manual-review safety net')"
+  status: failed
+  reason: "User reported: the review-queue DM is text-only (subscriber handle, amount, method) — the actual receipt file/screenshot is never attached or forwarded, so the blogger has nothing to visually verify against"
+  severity: blocker
+  test: 3
   artifacts: []
   missing: []
