@@ -994,8 +994,8 @@
           .then(function (data) {
             statusCtaButton.disabled = false;
             if (data.invite_link) {
-              if (tg && tg.openLink) {
-                tg.openLink(data.invite_link);
+              if (tg && tg.openTelegramLink) {
+                tg.openTelegramLink(data.invite_link);
               } else {
                 window.open(data.invite_link, "_blank");
               }
@@ -1019,8 +1019,8 @@
       if (!link) {
         return;
       }
-      if (tg && tg.openLink) {
-        tg.openLink(link);
+      if (tg && tg.openTelegramLink) {
+        tg.openTelegramLink(link);
       } else {
         window.open(link, "_blank");
       }
