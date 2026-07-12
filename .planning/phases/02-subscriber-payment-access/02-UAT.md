@@ -76,5 +76,6 @@ partial: 0
   reason: "User reported: the review-queue DM is text-only (subscriber handle, amount, method) — the actual receipt file/screenshot is never attached or forwarded, so the blogger has nothing to visually verify against"
   severity: blocker
   test: 3
-  artifacts: []
+  artifacts: [.planning/debug/review-dm-missing-receipt-attachment.md]
   missing: []
+  diagnosis: "Confirmed real gap, not a regression — it was never built. app/bot/handlers.py's _handle_incoming_receipt sends only bot.send_message() with text from _review_queue_text(); a full-codebase grep for send_photo/send_document/copy_message/forward_message in app/ returns zero matches. Even 02-UI-SPEC.md's own 'Bot Message Components' design contract (line 142) specifies text+buttons only — the implementation matches its own spec verbatim, so this fell through the requirement->design->code chain rather than being an implementation bug. The data needed for the fix already exists: Payment.file_bytes is durably stored per-payment and the callback already carries payment_id. Fix direction: alongside the existing send_message, add bot.send_photo (screenshots, reusing the already-uploaded Telegram file_id, no re-upload needed) or bot.send_document (PDFs) with the review buttons attached to that media message; update 02-UI-SPEC.md's Bot Message Components table to reflect this as part of the design contract."
