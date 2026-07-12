@@ -454,11 +454,18 @@ async def sweep_renewal_grace(
     """RENEW-03 terminal: mirrors sweep_expired_resubmissions exactly (query
     lapsed -> re-check no later valid activity -> revoke + notify -> commit).
     For every "grace" subscription whose grace_deadline has lapsed with no
-    CONFIRMED renewal Payment created after grace started (grace_deadline -
-    RENEWAL_GRACE_WINDOW), revoke channel access (channel_access.revoke) and
-    notify the subscriber with the grace-lapsed copy, then mark the
-    Subscription "revoked". A grace subscription still within its window is
-    left untouched (T-03-03-02)."""
+    PENDING-REVIEW or CONFIRMED renewal Payment created after grace started
+    (grace_deadline - RENEWAL_GRACE_WINDOW), revoke channel access
+    (channel_access.revoke) and notify the subscriber with the grace-lapsed
+    copy, then mark the Subscription "revoked". A grace subscription still
+    within its window is left untouched (T-03-03-02). Accepting
+    "pending_review" (not just "confirmed") mirrors
+    sweep_expired_resubmissions's own established pattern: a timely
+    resubmission protects the subscriber from an automatic revoke while the
+    blogger's manual review is still in flight -- otherwise the sweep could
+    revoke access from a subscriber who did exactly what the grace-start
+    message asked (send a receipt in time), purely because the blogger
+    hadn't clicked "Подтверждаю" yet."""
     now = now or datetime.now(timezone.utc)
     result = await session.execute(
         select(Subscription).where(
@@ -477,11 +484,11 @@ async def sweep_renewal_grace(
                 Payment.subscriber_id == subscription.subscriber_id,
                 Payment.blogger_id == subscription.blogger_id,
                 Payment.created_at > grace_started_at,
-                Payment.status == "confirmed",
+                Payment.status.in_(("pending_review", "confirmed")),
             )
         )
         if later_result.first() is not None:
-            continue  # a confirmed renewal landed after grace started
+            continue  # a resubmitted or confirmed renewal landed after grace started
 
         channel_link_result = await session.execute(
             select(ChannelLink).where(ChannelLink.blogger_id == subscription.blogger_id)
