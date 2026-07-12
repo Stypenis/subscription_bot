@@ -115,7 +115,21 @@ Plans:
   4. Subscriber can cancel with confirmation (access continues until the paid period ends, auto-renew turns off) and can re-enable auto-renewal any time before expiry.
   5. A renewal that doesn't complete enters a 24-48h grace period with notification before access is finally revoked.
 
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+
+**Wave 1**
+
+- [ ] 03-01-PLAN.md — Cabinet list + CAB-05 empty state + D-05 entry routing + subscription-lifecycle schema (CAB-01 list, CAB-05)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 03-02-PLAN.md — Subscription detail + auto-renew toggle + cancel/re-enable + manual renew CTA (CAB-01 detail, CAB-02, CAB-03, CAB-04)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 03-03-PLAN.md — Renewal automation: 3-day reminders + day-before request + 24h grace + revoke sweep (RENEW-01, RENEW-02, RENEW-03)
+
 **UI hint**: yes
 
 ### Phase 4: Blogger Operations & Platform Billing
@@ -143,5 +157,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Blogger Onboarding & Subscription Page | 4/4 | Complete   | 2026-07-11 |
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
-| 3. Subscription Lifecycle & Cabinet | 0/TBD | Not started | - |
+| 3. Subscription Lifecycle & Cabinet | 0/3 | Planned | - |
 | 4. Blogger Operations & Platform Billing | 0/TBD | Not started | - |
