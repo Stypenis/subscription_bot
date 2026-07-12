@@ -1,44 +1,76 @@
 ---
-status: testing
+status: complete
 phase: 01-blogger-onboarding-subscription-page
 source: [01-VERIFICATION.md]
 started: 2026-07-11T01:30:42Z
-updated: 2026-07-11T01:30:42Z
+updated: 2026-07-12T00:30:00Z
 ---
 
 ## Current Test
 
-number: 1
-name: Channel picker live behavior in real Telegram
-expected: |
-  Channel list updates live as bot admin status changes in situ; empty state never shows a blank list.
-awaiting: user response
+[testing complete]
 
 ## Tests
 
 ### 1. Channel picker live behavior in real Telegram
 expected: Open the Mini App inside a real Telegram client (via tunnel + configured Menu Button). Add the bot as admin to a test channel, reopen the Mini App, confirm the channel appears with a checkmark. Remove the bot as admin, reopen, confirm it disappears. Open with no admin channels, confirm the add-admin instructions show instead of an empty list.
-result: [pending]
+result: pass
 
 ### 2. About/price/preview screens in real Telegram
 expected: Pick a channel, advance to the about screen, type past 300 chars and confirm the counter/limit blocks it. Advance to the price screen, confirm 500 ₽ default and a preview card with the real channel name/photo. Change the price and confirm the field updates.
-result: [pending]
+result: issue
+reported: "Typing enforces the 300-char limit correctly, but pasting text over the limit bypasses it — counter shows 301/300 and the Далее button stays enabled, letting the user advance with over-limit text."
+severity: major
 
 ### 3. Publish + deep link real-world round trip
 expected: Advance to Screen 3.5, leave all fields empty, tap "Опубликовать", confirm it still publishes. Redo with ИНН + checkbox + payment link filled. On Screen 4 confirm the link is a real `t.me/<bot>?startapp=<slug>`, tap copy, paste elsewhere, and open the pasted link to confirm it launches the Mini App.
-result: [pending]
+result: issue
+reported: "Publishing with all fields empty works as expected. The generated link is the correct t.me/<bot>?startapp=<slug> format. But opening the copied link (pasted elsewhere, then tapped) opens a regular chat with the bot instead of launching the Mini App."
+severity: major
 
 ### 4. Settings/compliance banner in real Telegram
 expected: Open settings, confirm price/about/link rows show current values. If compliance is incomplete, confirm the "Приём оплат не подключён" banner shows and leads to the fields; complete them and confirm the banner disappears. Tap the price row, change the price, confirm the PRICE-02 trust copy is visible, save, confirm settings reflect the new price.
-result: [pending]
+result: issue
+reported: "Settings screen shows price/about/link rows with current values correctly (500 ₽/мес, 'Не заполнено', link). But compliance was never completed (no ИНН, no self-attestation checkbox, no payment link) and no 'Приём оплат не подключён' banner appears anywhere on the settings screen."
+severity: major
 
 ## Summary
 
 total: 4
-passed: 0
-issues: 0
-pending: 4
+passed: 1
+issues: 3
+pending: 0
 skipped: 0
 blocked: 0
 
 ## Gaps
+
+- truth: "Remove the bot as admin, reopen, confirm it disappears; open with no admin channels, confirm the add-admin instructions show instead of an empty list; add the bot as admin, confirm the channel appears with a checkmark"
+  status: passed
+  test: 1
+  artifacts: []
+  missing: []
+
+- truth: "Type past 300 chars in the about field and confirm the counter/limit blocks it"
+  status: failed
+  reason: "User reported: pasting text over the limit bypasses it — counter shows 301/300 and Далее stays enabled"
+  severity: major
+  test: 2
+  artifacts: []
+  missing: []
+
+- truth: "Tap copy on the published t.me/<bot>?startapp=<slug> link, paste elsewhere, open the pasted link, confirm it launches the Mini App"
+  status: failed
+  reason: "User reported: opening the copied link opens a regular bot chat instead of launching the Mini App"
+  severity: major
+  test: 3
+  artifacts: []
+  missing: []
+
+- truth: "If compliance (ИНН/self-attestation/payment link) is incomplete, confirm the 'Приём оплат не подключён' banner shows on the settings screen and leads to the fields"
+  status: failed
+  reason: "User reported: banner does not appear on the settings screen despite compliance being incomplete"
+  severity: major
+  test: 4
+  artifacts: []
+  missing: []
