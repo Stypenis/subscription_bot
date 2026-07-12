@@ -52,6 +52,10 @@ Plans:
 
 - [x] 01-04-PLAN.md — Settings, price editing, compliance payment-gate (PRICE-01, PRICE-02, COMP-01 gate)
 
+**Gap closure** *(from real-device UAT — 01-UAT.md)*
+
+- [ ] 01-05-PLAN.md — Fix about paste-clamp + settings about-edit screen (ONBD-02)
+
 **UI hint**: yes
 
 ### Phase 2: Subscriber Payment & Access
