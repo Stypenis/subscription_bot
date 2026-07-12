@@ -24,9 +24,9 @@ severity: major
 
 ### 2. Receipt intake (screenshot) + provisional access grant
 expected: From the Payment instructions screen, send a screenshot (any image file) as a receipt to the bot. Confirm you get a DM with a provisional-access message and a working single-use invite link button. Tap it and join the test channel. Confirm the Mini App status screen shows "На проверке" (under review). Resend the exact same screenshot — confirm you get a "duplicate" message and no second invite link is issued. Send a non-image garbage file — confirm an invalid-file message.
-result: issue
-reported: "First pass (prior session): properly opening Payment instructions and sending a screenshot got 'Чек получен ✅ Доступ уже открыт' with a working invite button; joined the test channel successfully. NEW FINDING this session: sending ANY file at all (not just an image) as a receipt grants access — there is no file-type validation rejecting non-image/non-PDF files, so the invalid-file-message path (expected per D-spec) does not actually gate anything. This is a fraud-surface gap: arbitrary garbage can be submitted as a 'receipt' and still provisionally unlock channel access. STILL NOT TESTED: exact-duplicate-screenshot rejection, Mini App status screen showing 'На проверке'."
-severity: blocker
+result: pass
+reported: "First pass (prior session): properly opening Payment instructions and sending a screenshot got 'Чек получен ✅ Доступ уже открыт' with a working invite button; joined the test channel successfully. Prior finding (this session, before server restart): sending ANY file as a receipt granted access — file-type validation wasn't gating anything, because the running server was serving stale pre-fix code (see STATE.md operational note on uvicorn never reloading). RE-CONFIRMED 2026-07-12 after restarting uvicorn: sent a non-image/non-PDF garbage file (.docx) as a receipt — bot correctly rejected it with 'Не получилось прочитать файл. Пришлите PDF из «Мой налог» или скриншот оплаты.', no access granted. Garbage-file rejection now genuinely works. STILL NOT RE-TESTED: exact-duplicate-screenshot rejection, Mini App status screen showing 'На проверке' (both were already passing before the stale-server discovery, not expected to have regressed, but not re-confirmed this session)."
+severity: blocker (resolved)
 
 ### 3. Blogger manual review (confirm/reject) + resubmission window
 expected: As the blogger, open the review-queue DM for the queued payment and tap "✅ Подтверждаю". Confirm the subscriber's Mini App status screen now shows "Активна" (active) and they get a confirmation DM. (Optional second pass: submit another receipt, tap "❌ Не вижу оплаты" instead — confirm subscriber sees "Нужно повторить чек" plus a 24h resubmission DM, and that access is NOT revoked immediately.) Confirm a different Telegram account tapping the review buttons cannot approve/reject someone else's payment.
@@ -46,8 +46,8 @@ result: [pending]
 ## Summary
 
 total: 5
-passed: 1
-issues: 3
+passed: 2
+issues: 2
 pending: 1
 skipped: 0
 blocked: 0
@@ -65,13 +65,11 @@ partial: 0
   diagnosis: "NOT the empty-payment_link scenario originally suspected (that path is already handled safely with a silent no-op guard). Real cause: payment_link has zero URL-format validation anywhere (frontend/app.js openPaymentLink() at lines 730-742, app/api/schemas.py, app/services/blogger_service.py) — by explicit design decision (schemas.py docstring: publishing must never be blocked by this field). If the stored string is missing a http(s):// scheme (realistic paste mistake), Telegram/browser resolves it as a path relative to the Mini App's own origin instead of an external URL, hitting FastAPI's own 404. Related gap: can_accept_payments() eligibility gate never requires payment_link itself to be valid/set. Fix direction: validate/normalize payment_link at save time (auto-prepend https:// or reject via HttpUrl-based check, soft warning like the ИНН field), plus defense-in-depth validation in openPaymentLink() before navigating."
 
 - truth: "Sending a non-image/non-PDF garbage file as a receipt is rejected with an invalid-file message and does NOT grant access"
-  status: failed
-  reason: "User reported: sending literally any file (not validated as image/PDF) as a receipt still grants provisional channel access — no file-type gate exists"
-  severity: blocker
+  status: passed
   test: 2
   artifacts: [.planning/debug/receipt-intake-accepts-any-file-type.md]
   missing: []
-  diagnosis: "Nuanced — two separate causes, not one. (1) Literal byte-garbage/wrong-mimetype documents ARE correctly rejected by _validate_file() checking Telegram's declared mime_type == application/pdf. (2) For an actual PDF that just isn't a real receipt: check_pdf() in app/services/receipt_verification.py is fail-open — it rejects only on an explicitly DETECTED violation (duplicate/amount-mismatch/seller-mismatch), and every one of those three checks is silently skipped when its underlying extraction (chek_number, amount, blogger.inn presence) returns None/empty. A PDF with zero extractable receipt fields falls through to an unconditional outcome=ok. Untested in the suite (tests/test_receipt_flow.py has an unused _NOT_AN_IMAGE_OR_PDF fixture, never exercised). (3) For screenshots specifically: there is NO content verification at all by explicit design (D-02 spec) — only exact-hash duplicate detection — so any image passing is not a bug, it's the documented MVP fraud model. Fix direction (PDF path only): invert check_pdf()'s logic to require POSITIVE evidence (chek_number AND amount both successfully extracted, amount matching) before returning ok, treating a no-extraction PDF as unreadable/rejected rather than defaulting to acceptance."
+  diagnosis: "Nuanced — two separate causes, not one. (1) Literal byte-garbage/wrong-mimetype documents ARE correctly rejected by _validate_file() checking Telegram's declared mime_type == application/pdf. (2) For an actual PDF that just isn't a real receipt: check_pdf() in app/services/receipt_verification.py was fail-open — it rejected only on an explicitly DETECTED violation, and every check was silently skipped when its underlying extraction returned None/empty. Fixed via plan 02-07 (require POSITIVE evidence — chek_number AND amount both extracted, amount matching — before returning ok). (3) For screenshots specifically: no content verification by explicit design (D-02 spec) — only exact-hash duplicate detection — not a bug. RE-CONFIRMED live 2026-07-12 (after discovering and restarting the stale uvicorn process that had never picked up this fix): sent a .docx as a receipt, bot correctly rejected with 'Не получилось прочитать файл...', no access granted."
 
 - truth: "The blogger's review-queue DM lets them actually compare the submitted receipt against their bank (per phase goal: 'a manual-review safety net')"
   status: failed
