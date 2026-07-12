@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 2
 current_phase_name: Subscriber Payment & Access
 status: executing
-stopped_at: Completed quick task 260712-jjp-fix-returning-blogger-entry-routing-init — routes returning bloggers to Settings instead of channel picker
-last_updated: "2026-07-12T11:09:03.400Z"
-last_activity: 2026-07-11
-last_activity_desc: Phase 2 execution started
+stopped_at: Completed quick task 260712-q9x-fix-settings-back-channel-list — goBack() from Settings/Published now refreshes the channel list instead of showing a stale empty state; corrected 01-UAT.md test 7's prior wrong diagnosis
+last_updated: "2026-07-12T16:20:00.000Z"
+last_activity: 2026-07-12
+last_activity_desc: Fixed 01-UAT.md test 7 (goBack channel-list bug) via quick task 260712-q9x
 progress:
   total_phases: 4
   completed_phases: 1
@@ -74,6 +74,7 @@ Recent decisions affecting current work:
 - [Phase 02]: check_pdf() now requires positive evidence (чек number AND amount extracted, amount matching price) before returning ok; the gate sits after recipient_mismatch and before amount_mismatch so existing violation precedence is unchanged — Closes 02-UAT.md Gaps #2 (severity blocker): a field-less PDF previously fell through to an unconditional ok and granted provisional channel access
 - [Phase 02]: Idempotency guard on payment.status placed strictly after the existing IDOR ownership check, never before, so it cannot weaken authorization
 - [Quick 260712-jjp]: Returning-blogger routing fix reuses showScreen("settings") verbatim (same path as the existing Настройки link handler) rather than a new settings-loading path — closes 01-UAT.md test 5
+- [Quick 260712-q9x]: goBack()'s settings/published branch keeps showScreen("channels") and adds loadChannels() after it, rather than replacing it as 01-UAT.md's originally-logged test-7 diagnosis wrongly suggested — loadChannels() alone never calls showScreen(), so a straight swap would have left Settings/Published visible underneath the channel list — closes 01-UAT.md test 7
 
 ### Pending Todos
 
@@ -97,6 +98,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-12T11:09:03.395Z
-Stopped at: Completed quick task 260712-jjp-fix-returning-blogger-entry-routing-init — routes returning bloggers to Settings instead of channel picker
+Last session: 2026-07-12T16:20:00.000Z
+Stopped at: Completed quick task 260712-q9x-fix-settings-back-channel-list — goBack() from Settings/Published now refreshes the channel list instead of showing a stale empty state; corrected 01-UAT.md test 7's prior wrong diagnosis
 Resume file: None
