@@ -24,15 +24,15 @@ severity: major (resolved)
 
 ### 3. Publish + deep link real-world round trip
 expected: Advance to Screen 3.5, leave all fields empty, tap "Опубликовать", confirm it still publishes. Redo with ИНН + checkbox + payment link filled. On Screen 4 confirm the link is a real `t.me/<bot>?startapp=<slug>`, tap copy, paste elsewhere, and open the pasted link to confirm it launches the Mini App.
-result: issue
-reported: "Publishing with all fields empty works as expected. The generated link is the correct t.me/<bot>?startapp=<slug> format. But opening the copied link (pasted elsewhere, then tapped) opens a regular chat with the bot instead of launching the Mini App."
-severity: major
+result: pass
+reported: "Publishing with all fields empty works as expected. The generated link is the correct t.me/<bot>?startapp=<slug> format. Originally, opening the copied link opened a regular chat instead of the Mini App — diagnosed as NOT a code bug: the bot's Main Mini App (BotFather -> Bot Settings -> Configure Mini App) was enabled but pointed at a stale/dead tunnel URL from an earlier session, unrelated to the Menu Button URL (a separate setting). Fixed 2026-07-12 by updating the Mini App URL in BotFather to the current tunnel host via 'Edit Mini App URL'. Confirmed on live-device retest: the startapp link now opens the Mini App directly."
+severity: major (resolved)
 
 ### 4. Settings/compliance banner in real Telegram
 expected: Open settings, confirm price/about/link rows show current values. If compliance is incomplete, confirm the "Приём оплат не подключён" banner shows and leads to the fields; complete them and confirm the banner disappears. Tap the price row, change the price, confirm the PRICE-02 trust copy is visible, save, confirm settings reflect the new price.
-result: issue
-reported: "Settings screen shows price/about/link rows with current values correctly (500 ₽/мес, 'Не заполнено', link). Banner sub-finding reclassified as not_a_bug (user had filled compliance earlier in the session, so payments_ready was genuinely true — banner correctly hidden). Remaining real issue: the price row (has a '>' chevron) and the link row (copy works) are both interactive, but tapping the 'О себе' row does nothing at all — no chevron shown, no navigation, no edit screen opens."
-severity: major
+result: pass
+reported: "Settings screen shows price/about/link rows with current values correctly (500 ₽/мес, 'Не заполнено', link). Banner sub-finding reclassified as not_a_bug (user had filled compliance earlier in the session, so payments_ready was genuinely true — banner correctly hidden). The 'О себе' row tap-noop was a real gap (missing click listener/edit screen/chevron) plus a follow-up CSS bug (missing min-width:0 on .list-row__value pushed the chevron off-screen). Both fixed; confirmed on live-device retest 2026-07-12: tapping 'О себе' now shows the chevron and opens the edit screen."
+severity: major (resolved)
 
 ### 5. Returning blogger entry routing (discovered post-completion, live device retest)
 expected: A blogger who already published a subscription page and reopens the Mini App via the bot's Menu Button should land on the Settings screen, not restart the onboarding flow.
@@ -55,8 +55,8 @@ diagnosis: "CORRECTED (260712-q9x): the originally-logged diagnosis above was in
 ## Summary
 
 total: 7
-passed: 6
-issues: 1
+passed: 7
+issues: 0
 pending: 0
 skipped: 0
 blocked: 0
@@ -77,13 +77,11 @@ blocked: 0
   diagnosis: "Fix landed (clamp `aboutInput.value = aboutInput.value.slice(0, 300)` in attachAboutLimit(), frontend/app.js line 398, alongside the test-4 about-row fix). Confirmed on live-device retest 2026-07-12: pasting over-limit text now clamps to 300 and the counter never exceeds 300/300."
 
 - truth: "Tap copy on the published t.me/<bot>?startapp=<slug> link, paste elsewhere, open the pasted link, confirm it launches the Mini App"
-  status: failed
-  reason: "User reported: opening the copied link opens a regular bot chat instead of launching the Mini App"
-  severity: major
+  status: passed
   test: 3
   artifacts: [.planning/debug/startapp-link-opens-chat-not-miniapp.md]
   missing: []
-  diagnosis: "NOT a code bug. The bare t.me/<bot>?startapp=<slug> link format requires the bot to have a Main Mini App registered with Telegram (separate BotFather setting from Menu Button, which only adds an in-chat web-app button). Without Main Mini App registration, Telegram silently falls back to opening a plain chat on tap. Fix is a one-time BotFather configuration step, not a code change; README.md step 8 should be split to document both sub-steps explicitly."
+  diagnosis: "NOT a code bug. The bare t.me/<bot>?startapp=<slug> link format requires the bot to have a Main Mini App registered with Telegram (separate BotFather setting from Menu Button, which only adds an in-chat web-app button). Mini App WAS already enabled, but its configured URL was a stale/dead tunnel host left over from an earlier session — a second, independent config-drift issue beyond the original diagnosis. Fixed 2026-07-12 by updating the Mini App URL in BotFather (Bot Settings -> Configure Mini App -> Edit Mini App URL) to the current tunnel host. Confirmed on live-device retest: the startapp link now opens the Mini App directly."
 
 - truth: "If compliance (ИНН/self-attestation/payment link) is incomplete, confirm the 'Приём оплат не подключён' banner shows on the settings screen and leads to the fields"
   status: not_a_bug

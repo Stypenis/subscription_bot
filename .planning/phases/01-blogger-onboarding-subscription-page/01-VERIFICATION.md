@@ -1,7 +1,8 @@
 ---
 phase: 01-blogger-onboarding-subscription-page
 verified: 2026-07-11T01:30:42Z
-status: human_needed
+human_verified: 2026-07-12
+status: verified
 score: 13/13 must-haves verified
 behavior_unverified: 0
 overrides_applied: 0
@@ -9,22 +10,27 @@ human_verification:
   - test: "Open the Mini App inside a real Telegram client (via tunnel + configured Menu Button). Add the bot as admin to a test channel, reopen the Mini App, confirm the channel appears with a checkmark. Remove the bot as admin, reopen, confirm it disappears. Open with no admin channels, confirm the add-admin instructions show instead of a blank list."
     expected: "Channel list updates live as bot admin status changes in situ; empty state never shows a blank list."
     why_human: "Requires a real Telegram bot token, a live HTTPS tunnel, and manual interaction inside a real Telegram client (add/remove bot as channel admin) — not available in this non-interactive verification environment. (Plan 01 Task 3 human-check, coverage D4.)"
+    confirmed: "01-UAT.md test 1, result: pass (2026-07-12)"
   - test: "In Telegram: pick a channel, advance to the about screen, type past 300 chars and confirm the counter/limit blocks it. Advance to the price screen and confirm it shows 500 ₽ by default with a preview card showing the real channel name/photo. Change the price and confirm the field updates."
     expected: "300-char limit visibly blocks further typing; preview card renders the real channel photo (not broken); price field updates as typed."
     why_human: "Requires a real Telegram client to visually confirm rendering and input-blocking behavior — not available in this non-interactive verification environment. (Plan 02 Task 3 human-check, coverage D3.)"
+    confirmed: "01-UAT.md test 2, result: pass (2026-07-12, after paste-clamp fix)"
   - test: "In Telegram: advance to Screen 3.5, leave all fields empty, tap 'Опубликовать', confirm it still publishes. Redo with ИНН + checkbox + payment link filled. On Screen 4 confirm the link is a real t.me/<bot>?startapp=<slug>, tap copy, paste elsewhere, and open the pasted link to confirm it launches the Mini App."
     expected: "Publish succeeds with all compliance fields empty; the copied link is a real, working t.me deep link that relaunches the Mini App."
     why_human: "Requires a real bot token and Telegram client to confirm the deep link actually launches the Mini App when opened — not available in this non-interactive verification environment. (Plan 03 Task 3 human-check, coverage D5.)"
+    confirmed: "01-UAT.md test 3, result: pass (2026-07-12, after fixing BotFather's Main Mini App URL config drift)"
   - test: "In Telegram: open settings, confirm the price/about/link rows show current values. If compliance is incomplete, confirm the 'Приём оплат не подключён' banner shows and leads to the fields; complete them and confirm the banner disappears. Tap the price row, change the price, confirm the PRICE-02 trust copy is visible, save, and confirm settings reflect the new price."
     expected: "Settings rows render live values; compliance banner appears/disappears in situ with compliance state; price edit persists and shows trust copy."
     why_human: "Requires a real Telegram client to visually confirm in-situ banner/UI behavior — not available in this non-interactive verification environment. (Plan 04 Task 3 human-check, coverage D5.)"
+    confirmed: "01-UAT.md test 4, result: pass (2026-07-12, after about-row click-listener + CSS min-width fix)"
 ---
 
 # Phase 1: Blogger Onboarding & Subscription Page Verification Report
 
 **Phase Goal:** A blogger can go from "nothing set up" to a live, priced subscription page they can share, entirely self-service.
 **Verified:** 2026-07-11T01:30:42Z
-**Status:** human_needed
+**Human-verified:** 2026-07-12 (see 01-UAT.md, 7/7 tests passing)
+**Status:** verified
 **Re-verification:** No — initial verification
 
 ## Goal Achievement
@@ -114,9 +120,9 @@ All behavior-dependent truths (#8 uniqueness race, #11 no-cascade snapshot, #12 
 
 None. Scanned all files listed in each plan's `key-files` (created/modified) for TBD/FIXME/XXX/TODO/HACK/PLACEHOLDER, empty-return stubs, and hardcoded-empty props. No blockers, no warnings.
 
-### Human Verification Required
+### Human Verification Required — COMPLETE (2026-07-12)
 
-Every plan (01–04) independently flagged the same category of gap in its own SUMMARY: the automated test suite and manual `curl` verification against a running `uvicorn` instance cover 100% of the backend contract, but the plans' own `<human-check>` blocks (visual/interactive confirmation inside a real Telegram client, requiring a real `BOT_TOKEN`, a live HTTPS tunnel, and a configured Mini App Menu Button) were never executed — none of those external resources are available in this non-interactive environment, then or now. These are harvested below as deferred human verification per `workflow.human_verify_mode = end-of-phase`.
+Every plan (01–04) independently flagged the same category of gap in its own SUMMARY: the automated test suite and manual `curl` verification against a running `uvicorn` instance cover 100% of the backend contract, but the plans' own `<human-check>` blocks (visual/interactive confirmation inside a real Telegram client, requiring a real `BOT_TOKEN`, a live HTTPS tunnel, and a configured Mini App Menu Button) were never executed at the time this report was first generated. All four were subsequently run against a real Telegram client on 2026-07-12 (see `01-UAT.md`) — all 7 UAT tests pass (4 initially, 3 found real bugs — paste-clamp, about-row tap, and a startapp-link BotFather config-drift issue — all fixed and reconfirmed live). Details below.
 
 ### 1. Channel picker live behavior in real Telegram
 
