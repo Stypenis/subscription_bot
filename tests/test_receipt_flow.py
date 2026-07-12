@@ -301,6 +301,61 @@ async def test_pdf_amount_mismatch_and_recipient_mismatch_never_grant(monkeypatc
 
 
 @pytest.mark.asyncio
+async def test_pdf_with_no_extractable_fields_is_rejected_as_unreadable(monkeypatch):
+    """02-UAT.md Gaps §2 (severity blocker): a PDF that extracts non-empty
+    text -- even containing the blogger's ИНН, so the seller check passes --
+    but yields neither a чек number nor an amount must not fall through to
+    outcome=ok. check_pdf() now requires POSITIVE evidence (both fields
+    extracted) before granting; a field-less PDF is "unreadable" and grants
+    no access. Exercises the previously-unused _NOT_AN_IMAGE_OR_PDF fixture."""
+    from app.services import receipt_service, receipt_verification
+
+    blogger_id, _ = await _seed_blogger_with_channel(
+        telegram_user_id=500000222111, slug="receipt-slug-c2", price=500,
+        inn="1234567890", chat_id=-1001111111116,
+    )
+    subscriber_telegram_id = 500000222222
+    await _seed_subscriber(subscriber_telegram_id)
+
+    _mock_not_a_member(monkeypatch)
+    invite_mock = _mock_create_invite_link(monkeypatch)
+
+    # ИНН present (seller check passes) but no "Чек №" token and no
+    # "Итого"/"Сумма" amount line -- no positive evidence for either field.
+    no_fields_text = (
+        "Самозанятый Иванов Иван Иванович\nИНН 1234567890\n"
+        "Спасибо за покупку\n"
+    )
+    monkeypatch.setattr(
+        receipt_verification, "_extract_text_from_pdf", lambda _bytes: no_fields_text
+    )
+
+    async with async_session_maker() as session:
+        outcome = await receipt_service.submit_receipt(
+            session,
+            _bot(),
+            telegram_user_id=subscriber_telegram_id,
+            blogger_slug_or_id="receipt-slug-c2",
+            file_bytes=_NOT_AN_IMAGE_OR_PDF,
+            content_type="application/pdf",
+            kind="pdf",
+            message_date=datetime.now(timezone.utc),
+        )
+
+    assert outcome.outcome == "unreadable"
+    assert outcome.invite_link is None
+    invite_mock.assert_not_awaited()
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Payment).where(Payment.blogger_id == blogger_id)
+        )
+        rows = result.scalars().all()
+        assert len(rows) == 1
+        assert rows[0].status == "pending_review"
+
+
+@pytest.mark.asyncio
 async def test_already_a_member_never_gets_a_second_invite_link(monkeypatch):
     """Test D (ACCESS-02): when is_member() reports the subscriber already
     an active channel member, grant() returns None (no create_chat_invite_link
