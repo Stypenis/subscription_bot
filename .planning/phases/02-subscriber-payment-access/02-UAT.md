@@ -59,8 +59,9 @@ partial: 0
   reason: "User reported: tapping the payment link row opens an in-app browser to the app's own backend domain showing {\"detail\":\"Not Found\"} instead of the blogger's real payment link, reproduced twice"
   severity: major
   test: 1
-  artifacts: []
+  artifacts: [.planning/debug/payment-link-tap-opens-404-own-backend.md]
   missing: []
+  diagnosis: "NOT the empty-payment_link scenario originally suspected (that path is already handled safely with a silent no-op guard). Real cause: payment_link has zero URL-format validation anywhere (frontend/app.js openPaymentLink() at lines 730-742, app/api/schemas.py, app/services/blogger_service.py) — by explicit design decision (schemas.py docstring: publishing must never be blocked by this field). If the stored string is missing a http(s):// scheme (realistic paste mistake), Telegram/browser resolves it as a path relative to the Mini App's own origin instead of an external URL, hitting FastAPI's own 404. Related gap: can_accept_payments() eligibility gate never requires payment_link itself to be valid/set. Fix direction: validate/normalize payment_link at save time (auto-prepend https:// or reject via HttpUrl-based check, soft warning like the ИНН field), plus defense-in-depth validation in openPaymentLink() before navigating."
 
 - truth: "Sending a non-image/non-PDF garbage file as a receipt is rejected with an invalid-file message and does NOT grant access"
   status: failed
