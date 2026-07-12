@@ -804,6 +804,19 @@
     if (!link) {
       return;
     }
+    // Defense-in-depth (02-06 gap closure, T-02-06-02): the server already
+    // normalizes payment_link's scheme at save time, but a legacy/malformed
+    // stored value could still predate that normalization. Refuse to
+    // navigate rather than send the subscriber to the Mini App's own 404.
+    try {
+      // eslint-disable-next-line no-new
+      new URL(link);
+    } catch (error) {
+      if (tg && tg.showAlert) {
+        tg.showAlert("Ссылка на оплату указана некорректно. Обратитесь к автору канала.");
+      }
+      return;
+    }
     // External browser, not an in-app webview — payment happens outside the
     // bot's control (project's core payment constraint).
     if (tg && tg.openLink) {
