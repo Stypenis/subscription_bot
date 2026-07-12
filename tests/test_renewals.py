@@ -13,8 +13,10 @@ Covers:
   renewal_requested_at, and is idempotent.
 - Test C (RENEW-03 grace start): sweep_expiry_to_grace flips a
   past-expires_at active subscription to status "grace", sets
-  grace_deadline = now + RENEWAL_GRACE_WINDOW, sends the grace-start copy,
-  and never calls bot.ban_chat_member (D-03: access continues).
+  grace_deadline = expires_at + RENEWAL_GRACE_WINDOW (anchored to the
+  subscription's real expiry instant, not to the sweep run's "now" --
+  REVIEW.md WR-01), sends the grace-start copy, and never calls
+  bot.ban_chat_member (D-03: access continues).
 - Test D (RENEW-03 grace lapse): sweep_renewal_grace mirrors
   sweep_expired_resubmissions -- revokes (bot.ban_chat_member) + notifies +
   marks "revoked" a "grace" subscription whose grace_deadline has lapsed,
@@ -311,9 +313,10 @@ async def test_sweep_expiry_to_grace_starts_grace_without_revoking(monkeypatch):
         chat_id=-1005555000501, channel_title="Канал Grace Start",
     )
     sub_tid = 820000601
+    expires_at = now - timedelta(hours=2)
     subscription_id = await _seed_subscription(
         blogger_id=blogger_id, subscriber_telegram_id=sub_tid, price=500,
-        status="active", auto_renew=True, expires_at=now - timedelta(hours=2),
+        status="active", auto_renew=True, expires_at=expires_at,
     )
 
     async with async_session_maker() as session:
@@ -331,7 +334,13 @@ async def test_sweep_expiry_to_grace_starts_grace_without_revoking(monkeypatch):
     subscription = await _get_subscription(subscription_id)
     assert subscription.status == "grace"
     assert subscription.grace_deadline is not None
-    delta = (subscription.grace_deadline - now) - subscription_service.RENEWAL_GRACE_WINDOW
+    # WR-01: grace_deadline is anchored to expires_at (the subscription's
+    # real expiry instant), not to `now` (the sweep run's execution time) --
+    # otherwise a delayed cron run would grant a fresh 24h window instead
+    # of a deadline that reflects the actual 24h-from-expiry policy.
+    delta = (
+        subscription.grace_deadline - expires_at
+    ) - subscription_service.RENEWAL_GRACE_WINDOW
     assert abs(delta.total_seconds()) < 1
 
 

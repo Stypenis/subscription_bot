@@ -407,11 +407,21 @@ async def sweep_expiry_to_grace(
 ) -> list[int]:
     """RENEW-03 start: for every "active" subscription whose expires_at has
     already lapsed, transition it to "grace" with
-    grace_deadline = now + RENEWAL_GRACE_WINDOW and send the grace-start
-    copy -- NEVER revokes access here (D-03: access continues uninterrupted
-    through the full grace window). Applies uniformly regardless of
-    auto_renew -- auto_renew only affects reminder wording (RENEW-01) and
-    whether a day-before request was sent (RENEW-02)."""
+    grace_deadline = expires_at + RENEWAL_GRACE_WINDOW and send the
+    grace-start copy -- NEVER revokes access here (D-03: access continues
+    uninterrupted through the full grace window). Applies uniformly
+    regardless of auto_renew -- auto_renew only affects reminder wording
+    (RENEW-01) and whether a day-before request was sent (RENEW-02).
+
+    grace_deadline is anchored to the subscription's actual expires_at, not
+    to "now" (the moment this sweep run executes), so the 24h grace policy
+    is a hard cap from the real expiry instant regardless of how late a
+    missed-cron gap makes this run: a subscription that expired several
+    days ago gets a grace_deadline that is already in the past the instant
+    it is set, so the immediately-following sweep_renewal_grace call in the
+    same run_sweep() pass (app/jobs/sweep_renewals.py) revokes it right
+    away instead of granting a fresh full 24h window starting from
+    whenever the delayed cron finally ran."""
     now = now or datetime.now(timezone.utc)
     result = await session.execute(
         select(Subscription).where(
@@ -434,7 +444,7 @@ async def sweep_expiry_to_grace(
         subscriber = subscriber_result.scalar_one_or_none()
 
         subscription.status = "grace"
-        subscription.grace_deadline = now + RENEWAL_GRACE_WINDOW
+        subscription.grace_deadline = subscription.expires_at + RENEWAL_GRACE_WINDOW
         session.add(subscription)
         started_subscription_ids.append(subscription.id)
 
