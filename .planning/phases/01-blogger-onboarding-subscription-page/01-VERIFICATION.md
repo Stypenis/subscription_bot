@@ -2,7 +2,7 @@
 phase: 01-blogger-onboarding-subscription-page
 verified: 2026-07-11T01:30:42Z
 human_verified: 2026-07-12
-status: verified
+status: passed
 score: 13/13 must-haves verified
 behavior_unverified: 0
 overrides_applied: 0
@@ -30,7 +30,7 @@ human_verification:
 **Phase Goal:** A blogger can go from "nothing set up" to a live, priced subscription page they can share, entirely self-service.
 **Verified:** 2026-07-11T01:30:42Z
 **Human-verified:** 2026-07-12 (see 01-UAT.md, 7/7 tests passing)
-**Status:** verified
+**Status:** passed
 **Re-verification:** No — initial verification
 
 ## Goal Achievement
