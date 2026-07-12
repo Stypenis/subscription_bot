@@ -36,14 +36,19 @@ severity: major
 
 ### 5. Returning blogger entry routing (discovered post-completion, live device retest)
 expected: A blogger who already published a subscription page and reopens the Mini App via the bot's Menu Button should land on the Settings screen, not restart the onboarding flow.
+result: pass
+reported: "Fixed via quick task 260712-jjp, confirmed working on live device retest 2026-07-12: opening the Mini App via Menu Button now routes straight to Settings for an already-published blogger, instead of the channel picker."
+
+### 6. Settings screen never shows the connected channel (discovered post-fix, live device retest)
+expected: The Settings screen should show which channel is connected (name/photo), matching tz_bot.md's spec that the subscription page auto-shows the channel's name/photo, and matching what the onboarding channel-picker/preview screens already display.
 result: issue
-reported: "Confirmed via code read (frontend/app.js initApp()): when opened with no start_param (Menu Button entry), the code unconditionally calls loadChannels() -> showScreen('channels'), the Step-1-of-4 channel picker. There is no check for whether the blogger already has a published page (e.g. via GET /api/blogger/settings, which the subscriber-routing branch already uses for ownership resolution). An already-onboarded blogger is forced to click back through the channel picker every single time instead of landing on their existing Settings/dashboard."
+reported: "User confirmed: bot is admin in the test channel, Settings screen opens correctly, but no channel name/photo is shown anywhere on it. Confirmed via code read: SettingsOut (app/api/schemas.py) has no channel_name/channel_photo field at all — only about/price/payment_link/inn/attested/page_url/payments_ready. This is a pre-existing gap (never built), not a regression — it was simply never visible before today's routing fix (test 5) because a returning blogger used to pass back through the channel-picker screen (which does show the channel) on every open; now that routing skips straight to Settings, the channel is never shown anywhere post-onboarding. Blogger.channel_photo/channel_photo_content_type already exist in the DB (app/db/models.py) and are already served via /media/channel/{chat_id} during onboarding — the data exists, just never wired into the Settings response/screen."
 severity: major
 
 ## Summary
 
-total: 5
-passed: 1
+total: 6
+passed: 2
 issues: 4
 pending: 0
 skipped: 0
