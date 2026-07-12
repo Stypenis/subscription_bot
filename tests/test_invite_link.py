@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from unittest.mock import AsyncMock
 
 import pytest
-from aiogram.types import ChatMemberLeft, ChatMemberMember, User
+from aiogram.types import ChatMemberBanned, ChatMemberLeft, ChatMemberMember, User
 from sqlalchemy import select
 
 from app.db.models import Subscription
@@ -239,3 +239,59 @@ async def test_invite_link_scoped_to_callers_own_subscription(
     )
     assert response_a.status_code == 200
     assert response_a.json()["already_member"] is True
+
+
+def _mock_banned(monkeypatch, bot_user_id: int = 999999999) -> AsyncMock:
+    member = ChatMemberBanned(
+        user=User(id=bot_user_id, is_bot=False, first_name="Sub"),
+        until_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    )
+    mock = AsyncMock(return_value=member)
+    monkeypatch.setattr(_bot(), "get_chat_member", mock)
+    return mock
+
+
+def _mock_unban_chat_member(monkeypatch) -> AsyncMock:
+    mock = AsyncMock(return_value=True)
+    monkeypatch.setattr(_bot(), "unban_chat_member", mock)
+    return mock
+
+
+@pytest.mark.asyncio
+async def test_invite_link_unbans_kicked_subscriber_before_minting(
+    monkeypatch, client, valid_init_data
+):
+    """Test 4 (regression, invite-link-still-expired debug session): a
+    confirmed subscriber who was previously kicked (e.g. by the
+    resubmission-lapse sweep, then later re-confirmed without ever being
+    unbanned) is genuinely un-joinable via ANY invite link while banned --
+    Telegram shows them 'Срок действия ссылки истёк' even for a brand-new
+    link. grant() must lift the ban (unban_chat_member with
+    only_if_banned=True) before minting, mirroring re_grant()'s
+    reinstatement, or the fresh-link fix above is silently defeated for any
+    subscriber who ever passed through a revoke."""
+    await _seed_blogger_with_channel(
+        telegram_user_id=701000444, slug="invite-link-d", price=500,
+        inn="1234567890", chat_id=-1003333111114,
+    )
+    subscriber_telegram_id = 701000888
+    await _seed_subscriber(subscriber_telegram_id)
+
+    await _grant_confirmed_subscription(
+        monkeypatch, blogger_slug="invite-link-d", subscriber_telegram_id=subscriber_telegram_id
+    )
+
+    _mock_banned(monkeypatch)
+    unban_mock = _mock_unban_chat_member(monkeypatch)
+    _mock_create_invite_link(monkeypatch, invite_link="https://t.me/+unbannedlink")
+
+    response = await client.post(
+        "/api/subscriber/invite-link",
+        params={"blogger_slug": "invite-link-d"},
+        headers={"X-Telegram-Init-Data": valid_init_data(user_id=subscriber_telegram_id)},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"invite_link": "https://t.me/+unbannedlink", "already_member": False}
+    unban_mock.assert_awaited_once()
+    assert unban_mock.await_args.kwargs["only_if_banned"] is True

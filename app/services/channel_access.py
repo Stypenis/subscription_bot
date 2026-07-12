@@ -31,7 +31,26 @@ REVOKE_FAILURE_TEMPLATE = (
 )
 
 _ACTIVE_STATUSES = ("member", "administrator", "creator")
+# Telegram's "banned" state. A "kicked" user cannot join via ANY invite link
+# (Telegram surfaces this to them as "Срок действия ссылки истёк" -- link
+# expired -- even for a brand-new, valid link), so grant() must lift the ban
+# before minting, mirroring re_grant()'s reinstatement.
+_BANNED_STATUS = "kicked"
 _NOT_A_MEMBER_MARKERS = ("user not found", "member not found", "user_not_participant")
+
+
+async def _membership_status(bot: Bot, chat_id: int, user_id: int) -> str | None:
+    """Raw membership status string for this user in this chat, or None if
+    Telegram reports the user is genuinely not known in the chat (the same
+    "user not found" case is_member() treats as False). Any other Telegram
+    error propagates -- never silently swallowed (Pitfall 5)."""
+    try:
+        member = await bot.get_chat_member(chat_id=chat_id, user_id=user_id)
+    except TelegramAPIError as exc:
+        if any(marker in str(exc).lower() for marker in _NOT_A_MEMBER_MARKERS):
+            return None
+        raise
+    return member.status
 
 
 async def is_member(bot: Bot, chat_id: int, user_id: int) -> bool:
@@ -40,13 +59,8 @@ async def is_member(bot: Bot, chat_id: int, user_id: int) -> bool:
     this chat" response is treated as False; any other Telegram error
     propagates -- never silently swallowed as "not a member" (that could
     mask the bot losing admin rights, a bad chat_id, or a real outage)."""
-    try:
-        member = await bot.get_chat_member(chat_id=chat_id, user_id=user_id)
-    except TelegramAPIError as exc:
-        if any(marker in str(exc).lower() for marker in _NOT_A_MEMBER_MARKERS):
-            return False
-        raise
-    return member.status in _ACTIVE_STATUSES
+    status = await _membership_status(bot, chat_id, user_id)
+    return status in _ACTIVE_STATUSES
 
 
 async def _notify_blogger(
@@ -78,8 +92,20 @@ async def grant(
     DMed to the blogger (ACCESS-03); the caller must treat a None return as
     "not granted", never assume success silently."""
     try:
-        if await is_member(bot, chat_id, subscriber_user_id):
+        status = await _membership_status(bot, chat_id, subscriber_user_id)
+        if status in _ACTIVE_STATUSES:
             return None
+        # A subscriber whose access was previously revoked is BANNED
+        # ("kicked") -- and a banned user cannot join via ANY invite link
+        # (Telegram shows them "Срок действия ссылки истёк" even for a fresh
+        # link). grant() is only ever called once the caller has established
+        # this subscriber is entitled to access, so lift the ban before
+        # minting -- same reinstatement move as re_grant(). only_if_banned
+        # makes this a no-op for the normal "left"/never-joined path.
+        if status == _BANNED_STATUS:
+            await bot.unban_chat_member(
+                chat_id=chat_id, user_id=subscriber_user_id, only_if_banned=True
+            )
         expire_date = datetime.now(timezone.utc) + INVITE_LINK_TTL
         link = await bot.create_chat_invite_link(
             chat_id=chat_id, member_limit=1, expire_date=expire_date
