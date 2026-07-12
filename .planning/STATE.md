@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 2
 current_phase_name: Subscriber Payment & Access
 status: executing
-stopped_at: Restarted uvicorn (had been running since 3:13am, never picked up today's backend commits); fixed a second layer of the invite-link gap — t.me links must use tg.openTelegramLink not tg.openLink — via quick task 260712-t7k. Live-device retest of "Перейти в канал" still pending.
-last_updated: "2026-07-12T18:30:00.000Z"
+stopped_at: /gsd-debug found and fixed the real root cause of the invite-link gap — subscriber was banned (kicked) by an earlier sweep_expired_resubmissions revoke that confirm_payment never undid; grant() now unbans before minting. Human-confirmed live. Phase 2 tests 2 and 4 confirmed passing; tests 1 and 3 still have open sub-items (payment_link tap not yet re-verified after normalize fix; double reject-DM and foreign-account ownership guard on test 3 not yet re-tested); test 5 blocked on Railway deploy.
+last_updated: "2026-07-12T21:45:00.000Z"
 last_activity: 2026-07-12
-last_activity_desc: Fixed invite-link minting (260712-sij) + openTelegramLink navigation (260712-t7k); restarted uvicorn; Phase 2 tests 1-4 live-retest in progress
+last_activity_desc: Debugged and fixed invite-link "kicked user" root cause (260712-sij + 260712-t7k + channel_access unban fix); confirmed tests 2/4 live; tests 1/3 remain open
 progress:
   total_phases: 4
   completed_phases: 1
@@ -102,6 +102,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-12T18:30:00.000Z
-Stopped at: Restarted uvicorn (had been running since 3:13am, never picked up today's backend commits); fixed a second layer of the invite-link gap — t.me links must use tg.openTelegramLink not tg.openLink — via quick task 260712-t7k. Live-device retest of "Перейти в канал" still pending.
+Last session: 2026-07-12T21:45:00.000Z
+Stopped at: /gsd-debug found and fixed the real root cause of the invite-link gap — subscriber was banned (kicked) by an earlier sweep_expired_resubmissions revoke that confirm_payment never undid; grant() now unbans before minting. Human-confirmed live. Phase 2 tests 2 and 4 confirmed passing; tests 1 and 3 still have open sub-items; test 5 blocked on Railway deploy.
 Resume file: None
