@@ -588,6 +588,22 @@ html, body {
   color: #065F46;
 }
 
+/* Cabinet "Отменена" variant (CAB-03, 03-UI-SPEC.md Color: Neutral, new
+   this phase) -- grayscale on purpose: an informational, subscriber-chosen
+   state, not a warning or error. */
+.status-badge--neutral {
+  background: rgba(60, 60, 67, 0.08);
+  color: var(--color-text-secondary);
+}
+
+/* Cabinet "Доступ закрыт" variant (RENEW-03 terminal, 03-UI-SPEC.md Color:
+   Destructive badge -- declared in 02-UI-SPEC.md but never shipped until
+   this phase). */
+.status-badge--destructive {
+  background: #FDE8E7;
+  color: #B42318;
+}
+
 .status-body {
   font-size: var(--font-body-size);
   font-weight: 400;
@@ -601,4 +617,37 @@ html, body {
    ".btn-main.green", matches Screen 4's success-hero checkmark color). */
 .cta-button.green {
   background: var(--color-success);
+}
+
+/* Cabinet list — Screen A (CAB-01, 03-UI-SPEC.md field spec). One
+   .card-white card per subscription, stacked with the same sm (8px) gap
+   .card-white already applies via margin-bottom -- no separate list
+   container spacing needed. Row layout: name+badge / expiry meta stacked
+   on the left, trailing chevron on the right (reuses .list-row__chev). */
+.cabinet-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.cabinet-card__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  flex: 1;
+  min-width: 0;
+}
+
+.cabinet-card__main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.cabinet-card__meta {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
 }
