@@ -363,12 +363,28 @@
 
   // --- Screen 2: about text (ONBD-02) -------------------------------------
 
-  if (aboutInput && aboutCounter) {
-    aboutInput.addEventListener("input", function () {
-      aboutCounter.textContent = String(aboutInput.value.length);
-      aboutError.classList.add("hidden");
+  // Shared 300-char limiter for any about textarea (onboarding Screen 2 and
+  // the Settings about-edit screen). This is UX only — the real bound is
+  // the server's OnboardingDetailsIn.about Field(max_length=300)
+  // (app/api/schemas.py); this helper just keeps the client value in sync
+  // with what the server will accept, including on paste (native
+  // `maxlength` only blocks per-keystroke typing, not paste).
+  function attachAboutLimit(inputEl, counterEl, errorEl) {
+    if (!inputEl || !counterEl) {
+      return;
+    }
+    inputEl.addEventListener("input", function () {
+      if (inputEl.value.length > 300) {
+        inputEl.value = inputEl.value.slice(0, 300);
+      }
+      counterEl.textContent = String(inputEl.value.length);
+      if (errorEl) {
+        errorEl.classList.add("hidden");
+      }
     });
   }
+
+  attachAboutLimit(aboutInput, aboutCounter, aboutError);
 
   if (aboutContinueButton) {
     aboutContinueButton.addEventListener("click", function () {
