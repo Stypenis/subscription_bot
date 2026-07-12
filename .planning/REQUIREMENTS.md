@@ -28,7 +28,7 @@ Requirements for initial release (MVP). Each maps to roadmap phases.
 
 ### Payment & Verification (оплата и проверка чека)
 
-- [ ] **PAY-01**: Подписчик получает платёжную ссылку блогера (раздел «Самозанятость»/SBP) и инструкцию оплатить и прислать подтверждение
+- [x] **PAY-01**: Подписчик получает платёжную ссылку блогера (раздел «Самозанятость»/SBP) и инструкцию оплатить и прислать подтверждение
 - [ ] **PAY-02**: Подписчик присылает боту чек — PDF из «Мой налог» или скриншот оплаты
 - [ ] **PAY-03**: Автоматическая проверка: получатель — этот блогер, сумма совпадает с ценой подписки, чек/скриншот ещё не использовался (номер чека для PDF, хэш файла для скриншота)
 - [ ] **PAY-04**: Если явных нарушений нет — доступ выдаётся сразу; заявка всё равно уходит в очередь ручной проверки блогера
@@ -117,7 +117,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PRICE-02 | Phase 1 | Pending |
 | OFFER-01 | Phase 2 | Pending |
 | OFFER-02 | Phase 2 | Pending |
-| PAY-01 | Phase 2 | Pending |
+| PAY-01 | Phase 2 | Complete |
 | PAY-02 | Phase 2 | Pending |
 | PAY-03 | Phase 2 | Pending |
 | PAY-04 | Phase 2 | Pending |
@@ -144,6 +144,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BILL-02 | Phase 4 | Pending |
 
 **Coverage:**
+
 - v1 requirements: 35 total (corrects earlier placeholder count of 30 recorded before the full list below was finalized)
 - Mapped to phases: 35
 - Unmapped: 0 ✓
