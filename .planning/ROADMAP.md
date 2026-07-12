@@ -93,6 +93,12 @@ Plans:
 
 - [x] 02-04-PLAN.md — Join-detection revoke-on-join + allowed_updates webhook fix + resubmission-lapse revoke (ACCESS-01, ACCESS-02, PAY-06)
 
+**Gap closure** *(from real-device UAT — 02-UAT.md, all Wave 1, independent)*
+
+- [ ] 02-06-PLAN.md — Normalize payment_link scheme at save time + frontend URL-parse guard (PAY-01)
+- [ ] 02-07-PLAN.md — check_pdf() require positive evidence before granting (PAY-03)
+- [ ] 02-08-PLAN.md — Attach receipt to review DM + idempotent review callback (PAY-05, PAY-06)
+
 **UI hint**: yes
 
 ### Phase 3: Subscription Lifecycle & Cabinet
