@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 2
 current_phase_name: Subscriber Payment & Access
 status: executing
-stopped_at: Phase 1 UAT fully closed (7/7 pass, 01-VERIFICATION.md status passed); Phase 2 UAT resumed live-retest of tests 1-4, found and fixed a new gap (confirmed subscriber's invite link always dead on repeat tap) via quick task 260712-sij
-last_updated: "2026-07-12T18:00:00.000Z"
+stopped_at: Restarted uvicorn (had been running since 3:13am, never picked up today's backend commits); fixed a second layer of the invite-link gap — t.me links must use tg.openTelegramLink not tg.openLink — via quick task 260712-t7k. Live-device retest of "Перейти в канал" still pending.
+last_updated: "2026-07-12T18:30:00.000Z"
 last_activity: 2026-07-12
-last_activity_desc: Closed Phase 1 UAT; fixed Phase 2 invite-link-on-tap gap via quick task 260712-sij; live-retesting Phase 2 tests 1-4
+last_activity_desc: Fixed invite-link minting (260712-sij) + openTelegramLink navigation (260712-t7k); restarted uvicorn; Phase 2 tests 1-4 live-retest in progress
 progress:
   total_phases: 4
   completed_phases: 1
@@ -77,6 +77,8 @@ Recent decisions affecting current work:
 - [Quick 260712-q9x]: goBack()'s settings/published branch keeps showScreen("channels") and adds loadChannels() after it, rather than replacing it as 01-UAT.md's originally-logged test-7 diagnosis wrongly suggested — loadChannels() alone never calls showScreen(), so a straight swap would have left Settings/Published visible underneath the channel list — closes 01-UAT.md test 7
 - [Phase 01]: 01-VERIFICATION.md's status frontmatter must be the literal value "passed" (not "verified") to satisfy gsd-core's VERIFICATION_ROUTING_TABLE — closes Phase 1 human verification (7/7 UAT tests), uat_passed now true with no blockers
 - [Quick 260712-sij]: mint_invite_link() reuses channel_access.grant() verbatim rather than a parallel invite-creation path; POST /api/subscriber/invite-link takes no subscriber/subscription id parameter at all (identity from initData only) so cross-user leakage is structurally impossible, not just runtime-checked — closes new 02-UAT.md gap (confirmed subscriber's invite link always dead on repeat tap, found live 2026-07-12)
+- [Operational]: The dev uvicorn process must be restarted after ANY backend (Python) code change to take effect — it does not run with --reload. Frontend (app.js/styles.css/index.html) changes ARE picked up live since StaticFiles reads from disk on each request; only Python module changes require a restart. Discovered 2026-07-12 when a process running since 3:13am silently served stale backend code (404 on a brand-new route) through an entire afternoon/evening of "already fixed" backend work.
+- [Quick 260712-t7k]: t.me/+HASH invite links must be opened via tg.openTelegramLink(url), never tg.openLink(url) — per Telegram's WebApp JS API docs, openLink() is for arbitrary external URLs (correct for openPaymentLink's blogger payment link) and mishandles t.me links (confirmed live: hostname-not-found error even though the backend returned a correct full URL) — closes new 02-UAT.md gap found 2026-07-12
 
 ### Pending Todos
 
@@ -100,6 +102,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-12T18:00:00.000Z
-Stopped at: Phase 1 UAT fully closed (7/7 pass, 01-VERIFICATION.md status passed); Phase 2 UAT resumed live-retest of tests 1-4, found and fixed a new gap (confirmed subscriber's invite link always dead on repeat tap) via quick task 260712-sij
+Last session: 2026-07-12T18:30:00.000Z
+Stopped at: Restarted uvicorn (had been running since 3:13am, never picked up today's backend commits); fixed a second layer of the invite-link gap — t.me links must use tg.openTelegramLink not tg.openLink — via quick task 260712-t7k. Live-device retest of "Перейти в канал" still pending.
 Resume file: None
