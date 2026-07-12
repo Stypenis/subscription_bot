@@ -5,7 +5,7 @@ milestone_name: milestone
 current_phase: 2
 current_phase_name: Subscriber Payment & Access
 status: executing
-stopped_at: Phase 2 UI-SPEC approved
+stopped_at: Completed 02-06/02-07-PLAN.md gap closure
 last_updated: "2026-07-12T10:56:45.572Z"
 last_activity: 2026-07-11
 last_activity_desc: Phase 2 execution started
@@ -55,7 +55,8 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
-| Phase 02 P06 | 25 | 2 tasks | 3 files |
+| Phase 02 P06 | 25min | 2 tasks | 3 files |
+| Phase 02 P07 | 5min | 1 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -67,8 +68,9 @@ Recent decisions affecting current work:
 - Pre-roadmap: MVP payment model uses blogger's own payment link + receipt upload, no payment-provider integration (payments_research.md supersedes earlier ЮKassa-in-app design)
 - Pre-roadmap: Platform commission is a configurable parameter, never hardcoded
 - Pre-roadmap: Manual ban/kick of a subscriber is explicitly out of scope for this MVP
-- [Phase ?]: normalize_payment_link() prepends https:// only when no http(s):// scheme is present; never alters an existing scheme (T-02-06-01)
-- [Phase ?]: Updated the pre-existing 'stored verbatim' payment_link test to match corrected normalization behavior rather than leaving it failing
+- [Phase 02]: normalize_payment_link() prepends https:// only when no http(s):// scheme is present; never alters an existing scheme (T-02-06-01)
+- [Phase 02]: Updated the pre-existing 'stored verbatim' payment_link test to match corrected normalization behavior rather than leaving it failing
+- [Phase 02]: check_pdf() now requires positive evidence (чек number AND amount extracted, amount matching price) before returning ok; the gate sits after recipient_mismatch and before amount_mismatch so existing violation precedence is unchanged — Closes 02-UAT.md Gaps #2 (severity blocker): a field-less PDF previously fell through to an unconditional ok and granted provisional channel access
 
 ### Pending Todos
 
@@ -92,6 +94,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-12T10:55:19.784Z
-Stopped at: Phase 2 UI-SPEC approved
-Resume file: .planning/phases/02-subscriber-payment-access/02-UI-SPEC.md
+Last session: 2026-07-12T10:56:45.572Z
+Stopped at: Completed 02-06/02-07-PLAN.md gap closure
+Resume file: None

@@ -91,10 +91,14 @@ def check_pdf(
 ) -> VerificationResult:
     """PAY-03 PDF branch: pdfplumber text extraction + regex, per Pattern 4.
 
-    Checked in this order: unreadable -> duplicate (чек number already
-    used) -> recipient_mismatch -> amount_mismatch -> ok. Duplicate is
-    checked before recipient/amount so a resubmitted already-used receipt
-    is always reported as "duplicate", not re-litigated on content.
+    Checked in this order: unreadable (empty text) -> duplicate (чек number
+    already used) -> recipient_mismatch -> unreadable (no positive evidence:
+    missing чек number and/or amount) -> amount_mismatch -> ok. Duplicate is
+    checked before recipient/amount so a resubmitted already-used receipt is
+    always reported as "duplicate", not re-litigated on content. ok now
+    additionally requires BOTH a чек number AND an amount to have been
+    extracted -- positive evidence is required, not merely the absence of a
+    detected violation (T-02-07-01/02, 02-UAT.md Gaps #2).
     """
     text = _extract_text_from_pdf(file_bytes)
     if not text.strip():
@@ -111,7 +115,10 @@ def check_pdf(
             outcome="recipient_mismatch", chek_number=chek_number, amount=amount
         )
 
-    if amount is not None and amount != expected_amount:
+    if chek_number is None or amount is None:
+        return VerificationResult(outcome="unreadable", chek_number=chek_number, amount=amount)
+
+    if amount != expected_amount:
         return VerificationResult(
             outcome="amount_mismatch", chek_number=chek_number, amount=amount
         )
