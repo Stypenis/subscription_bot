@@ -135,12 +135,22 @@
   var cabinetListEl = document.getElementById("cabinet-list");
   var cabinetEmptySection = document.getElementById("cabinet-empty-section");
 
+  var subscriptionSection = document.getElementById("subscription-section");
+  var subscriptionCheck = document.getElementById("subscription-check");
+  var subscriptionBadge = document.getElementById("subscription-badge");
+  var subscriptionBody = document.getElementById("subscription-body");
+  var subscriptionToggleRow = document.getElementById("subscription-toggle-row");
+  var subscriptionToggle = document.getElementById("subscription-toggle");
+  var subscriptionCtaButton = document.getElementById("subscription-cta-button");
+  var subscriptionCancelLink = document.getElementById("subscription-cancel-link");
+
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
   var lastSettings = null;
   var subscriberSlug = null; // blogger_slug this subscriber session is scoped to
   var lastSubscriberState = null; // last GET /api/subscriber/state response
   var lastCabinetData = null; // last GET /api/subscriber/cabinet response
+  var lastSubscriptionDetail = null; // last GET/PATCH/POST .../subscription/{slug}... response
 
   function getInitData() {
     if (tg && tg.initData) {
@@ -174,12 +184,15 @@
     status: { title: "Статус подписки", subtitle: "" },
     cabinet: { title: "Мои подписки", subtitle: "список подписок" },
     "cabinet-empty": { title: "Мои подписки", subtitle: "" },
+    subscription: { title: "Подписка", subtitle: "подписка" },
   };
 
   // Screens with no meaningful "back" destination hide the Telegram back
   // button. offer/payment/status/cabinet(-empty) are entry points reached
   // straight from initApp()'s server-driven routing — whichever one is
-  // named is the first screen of that session.
+  // named is the first screen of that session. "subscription" IS reached
+  // from within the app (tapping a cabinet row) so it keeps the back button
+  // (returns to "cabinet" via goBack()).
   var NO_BACK_SCREENS = {
     channels: true,
     offer: true,
@@ -206,6 +219,7 @@
     statusSection.classList.add("hidden");
     cabinetSection.classList.add("hidden");
     cabinetEmptySection.classList.add("hidden");
+    subscriptionSection.classList.add("hidden");
   }
 
   function showScreen(name) {
@@ -277,6 +291,11 @@
       cabinetSection.classList.remove("hidden");
     } else if (name === "cabinet-empty") {
       cabinetEmptySection.classList.remove("hidden");
+    } else if (name === "subscription") {
+      // Data is already fetched and rendered by renderSubscriptionDetail()
+      // before this screen is shown (mirrors the cabinet's fetch-then-show
+      // order) -- no re-fetch here.
+      subscriptionSection.classList.remove("hidden");
     }
   }
 
@@ -298,6 +317,10 @@
       loadChannels();
     } else if (currentScreen === "offerFulltext") {
       showScreen("offer");
+    } else if (currentScreen === "subscription") {
+      // Re-fetch rather than replay stale cabinet data -- a toggle/cancel
+      // on the detail screen may have changed this row's state/badge.
+      loadCabinet();
     } else if (tg) {
       tg.close();
     }
@@ -1091,6 +1114,11 @@
   function renderCabinetCard(item) {
     var li = document.createElement("li");
     li.className = "card-white cabinet-card";
+    if (item.blogger_slug) {
+      li.addEventListener("click", function () {
+        loadSubscriptionDetail(item.blogger_slug);
+      });
+    }
 
     var content = document.createElement("div");
     content.className = "cabinet-card__content";
@@ -1157,6 +1185,297 @@
         // fabricating a client-side subscriptions list.
         renderCabinetList({ subscriptions: [] });
       });
+  }
+
+  // --- Subscription detail — Screen B (CAB-01 detail, CAB-02/03/04,
+  // RENEW-01..03 display). Follows STATUS_VARIANTS' exact shape (badge
+  // text+class, body copy, hero flag, CTA text/action, now extended with
+  // the toggle row's visible/enabled flags and the secondary cancel link's
+  // visibility) -- the client only ever maps the server-provided `state`
+  // (and, for "expiring", the server-provided `auto_renew` flag) to a
+  // variant, it never computes the state itself. ---
+
+  var SUBSCRIPTION_STATE_VARIANTS = {
+    active: {
+      badge: "Активна",
+      badgeClass: "status-badge--success",
+      showHero: true,
+      body: function (item) {
+        return "Подписка активна до " + formatCabinetExpiryDate(item.expires_at) + ".";
+      },
+      toggleVisible: true,
+      toggleEnabled: true,
+      cancelVisible: true,
+      cta: function () {
+        return null;
+      },
+    },
+    expiring: {
+      badge: "Истекает",
+      badgeClass: "status-badge--warning",
+      showHero: false,
+      body: function (item) {
+        var date = formatCabinetExpiryDate(item.expires_at);
+        if (item.auto_renew) {
+          return (
+            "Подписка продлится автоматически " + date +
+            ". Мы пришлём запрос на оплату за день до окончания."
+          );
+        }
+        return (
+          "Подписка заканчивается " + date +
+          ". Автопродление выключено — чтобы сохранить доступ, продлите вручную."
+        );
+      },
+      toggleVisible: true,
+      toggleEnabled: true,
+      cancelVisible: function (item) {
+        return !!item.auto_renew;
+      },
+      cta: function (item) {
+        if (item.auto_renew) {
+          return null;
+        }
+        return { text: "Продлить", action: "renew" };
+      },
+    },
+    grace: {
+      badge: "Грейс-период",
+      badgeClass: "status-badge--warning",
+      showHero: false,
+      body: function (item) {
+        var hours = item.hours_left != null ? item.hours_left : 0;
+        return (
+          "Не удалось продлить вовремя. Доступ сохранён ещё " + hours +
+          " ч. — пришлите чек, чтобы не потерять канал."
+        );
+      },
+      toggleVisible: true,
+      toggleEnabled: false,
+      cancelVisible: false,
+      cta: function () {
+        return { text: "Продлить", action: "renew" };
+      },
+    },
+    cancelled: {
+      badge: "Отменена",
+      badgeClass: "status-badge--neutral",
+      showHero: false,
+      body: function (item) {
+        return "Автопродление выключено. Доступ сохранится до " + formatCabinetExpiryDate(item.expires_at) + ".";
+      },
+      toggleVisible: true,
+      toggleEnabled: true,
+      cancelVisible: false,
+      cta: function () {
+        return null;
+      },
+    },
+    revoked: {
+      badge: "Доступ закрыт",
+      badgeClass: "status-badge--destructive",
+      showHero: false,
+      body: function () {
+        return "Доступ к каналу закрыт: подписка не была продлена вовремя.";
+      },
+      toggleVisible: false,
+      toggleEnabled: false,
+      cancelVisible: false,
+      cta: function () {
+        return { text: "Оформить заново", action: "resubscribe" };
+      },
+    },
+  };
+
+  function renderSubscriptionDetail(item) {
+    lastSubscriptionDetail = item;
+    var variant = SUBSCRIPTION_STATE_VARIANTS[item.state] || SUBSCRIPTION_STATE_VARIANTS.active;
+
+    SCREEN_META.subscription.title = item.blogger_name || "Подписка";
+    if (currentScreen === "subscription" && headerTitle) {
+      headerTitle.textContent = SCREEN_META.subscription.title;
+    }
+
+    subscriptionBadge.textContent = variant.badge;
+    subscriptionBadge.className = "status-badge " + variant.badgeClass;
+    subscriptionBody.textContent = variant.body(item);
+    if (subscriptionCheck) {
+      subscriptionCheck.classList.toggle("hidden", !variant.showHero);
+    }
+
+    var cta = variant.cta(item);
+    if (cta) {
+      subscriptionCtaButton.textContent = cta.text;
+      subscriptionCtaButton.dataset.action = cta.action;
+      subscriptionCtaButton.classList.remove("hidden");
+    } else {
+      subscriptionCtaButton.textContent = "";
+      subscriptionCtaButton.dataset.action = "";
+      subscriptionCtaButton.classList.add("hidden");
+    }
+
+    var cancelVisible =
+      typeof variant.cancelVisible === "function"
+        ? variant.cancelVisible(item)
+        : !!variant.cancelVisible;
+    if (subscriptionCancelLink) {
+      subscriptionCancelLink.classList.toggle("hidden", !cancelVisible);
+    }
+
+    if (subscriptionToggleRow) {
+      subscriptionToggleRow.classList.toggle("hidden", !variant.toggleVisible);
+    }
+    if (subscriptionToggle) {
+      subscriptionToggle.classList.toggle("toggle--on", !!item.auto_renew);
+      subscriptionToggle.classList.toggle("toggle--disabled", !variant.toggleEnabled);
+      subscriptionToggle.setAttribute("aria-checked", String(!!item.auto_renew));
+    }
+  }
+
+  function loadSubscriptionDetail(bloggerSlug) {
+    apiFetch("/api/subscriber/subscription/" + encodeURIComponent(bloggerSlug))
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        renderSubscriptionDetail(data);
+        showScreen("subscription");
+      })
+      .catch(function () {
+        if (tg && tg.showAlert) {
+          tg.showAlert("Не удалось загрузить подписку. Попробуйте ещё раз.");
+        }
+      });
+  }
+
+  if (subscriptionToggle) {
+    subscriptionToggle.addEventListener("click", function () {
+      if (!lastSubscriptionDetail || !lastSubscriptionDetail.blogger_slug) {
+        return;
+      }
+      var variant =
+        SUBSCRIPTION_STATE_VARIANTS[lastSubscriptionDetail.state] ||
+        SUBSCRIPTION_STATE_VARIANTS.active;
+      if (!variant.toggleEnabled) {
+        // Grace state: the toggle is disabled -- no PATCH fired.
+        return;
+      }
+
+      var previousValue = !!lastSubscriptionDetail.auto_renew;
+      var nextValue = !previousValue;
+
+      // Optimistic UI: flip the knob immediately, before the PATCH resolves.
+      lastSubscriptionDetail.auto_renew = nextValue;
+      subscriptionToggle.classList.toggle("toggle--on", nextValue);
+      subscriptionToggle.setAttribute("aria-checked", String(nextValue));
+
+      apiFetch(
+        "/api/subscriber/subscription/" +
+          encodeURIComponent(lastSubscriptionDetail.blogger_slug) +
+          "/auto-renew",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ auto_renew: nextValue }),
+        }
+      )
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          renderSubscriptionDetail(data);
+        })
+        .catch(function () {
+          // Revert the optimistic toggle -- the server is authoritative.
+          lastSubscriptionDetail.auto_renew = previousValue;
+          subscriptionToggle.classList.toggle("toggle--on", previousValue);
+          subscriptionToggle.setAttribute("aria-checked", String(previousValue));
+          if (tg && tg.showAlert) {
+            tg.showAlert("Не удалось изменить автопродление. Попробуйте ещё раз.");
+          }
+        });
+    });
+  }
+
+  if (subscriptionCancelLink) {
+    subscriptionCancelLink.addEventListener("click", function () {
+      if (!lastSubscriptionDetail || !lastSubscriptionDetail.blogger_slug) {
+        return;
+      }
+      var bloggerSlug = lastSubscriptionDetail.blogger_slug;
+      var message =
+        "Отменить подписку на канал «" + (lastSubscriptionDetail.blogger_name || "") +
+        "»? Доступ сохранится до " + formatCabinetExpiryDate(lastSubscriptionDetail.expires_at) +
+        ", но подписка не продлится автоматически.";
+
+      if (!(tg && tg.showPopup)) {
+        return;
+      }
+      tg.showPopup(
+        {
+          message: message,
+          buttons: [
+            { id: "confirm", type: "destructive", text: "Отменить подписку" },
+            { id: "dismiss", type: "cancel", text: "Не отменять" },
+          ],
+        },
+        function (buttonId) {
+          if (buttonId !== "confirm") {
+            return;
+          }
+          apiFetch(
+            "/api/subscriber/subscription/" + encodeURIComponent(bloggerSlug) + "/cancel",
+            { method: "POST" }
+          )
+            .then(function (response) {
+              if (!response.ok) {
+                throw new Error("Request failed: " + response.status);
+              }
+              return response.json();
+            })
+            .then(function (data) {
+              renderSubscriptionDetail(data);
+            })
+            .catch(function () {
+              if (tg && tg.showAlert) {
+                tg.showAlert("Не удалось изменить автопродление. Попробуйте ещё раз.");
+              }
+            });
+        }
+      );
+    });
+  }
+
+  if (subscriptionCtaButton) {
+    subscriptionCtaButton.addEventListener("click", function () {
+      var action = subscriptionCtaButton.dataset.action;
+      if (action !== "renew" && action !== "resubscribe") {
+        return;
+      }
+      // CAB-02: reuses the existing subscriber payment/receipt flow for
+      // this blogger (Phase 2 PAY-01) rather than a new renewal-payment
+      // screen -- a renewal is the same receipt flow at the blogger's
+      // current price.
+      if (!lastSubscriptionDetail || !lastSubscriptionDetail.blogger_slug) {
+        if (tg && tg.showAlert) {
+          tg.showAlert("Не удалось начать продление. Попробуйте ещё раз.");
+        }
+        return;
+      }
+      try {
+        enterSubscriberFlow(lastSubscriptionDetail.blogger_slug);
+      } catch (error) {
+        if (tg && tg.showAlert) {
+          tg.showAlert("Не удалось начать продление. Попробуйте ещё раз.");
+        }
+      }
+    });
   }
 
   // --- Subscriber flow entry: server-driven routing (OFFER-01/02, T-02-01-02) ---

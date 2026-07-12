@@ -268,6 +268,112 @@ def _resolve_cabinet_state(
 _CABINET_STATE_SORT_BUCKET = {"active": 0, "expiring": 0, "grace": 0, "cancelled": 1, "revoked": 2}
 
 
+class NoSubscriptionError(Exception):
+    """Raised by get_owned_subscription (and, transitively, by
+    get_subscription_detail) when the caller has no Subscription row for
+    this (subscriber, blogger) pair -- the route turns this into a 404.
+    A non-owned or nonexistent subscription is indistinguishable by design
+    (IDOR-safe, T-03-02-01/02): no mutation is ever attempted when this is
+    raised, since routes resolve ownership via get_owned_subscription
+    BEFORE calling set_auto_renew()/cancel_subscription()."""
+
+
+@dataclass(frozen=True)
+class SubscriptionDetail:
+    """GET .../subscription/{blogger_slug} (CAB-01 detail) response shape,
+    also returned by the auto-renew PATCH and cancel POST mutations (CAB-03/
+    04) so the client re-renders the freshly-resolved state after a change.
+    state is the same 5-value display state as CabinetRow.state -- derived
+    by the same _resolve_cabinet_state() helper, never duplicated.
+    hours_left is populated only when state == "grace" (RENEW-03 window)."""
+
+    blogger_slug: str | None
+    blogger_name: str
+    state: str
+    expires_at: datetime | None
+    auto_renew: bool
+    price: int
+    hours_left: int | None
+
+
+async def get_owned_subscription(
+    session: AsyncSession, subscriber: Subscriber, blogger: Blogger
+) -> Subscription:
+    """Resolves the CALLER'S OWN Subscription for this (subscriber, blogger)
+    pair -- never a client-supplied subscription id. Raises
+    NoSubscriptionError if none exists; callers (routes) turn this into a
+    404 and never attempt a mutation on the caller's behalf when it raises
+    (T-03-02-01/02, the ownership gate confirm_payment's shape is mirrored
+    from)."""
+    result = await session.execute(
+        select(Subscription).where(
+            Subscription.blogger_id == blogger.id,
+            Subscription.subscriber_id == subscriber.id,
+        )
+    )
+    subscription = result.scalar_one_or_none()
+    if subscription is None:
+        raise NoSubscriptionError()
+    return subscription
+
+
+def _build_subscription_detail(
+    subscription: Subscription, blogger: Blogger, *, now: datetime
+) -> SubscriptionDetail:
+    state = _resolve_cabinet_state(
+        status=subscription.status,
+        auto_renew=subscription.auto_renew,
+        expires_at=subscription.expires_at,
+        grace_deadline=subscription.grace_deadline,
+        now=now,
+    )
+    hours_left = None
+    if state == "grace" and subscription.grace_deadline is not None:
+        hours_left = max(0, int((subscription.grace_deadline - now).total_seconds() // 3600))
+    return SubscriptionDetail(
+        blogger_slug=blogger.slug,
+        blogger_name=_cabinet_blogger_display_name(blogger),
+        state=state,
+        expires_at=subscription.expires_at,
+        auto_renew=subscription.auto_renew,
+        price=subscription.price_paid,
+        hours_left=hours_left,
+    )
+
+
+async def get_subscription_detail(
+    session: AsyncSession,
+    subscriber: Subscriber,
+    blogger: Blogger,
+    *,
+    now: datetime | None = None,
+) -> SubscriptionDetail:
+    """CAB-01 detail read (Screen B): resolves the caller's own Subscription
+    for this (subscriber, blogger) pair via get_owned_subscription (raises
+    NoSubscriptionError -> 404 if none), then derives the display state via
+    the same _resolve_cabinet_state() helper get_cabinet_subscriptions()
+    uses -- Test B's five state-resolution cases."""
+    subscription = await get_owned_subscription(session, subscriber, blogger)
+    return _build_subscription_detail(subscription, blogger, now=now or datetime.now(timezone.utc))
+
+
+async def set_auto_renew(session: AsyncSession, subscription: Subscription, enabled: bool) -> None:
+    """CAB-04: pure field flip -- mirrors confirm_payment's resolve-row ->
+    mutate -> single-commit shape. Never touches status/expiry."""
+    subscription.auto_renew = enabled
+    session.add(subscription)
+    await session.commit()
+
+
+async def cancel_subscription(session: AsyncSession, subscription: Subscription) -> None:
+    """CAB-03: access continues to period end -- cancel is auto_renew-off,
+    not a status change; the "Отменена" badge is derived from auto_renew by
+    _resolve_cabinet_state(), not stored separately."""
+    subscription.auto_renew = False
+    session.add(subscription)
+    await session.commit()
+
+
 async def get_cabinet_subscriptions(
     session: AsyncSession, subscriber: Subscriber, *, now: datetime | None = None
 ) -> list[CabinetRow]:

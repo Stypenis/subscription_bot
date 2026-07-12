@@ -301,6 +301,38 @@
       <h1 class="empty-state__heading">Пока нет подписок</h1>
       <p class="empty-state__body">Подписки открываются по ссылке блогера. Если у вас есть такая ссылка — перейдите по ней, чтобы оформить подписку.</p>
     </section>
+
+    <!-- Subscription detail — Screen B (CAB-01 detail, CAB-02/03/04,
+         RENEW-01..03 display). Server-driven: entered by tapping a cabinet
+         list row (renderCabinetCard's click handler calls
+         loadSubscriptionDetail(blogger_slug)). All five state variants are
+         rendered by renderSubscriptionDetail() in app.js from
+         SUBSCRIPTION_STATE_VARIANTS -- badge/body/toggle/CTA are bound to
+         server-provided fields, never computed here. Mirrors
+         #status-section's .success-hero/.status-badge/.status-body/
+         .cta-button skeleton exactly (only the checkmark hides for the
+         "plain header" states, same mechanism as STATUS_VARIANTS). -->
+    <section id="subscription-section" class="hidden">
+      <div class="success-hero">
+        <div class="success-hero__check hidden" id="subscription-check" aria-hidden="true">&#10003;</div>
+        <span class="status-badge status-badge--success" id="subscription-badge">Активна</span>
+        <p class="status-body" id="subscription-body">Подписка активна.</p>
+      </div>
+
+      <div class="card-white list-row" id="subscription-toggle-row">
+        <span class="list-row__name">Автопродление</span>
+        <span class="toggle" id="subscription-toggle" role="switch" aria-checked="false" tabindex="0">
+          <span class="toggle__knob"></span>
+        </span>
+      </div>
+
+      <button class="cta-button hidden" id="subscription-cta-button" type="button"></button>
+      <button
+        class="secondary-link secondary-link--destructive"
+        id="subscription-cancel-link"
+        type="button"
+      >Отменить подписку</button>
+    </section>
   </main>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>

@@ -14,12 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthenticatedBlogger, get_current_blogger
 from app.api.schemas import (
+    AutoRenewIn,
     CabinetOut,
     CabinetSubscriptionOut,
     InviteLinkOut,
     OfferStatusOut,
     PaymentInfoOut,
     SubscriberStateOut,
+    SubscriptionDetailOut,
 )
 from app.bot.bot import bot
 from app.db.models import Blogger
@@ -167,3 +169,97 @@ async def get_cabinet(
             for row in rows
         ]
     )
+
+
+def _subscription_detail_out(
+    detail: subscription_service.SubscriptionDetail,
+) -> SubscriptionDetailOut:
+    return SubscriptionDetailOut(
+        blogger_slug=detail.blogger_slug,
+        blogger_name=detail.blogger_name,
+        state=detail.state,
+        expires_at=detail.expires_at,
+        auto_renew=detail.auto_renew,
+        price=detail.price,
+        hours_left=detail.hours_left,
+    )
+
+
+@subscriber_router.get("/subscription/{blogger_slug}", response_model=SubscriptionDetailOut)
+async def get_subscription(
+    blogger_slug: str,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SubscriptionDetailOut:
+    """CAB-01 detail (Screen B): resolves the caller's own Subscription for
+    this (subscriber, blogger) pair -- never a client-supplied subscription
+    id (T-03-02-02). A blogger slug the caller has no subscription under is
+    a 404, indistinguishable from a non-owned one."""
+    blogger = await _resolve_blogger_by_slug(session, blogger_slug)
+    subscriber = await subscriber_service.get_or_create_subscriber(
+        session, auth.telegram_user_id
+    )
+    try:
+        detail = await subscription_service.get_subscription_detail(
+            session, subscriber, blogger
+        )
+    except subscription_service.NoSubscriptionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No subscription"
+        ) from exc
+    return _subscription_detail_out(detail)
+
+
+@subscriber_router.patch(
+    "/subscription/{blogger_slug}/auto-renew", response_model=SubscriptionDetailOut
+)
+async def patch_auto_renew(
+    blogger_slug: str,
+    body: AutoRenewIn,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SubscriptionDetailOut:
+    """CAB-04: flips auto_renew on the CALLER'S OWN subscription only --
+    ownership is resolved and VERIFIED via get_owned_subscription before any
+    mutation is attempted (T-03-02-01, IDOR-safe)."""
+    blogger = await _resolve_blogger_by_slug(session, blogger_slug)
+    subscriber = await subscriber_service.get_or_create_subscriber(
+        session, auth.telegram_user_id
+    )
+    try:
+        subscription = await subscription_service.get_owned_subscription(
+            session, subscriber, blogger
+        )
+    except subscription_service.NoSubscriptionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No subscription"
+        ) from exc
+    await subscription_service.set_auto_renew(session, subscription, body.auto_renew)
+    detail = await subscription_service.get_subscription_detail(session, subscriber, blogger)
+    return _subscription_detail_out(detail)
+
+
+@subscriber_router.post("/subscription/{blogger_slug}/cancel", response_model=SubscriptionDetailOut)
+async def post_cancel_subscription(
+    blogger_slug: str,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SubscriptionDetailOut:
+    """CAB-03: turns auto_renew off on the CALLER'S OWN subscription only --
+    access continues to period end, nothing else changes (T-03-02-01,
+    IDOR-safe -- same ownership gate as patch_auto_renew)."""
+    blogger = await _resolve_blogger_by_slug(session, blogger_slug)
+    subscriber = await subscriber_service.get_or_create_subscriber(
+        session, auth.telegram_user_id
+    )
+    try:
+        subscription = await subscription_service.get_owned_subscription(
+            session, subscriber, blogger
+        )
+    except subscription_service.NoSubscriptionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No subscription"
+        ) from exc
+    await subscription_service.cancel_subscription(session, subscription)
+    detail = await subscription_service.get_subscription_detail(session, subscriber, blogger)
+    return _subscription_detail_out(detail)
