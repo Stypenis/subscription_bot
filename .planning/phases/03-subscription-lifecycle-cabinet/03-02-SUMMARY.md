@@ -197,3 +197,7 @@ None - no external service configuration required. Per STATE.md's standing Opera
 ---
 *Phase: 03-subscription-lifecycle-cabinet*
 *Completed: 2026-07-13*
+
+## Self-Check: PASSED
+
+All 8 created/modified files and the SUMMARY.md itself verified present on disk; all 4 task/docs commit hashes (`ef88962`, `48ee303`, `8837c51`, `cd6de4a`) verified present in `git log --oneline --all`.
