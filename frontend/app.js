@@ -929,7 +929,7 @@
       showHero: true,
       ctaText: "Перейти в канал",
       ctaClass: "green",
-      ctaAction: "open-invite",
+      ctaAction: "fetch-invite-link",
     },
     rejected: {
       badge: "Нужно повторить чек",
@@ -973,6 +973,46 @@
         if (tg && tg.close) {
           tg.close();
         }
+        return;
+      }
+      if (statusCtaButton.dataset.action === "fetch-invite-link") {
+        // Confirmed variant: the stored invite_link is a single-use link
+        // that Telegram already revoked the instant this subscriber first
+        // joined (revoke_invite_link fires on join) -- mint a fresh one on
+        // demand instead of opening a dead link (closes 02-UAT.md gap).
+        statusCtaButton.disabled = true;
+        apiFetch(
+          "/api/subscriber/invite-link?blogger_slug=" + encodeURIComponent(subscriberSlug),
+          { method: "POST" }
+        )
+          .then(function (response) {
+            if (!response.ok) {
+              throw new Error("Request failed: " + response.status);
+            }
+            return response.json();
+          })
+          .then(function (data) {
+            statusCtaButton.disabled = false;
+            if (data.invite_link) {
+              if (tg && tg.openLink) {
+                tg.openLink(data.invite_link);
+              } else {
+                window.open(data.invite_link, "_blank");
+              }
+            } else if (data.already_member) {
+              if (tg && tg.showAlert) {
+                tg.showAlert("Вы уже в канале — откройте его в списке чатов Telegram.");
+              }
+            } else if (tg && tg.showAlert) {
+              tg.showAlert("Не удалось создать ссылку. Попробуйте ещё раз.");
+            }
+          })
+          .catch(function () {
+            statusCtaButton.disabled = false;
+            if (tg && tg.showAlert) {
+              tg.showAlert("Не удалось создать ссылку. Попробуйте ещё раз.");
+            }
+          });
         return;
       }
       var link = statusCtaButton.dataset.inviteLink;
