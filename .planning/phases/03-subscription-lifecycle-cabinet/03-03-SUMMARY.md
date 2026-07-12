@@ -170,3 +170,7 @@ None — no external service configuration required for this plan itself. Per ST
 ---
 *Phase: 03-subscription-lifecycle-cabinet*
 *Completed: 2026-07-13*
+
+## Self-Check: PASSED
+
+All 6 created/modified files (`app/services/subscription_service.py`, `app/jobs/sweep_renewals.py`, `tests/test_renewals.py`, `tests/test_sweep_renewals_job.py`, `README.md`, and this SUMMARY.md) verified present on disk; all 4 task/docs commit hashes (`48ac62d`, `0962851`, `74cdb97`, `09233d4`) verified present in `git log --oneline --all`.
