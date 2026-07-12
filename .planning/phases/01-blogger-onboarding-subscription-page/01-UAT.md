@@ -64,8 +64,9 @@ blocked: 0
   reason: "User reported: opening the copied link opens a regular bot chat instead of launching the Mini App"
   severity: major
   test: 3
-  artifacts: []
+  artifacts: [.planning/debug/startapp-link-opens-chat-not-miniapp.md]
   missing: []
+  diagnosis: "NOT a code bug. The bare t.me/<bot>?startapp=<slug> link format requires the bot to have a Main Mini App registered with Telegram (separate BotFather setting from Menu Button, which only adds an in-chat web-app button). Without Main Mini App registration, Telegram silently falls back to opening a plain chat on tap. Fix is a one-time BotFather configuration step, not a code change; README.md step 8 should be split to document both sub-steps explicitly."
 
 - truth: "If compliance (ИНН/self-attestation/payment link) is incomplete, confirm the 'Приём оплат не подключён' banner shows on the settings screen and leads to the fields"
   status: failed
