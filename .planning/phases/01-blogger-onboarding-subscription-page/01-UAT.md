@@ -34,11 +34,17 @@ result: issue
 reported: "Settings screen shows price/about/link rows with current values correctly (500 ₽/мес, 'Не заполнено', link). Banner sub-finding reclassified as not_a_bug (user had filled compliance earlier in the session, so payments_ready was genuinely true — banner correctly hidden). Remaining real issue: the price row (has a '>' chevron) and the link row (copy works) are both interactive, but tapping the 'О себе' row does nothing at all — no chevron shown, no navigation, no edit screen opens."
 severity: major
 
+### 5. Returning blogger entry routing (discovered post-completion, live device retest)
+expected: A blogger who already published a subscription page and reopens the Mini App via the bot's Menu Button should land on the Settings screen, not restart the onboarding flow.
+result: issue
+reported: "Confirmed via code read (frontend/app.js initApp()): when opened with no start_param (Menu Button entry), the code unconditionally calls loadChannels() -> showScreen('channels'), the Step-1-of-4 channel picker. There is no check for whether the blogger already has a published page (e.g. via GET /api/blogger/settings, which the subscriber-routing branch already uses for ownership resolution). An already-onboarded blogger is forced to click back through the channel picker every single time instead of landing on their existing Settings/dashboard."
+severity: major
+
 ## Summary
 
-total: 4
+total: 5
 passed: 1
-issues: 3
+issues: 4
 pending: 0
 skipped: 0
 blocked: 0
