@@ -31,7 +31,7 @@ severity: major
 ### 4. Settings/compliance banner in real Telegram
 expected: Open settings, confirm price/about/link rows show current values. If compliance is incomplete, confirm the "Приём оплат не подключён" banner shows and leads to the fields; complete them and confirm the banner disappears. Tap the price row, change the price, confirm the PRICE-02 trust copy is visible, save, confirm settings reflect the new price.
 result: issue
-reported: "Settings screen shows price/about/link rows with current values correctly (500 ₽/мес, 'Не заполнено', link). But compliance was never completed (no ИНН, no self-attestation checkbox, no payment link) and no 'Приём оплат не подключён' banner appears anywhere on the settings screen. Separately: the price row (has a '>' chevron) and the link row (copy works) are both interactive, but tapping the 'О себе' row does nothing at all — no chevron shown, no navigation, no edit screen opens."
+reported: "Settings screen shows price/about/link rows with current values correctly (500 ₽/мес, 'Не заполнено', link). Banner sub-finding reclassified as not_a_bug (user had filled compliance earlier in the session, so payments_ready was genuinely true — banner correctly hidden). Remaining real issue: the price row (has a '>' chevron) and the link row (copy works) are both interactive, but tapping the 'О себе' row does nothing at all — no chevron shown, no navigation, no edit screen opens."
 severity: major
 
 ## Summary
@@ -70,11 +70,11 @@ blocked: 0
   diagnosis: "NOT a code bug. The bare t.me/<bot>?startapp=<slug> link format requires the bot to have a Main Mini App registered with Telegram (separate BotFather setting from Menu Button, which only adds an in-chat web-app button). Without Main Mini App registration, Telegram silently falls back to opening a plain chat on tap. Fix is a one-time BotFather configuration step, not a code change; README.md step 8 should be split to document both sub-steps explicitly."
 
 - truth: "If compliance (ИНН/self-attestation/payment link) is incomplete, confirm the 'Приём оплат не подключён' banner shows on the settings screen and leads to the fields"
-  status: failed
-  reason: "User reported: banner does not appear on the settings screen despite compliance being incomplete"
-  severity: major
+  status: not_a_bug
+  reason: "Reclassified after diagnosis + user confirmation. Debug agent found the backend gate, frontend toggle, and CSS all correct (live integration test: publish with all-empty compliance -> GET settings correctly returns payments_ready:false). User confirmed they had filled ИНН/checkbox/payment link at some point during the continuous test session before reaching test 4, so payments_ready was genuinely true by the time Settings was checked — banner correctly hidden per spec (COMP-01: banner disappears once compliance is complete). Not a defect; closing without a fix."
+  severity: n/a
   test: 4
-  artifacts: []
+  artifacts: [.planning/debug/settings-compliance-banner-missing.md]
   missing: []
 
 - truth: "Tap the price row, change the price, confirm the PRICE-02 trust copy is visible, save, confirm settings reflect the new price" (about-row equivalent)
