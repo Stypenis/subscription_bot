@@ -139,6 +139,7 @@ html, body {
 
 .channel-row__title {
   flex: 1;
+  min-width: 0;
   font-size: var(--font-body-size);
   font-weight: 400;
   overflow: hidden;
@@ -471,6 +472,7 @@ html, body {
 
 .list-row__value {
   flex: 1;
+  min-width: 0;
   text-align: right;
   font-size: var(--font-body-size);
   font-weight: 400;
