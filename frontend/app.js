@@ -271,6 +271,7 @@
       showScreen("settings");
     } else if (currentScreen === "settings" || currentScreen === "published") {
       showScreen("channels");
+      loadChannels();
     } else if (currentScreen === "offerFulltext") {
       showScreen("offer");
     } else if (tg) {
