@@ -169,3 +169,7 @@ None - no external service configuration required. The migration was applied to 
 ---
 *Phase: 03-subscription-lifecycle-cabinet*
 *Completed: 2026-07-13*
+
+## Self-Check: PASSED
+
+All 10 created/modified source files and the SUMMARY.md itself verified present on disk; all 4 task/docs commit hashes (`e6965be`, `a1d6586`, `5543a78`, `3dc83ef`) verified present in `git log --oneline --all`.
