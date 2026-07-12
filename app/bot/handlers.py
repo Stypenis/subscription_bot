@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from enum import Enum
 
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters.callback_data import CallbackData
 from aiogram.filters.chat_member_updated import (
     ADMINISTRATOR,
@@ -208,6 +209,35 @@ def _outcome_reply(
     return _INVALID_FILE_MESSAGE, None
 
 
+async def _send_review_dm(
+    bot,
+    chat_id: int,
+    file_id: str,
+    kind: str,
+    caption: str,
+    reply_markup: InlineKeyboardMarkup,
+) -> None:
+    """Sends the blogger's review-queue DM with the actual receipt file
+    attached (02-UAT.md Gaps §3) -- reuses the already-uploaded Telegram
+    file_id, no re-download/re-upload. Screenshot kind -> send_photo, pdf
+    kind -> send_document, both carrying the exact _review_queue_text
+    caption and build_review_keyboard reply_markup so the review buttons
+    live on the media message itself. Falls back to the original
+    text-only send_message if the media send fails (bad/expired file_id,
+    Telegram API error) so the blogger still gets a reviewable item."""
+    try:
+        if kind == "screenshot":
+            await bot.send_photo(chat_id, photo=file_id, caption=caption, reply_markup=reply_markup)
+        elif kind == "pdf":
+            await bot.send_document(
+                chat_id, document=file_id, caption=caption, reply_markup=reply_markup
+            )
+        else:
+            await bot.send_message(chat_id, caption, reply_markup=reply_markup)
+    except TelegramAPIError:
+        await bot.send_message(chat_id, caption, reply_markup=reply_markup)
+
+
 async def _handle_incoming_receipt(
     message: Message, bot, *, telegram_file, content_type: str, kind: str
 ) -> None:
@@ -257,10 +287,13 @@ async def _handle_incoming_receipt(
         # value here (unreadable/no-target/invalid-file all returned above
         # before a Payment was ever inserted, per receipt_service.py).
         if blogger is not None:
-            await bot.send_message(
+            await _send_review_dm(
+                bot,
                 blogger.telegram_user_id,
+                telegram_file.file_id,
+                kind,
                 _review_queue_text(message.from_user.username, outcome.price, kind),
-                reply_markup=build_review_keyboard(outcome.payment_id),
+                build_review_keyboard(outcome.payment_id),
             )
 
 
