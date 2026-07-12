@@ -131,11 +131,16 @@
   var statusBody = document.getElementById("status-body");
   var statusCtaButton = document.getElementById("status-cta-button");
 
+  var cabinetSection = document.getElementById("cabinet-section");
+  var cabinetListEl = document.getElementById("cabinet-list");
+  var cabinetEmptySection = document.getElementById("cabinet-empty-section");
+
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
   var lastSettings = null;
   var subscriberSlug = null; // blogger_slug this subscriber session is scoped to
   var lastSubscriberState = null; // last GET /api/subscriber/state response
+  var lastCabinetData = null; // last GET /api/subscriber/cabinet response
 
   function getInitData() {
     if (tg && tg.initData) {
@@ -167,13 +172,22 @@
     offerFulltext: { title: "Оферта", subtitle: "Полный текст" },
     payment: { title: "Оплата и подтверждение", subtitle: "" },
     status: { title: "Статус подписки", subtitle: "" },
+    cabinet: { title: "Мои подписки", subtitle: "список подписок" },
+    "cabinet-empty": { title: "Мои подписки", subtitle: "" },
   };
 
   // Screens with no meaningful "back" destination hide the Telegram back
-  // button. offer/payment/status are subscriber-flow entry points —
-  // whichever one GET /api/subscriber/state names is the first screen of
-  // that session.
-  var NO_BACK_SCREENS = { channels: true, offer: true, payment: true, status: true };
+  // button. offer/payment/status/cabinet(-empty) are entry points reached
+  // straight from initApp()'s server-driven routing — whichever one is
+  // named is the first screen of that session.
+  var NO_BACK_SCREENS = {
+    channels: true,
+    offer: true,
+    payment: true,
+    status: true,
+    cabinet: true,
+    "cabinet-empty": true,
+  };
 
   function hideAllSections() {
     listSection.classList.add("hidden");
@@ -190,6 +204,8 @@
     offerFulltextSection.classList.add("hidden");
     paymentSection.classList.add("hidden");
     statusSection.classList.add("hidden");
+    cabinetSection.classList.add("hidden");
+    cabinetEmptySection.classList.add("hidden");
   }
 
   function showScreen(name) {
@@ -253,6 +269,14 @@
     } else if (name === "status") {
       renderStatusScreen();
       statusSection.classList.remove("hidden");
+    } else if (name === "cabinet") {
+      // Data is already fetched and rendered into #cabinet-list by
+      // renderCabinetList() before this screen is shown (mirrors
+      // loadSubscriberState()'s "fetch, store, then showScreen" order) --
+      // no re-fetch here.
+      cabinetSection.classList.remove("hidden");
+    } else if (name === "cabinet-empty") {
+      cabinetEmptySection.classList.remove("hidden");
     }
   }
 
@@ -1027,6 +1051,114 @@
     });
   }
 
+  // --- Subscriber cabinet — cross-blogger "Мои подписки" list (CAB-01,
+  // CAB-05, D-04). Badge map follows the exact same shape as
+  // STATUS_VARIANTS above; the client only ever maps the server-provided
+  // `state` string to a badge, it never computes the state itself
+  // (03-UI-SPEC.md Screen A/B state table, server-driven routing pattern). ---
+
+  var CABINET_BADGE_VARIANTS = {
+    active: { badge: "Активна", badgeClass: "status-badge--success" },
+    expiring: { badge: "Истекает", badgeClass: "status-badge--warning" },
+    grace: { badge: "Грейс-период", badgeClass: "status-badge--warning" },
+    cancelled: { badge: "Отменена", badgeClass: "status-badge--neutral" },
+    revoked: { badge: "Доступ закрыт", badgeClass: "status-badge--destructive" },
+  };
+
+  function formatCabinetExpiryDate(isoString) {
+    if (!isoString) {
+      return "";
+    }
+    var date = new Date(isoString);
+    if (isNaN(date.getTime())) {
+      return "";
+    }
+    var day = String(date.getDate()).padStart(2, "0");
+    var month = String(date.getMonth() + 1).padStart(2, "0");
+    return day + "." + month + "." + date.getFullYear();
+  }
+
+  function cabinetMetaText(item) {
+    var formatted = formatCabinetExpiryDate(item.expires_at);
+    if (!formatted) {
+      return "";
+    }
+    // 03-UI-SPEC.md Screen A field spec — "до {expiry_date}" for
+    // active/expiring/grace/cancelled, "истёк {expiry_date}" for revoked.
+    return item.state === "revoked" ? "истёк " + formatted : "до " + formatted;
+  }
+
+  function renderCabinetCard(item) {
+    var li = document.createElement("li");
+    li.className = "card-white cabinet-card";
+
+    var content = document.createElement("div");
+    content.className = "cabinet-card__content";
+
+    var main = document.createElement("div");
+    main.className = "cabinet-card__main";
+
+    var name = document.createElement("span");
+    name.className = "list-row__name";
+    name.textContent = item.blogger_name;
+    main.appendChild(name);
+
+    var variant = CABINET_BADGE_VARIANTS[item.state] || CABINET_BADGE_VARIANTS.active;
+    var badge = document.createElement("span");
+    badge.className = "status-badge " + variant.badgeClass;
+    badge.textContent = variant.badge;
+    main.appendChild(badge);
+
+    content.appendChild(main);
+
+    var meta = document.createElement("span");
+    meta.className = "cabinet-card__meta";
+    meta.textContent = cabinetMetaText(item);
+    content.appendChild(meta);
+
+    li.appendChild(content);
+
+    var chev = document.createElement("span");
+    chev.className = "list-row__chev";
+    chev.setAttribute("aria-hidden", "true");
+    chev.textContent = "›";
+    li.appendChild(chev);
+
+    return li;
+  }
+
+  function renderCabinetList(data) {
+    lastCabinetData = data;
+    var subscriptions = (data && data.subscriptions) || [];
+
+    if (!subscriptions.length) {
+      showScreen("cabinet-empty");
+      return;
+    }
+
+    cabinetListEl.innerHTML = "";
+    subscriptions.forEach(function (item) {
+      cabinetListEl.appendChild(renderCabinetCard(item));
+    });
+    showScreen("cabinet");
+  }
+
+  function loadCabinet() {
+    apiFetch("/api/subscriber/cabinet")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(renderCabinetList)
+      .catch(function () {
+        // Network/auth failure: render the empty state rather than
+        // fabricating a client-side subscriptions list.
+        renderCabinetList({ subscriptions: [] });
+      });
+  }
+
   // --- Subscriber flow entry: server-driven routing (OFFER-01/02, T-02-01-02) ---
 
   function loadSubscriberState() {
@@ -1063,27 +1195,59 @@
 
   // --- App entry: decide subscriber-vs-blogger context --------------------
 
+  // D-05 (03-CONTEXT.md): when the settings check below fails (caller is
+  // not a published blogger), distinguish "blogger still onboarding" (has
+  // >=1 bot-admin channel already, per GET /api/blogger/channels — the
+  // exact check the channel picker itself uses) from "genuine non-blogger
+  // subscriber" (no channels at all) BEFORE falling back to the cabinet.
+  // Ordering is: blogger identity first (settings, then channels), then
+  // subscriber (cabinet), then empty (CAB-05) — blogger flow always wins.
+  function resolveNonBloggerEntry() {
+    apiFetch("/api/blogger/channels")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (channels) {
+        if (channels && channels.length) {
+          // Has bot-admin channels but never published — still the
+          // blogger onboarding flow (unchanged Phase 1 behavior).
+          renderChannels(channels);
+          showScreen("channels");
+        } else {
+          loadCabinet();
+        }
+      })
+      .catch(function () {
+        // Network/auth failure on the channels check: fall back to the
+        // add-admin instructions rather than guessing subscriber-vs-blogger.
+        loadChannels();
+      });
+  }
+
   function initApp() {
     var startParam = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
     if (!startParam) {
-      // No start_param (e.g. opened via the bot's Menu Button) — this is
-      // always the blogger's own onboarding/settings flow. A returning
+      // No start_param (e.g. opened via the bot's Menu Button). Blogger
+      // identity is resolved FIRST (published settings) — a returning
       // blogger who already published shouldn't restart the channel-picker
-      // (01-UAT.md test 5) — check ownership/settings first and route
-      // straight to Settings (same path as the existing "Настройки" link
-      // handler below); a blogger who has never published, or any
-      // network/auth failure on this check, falls back to loadChannels()
-      // as before.
+      // (01-UAT.md test 5) and keeps the existing Settings flow (D-05:
+      // blogger flow wins). Only when that check fails (403/404, not a
+      // published blogger) do we resolve subscriber-vs-still-onboarding
+      // via resolveNonBloggerEntry() instead of unconditionally showing
+      // the channel picker.
       apiFetch("/api/blogger/settings")
         .then(function (response) {
           if (response.ok) {
             showScreen("settings");
           } else {
-            loadChannels();
+            resolveNonBloggerEntry();
           }
         })
         .catch(function () {
-          loadChannels();
+          resolveNonBloggerEntry();
         });
       return;
     }
