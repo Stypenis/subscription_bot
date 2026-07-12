@@ -54,13 +54,55 @@ SUBSCRIPTION_PERIOD = timedelta(days=30)
 # RENEW-01's 3-day reminder window -- also the cabinet's "Истекает" display
 # threshold (03-UI-SPEC.md Screen B state table): a subscription within this
 # many days of expires_at is shown as "expiring" regardless of auto_renew.
+# Plan 03 (confirm_payment renewal-extension) also reuses this exact window
+# as "close enough to expiry/already past that a confirmed receipt counts
+# as a renewal, not an initial grant".
 EXPIRING_WINDOW = timedelta(days=3)
+
+# RENEW-02's "day before expiry" window for the auto-renew-ON payment
+# request -- a distinct, narrower constant than EXPIRING_WINDOW (which
+# gates the 3-day reminder/"Истекает" display) since the two sweeps fire on
+# different days.
+RENEWAL_REQUEST_WINDOW = timedelta(days=1)
+
+# D-02: fixed 24h grace window after expires_at with no completed renewal.
+# Same duration as RESUBMISSION_WINDOW but a distinct named constant since
+# it gates Subscription.grace_deadline, not Payment.resubmission_deadline.
+RENEWAL_GRACE_WINDOW = timedelta(hours=24)
 
 # UI-SPEC.md Bot Message Components -- "Resubmission deadline lapsed (ACCESS
 # revoke)" row, exact copy, do not paraphrase.
 _RESUBMISSION_LAPSED_MESSAGE = (
     "Доступ к каналу «{blogger_name}» закрыт: чек не был подтверждён "
     "вовремя. Чтобы оформить подписку заново, откройте бота ещё раз."
+)
+
+# 03-UI-SPEC.md Bot Message Components -- exact copy, do not paraphrase.
+# {price} is unused by the OFF variant's template but always passed --
+# str.format() ignores unreferenced keyword arguments.
+_REMINDER_3D_AUTORENEW_ON_MESSAGE = (
+    "Через 3 дня продлится подписка на канал «{blogger_name}» — {price} ₽. "
+    "Мы пришлём запрос на оплату за день до окончания. Управлять "
+    "автопродлением можно в «Мои подписки»."
+)
+_REMINDER_3D_AUTORENEW_OFF_MESSAGE = (
+    "Через 3 дня заканчивается подписка на канал «{blogger_name}». "
+    "Автопродление выключено — чтобы сохранить доступ, продлите вручную в "
+    "«Мои подписки»."
+)
+_RENEWAL_REQUEST_MESSAGE = (
+    "Пора продлить подписку на канал «{blogger_name}» — {price} ₽. "
+    "Оплатите по ссылке: {payment_link}\n"
+    "Сохраните чек — PDF из «Мой налог» или скриншот перевода — и пришлите "
+    "чек в этот чат, как обычно."
+)
+_GRACE_START_MESSAGE = (
+    "Не удалось продлить подписку на канал «{blogger_name}» вовремя. "
+    "Доступ сохранён ещё 24 часа — пришлите чек, чтобы не потерять канал."
+)
+_GRACE_LAPSED_MESSAGE = (
+    "Доступ к каналу «{blogger_name}» закрыт: подписка не была продлена "
+    "вовремя. Оформить заново можно по ссылке блогера."
 )
 
 
@@ -77,7 +119,18 @@ async def confirm_payment(session: AsyncSession, payment: Payment) -> None:
     """PAY-05 ("Подтверждаю"): mark the payment confirmed and activate the
     linked Subscription. Access was already granted provisionally at
     receipt-intake time (Plan 02, Pattern 5) -- this never grants again, it
-    only flips the review outcome."""
+    only flips the review outcome.
+
+    Plan 03 (RENEW-01/02/03) extension: if this confirmation is a RENEWAL --
+    the linked Subscription is currently "grace", or its expires_at is
+    already within EXPIRING_WINDOW (<=3 days out or already past) -- extend
+    expires_at by one SUBSCRIPTION_PERIOD from max(expires_at, now), clear
+    grace_deadline, and reset the reminder/request idempotency guards so
+    the next cycle's sweeps can fire again. An initial confirm (a brand-new
+    Subscription whose expires_at was just stamped ~SUBSCRIPTION_PERIOD out
+    by receipt_service) never satisfies this condition, so it keeps the
+    unchanged pre-Plan-03 behavior -- no extension, single-commit shape
+    preserved."""
     payment.status = "confirmed"
     session.add(payment)
 
@@ -89,6 +142,19 @@ async def confirm_payment(session: AsyncSession, payment: Payment) -> None:
     )
     subscription = result.scalar_one_or_none()
     if subscription is not None:
+        now = datetime.now(timezone.utc)
+        is_renewal = subscription.status == "grace" or (
+            subscription.expires_at is not None
+            and subscription.expires_at - now <= EXPIRING_WINDOW
+        )
+        if is_renewal:
+            base = subscription.expires_at
+            if base is None or base < now:
+                base = now
+            subscription.expires_at = base + SUBSCRIPTION_PERIOD
+            subscription.grace_deadline = None
+            subscription.reminder_sent_at = None
+            subscription.renewal_requested_at = None
         subscription.status = "active"
         session.add(subscription)
 
@@ -205,6 +271,239 @@ async def sweep_expired_resubmissions(
                     pass
             except TelegramAPIError:
                 pass
+
+        subscription.status = "revoked"
+        session.add(subscription)
+        revoked_subscription_ids.append(subscription.id)
+
+    await session.commit()
+    return revoked_subscription_ids
+
+
+async def _send_with_retry_once(bot: Bot, telegram_user_id: int, text: str) -> None:
+    """The TelegramRetryAfter-retry-once-then-swallow block, reused verbatim
+    (byte-for-byte behavior) from sweep_expired_resubmissions across every
+    Plan 03 sweep notification -- a single failed notify never crashes the
+    sweep or blocks the next subscriber."""
+    try:
+        await bot.send_message(telegram_user_id, text)
+    except TelegramRetryAfter as exc:
+        await asyncio.sleep(exc.retry_after)
+        try:
+            await bot.send_message(telegram_user_id, text)
+        except TelegramAPIError:
+            pass
+    except TelegramAPIError:
+        pass
+
+
+async def sweep_three_day_reminders(
+    session: AsyncSession, bot: Bot, *, now: datetime | None = None
+) -> list[int]:
+    """RENEW-01: for every "active" subscription within EXPIRING_WINDOW of
+    expires_at (and not yet expired) whose reminder_sent_at is still NULL,
+    send the auto-renew-ON or -OFF copy (per Subscription.auto_renew) and
+    stamp reminder_sent_at -- send-only, no access change. The IS-NULL guard
+    makes a twice-daily cron run never double-notify (T-03-03-04)."""
+    now = now or datetime.now(timezone.utc)
+    result = await session.execute(
+        select(Subscription).where(
+            Subscription.status == "active",
+            Subscription.reminder_sent_at.is_(None),
+            Subscription.expires_at.isnot(None),
+            Subscription.expires_at > now,
+            Subscription.expires_at <= now + EXPIRING_WINDOW,
+        )
+    )
+    subscriptions = result.scalars().all()
+
+    reminded_subscription_ids: list[int] = []
+    for subscription in subscriptions:
+        blogger_result = await session.execute(
+            select(Blogger).where(Blogger.id == subscription.blogger_id)
+        )
+        blogger = blogger_result.scalar_one_or_none()
+        subscriber_result = await session.execute(
+            select(Subscriber).where(Subscriber.id == subscription.subscriber_id)
+        )
+        subscriber = subscriber_result.scalar_one_or_none()
+        if subscriber is None:
+            continue
+
+        message = (
+            _REMINDER_3D_AUTORENEW_ON_MESSAGE
+            if subscription.auto_renew
+            else _REMINDER_3D_AUTORENEW_OFF_MESSAGE
+        )
+        text = message.format(
+            blogger_name=_cabinet_blogger_display_name(blogger),
+            price=subscription.price_paid,
+        )
+        await _send_with_retry_once(bot, subscriber.telegram_user_id, text)
+
+        subscription.reminder_sent_at = now
+        session.add(subscription)
+        reminded_subscription_ids.append(subscription.id)
+
+    await session.commit()
+    return reminded_subscription_ids
+
+
+async def sweep_renewal_requests(
+    session: AsyncSession, bot: Bot, *, now: datetime | None = None
+) -> list[int]:
+    """RENEW-02: for every "active", auto_renew=True subscription within
+    RENEWAL_REQUEST_WINDOW (day-before) of expires_at whose
+    renewal_requested_at is still NULL, send the renewal-payment-request
+    copy resolving the blogger's CURRENT payment_link + price (PRICE-02:
+    renewal at current price, never the original price_paid snapshot) and
+    stamp renewal_requested_at. auto_renew=False subscribers are never
+    auto-requested here (D-01: they renew manually from the cabinet) -- this
+    never charges anything, it is only a prompt."""
+    now = now or datetime.now(timezone.utc)
+    result = await session.execute(
+        select(Subscription).where(
+            Subscription.status == "active",
+            Subscription.auto_renew.is_(True),
+            Subscription.renewal_requested_at.is_(None),
+            Subscription.expires_at.isnot(None),
+            Subscription.expires_at > now,
+            Subscription.expires_at <= now + RENEWAL_REQUEST_WINDOW,
+        )
+    )
+    subscriptions = result.scalars().all()
+
+    requested_subscription_ids: list[int] = []
+    for subscription in subscriptions:
+        blogger_result = await session.execute(
+            select(Blogger).where(Blogger.id == subscription.blogger_id)
+        )
+        blogger = blogger_result.scalar_one_or_none()
+        subscriber_result = await session.execute(
+            select(Subscriber).where(Subscriber.id == subscription.subscriber_id)
+        )
+        subscriber = subscriber_result.scalar_one_or_none()
+        if subscriber is None or blogger is None:
+            continue
+
+        price = blogger.price if blogger.price is not None else subscription.price_paid
+        text = _RENEWAL_REQUEST_MESSAGE.format(
+            blogger_name=_cabinet_blogger_display_name(blogger),
+            price=price,
+            payment_link=blogger.payment_link or "",
+        )
+        await _send_with_retry_once(bot, subscriber.telegram_user_id, text)
+
+        subscription.renewal_requested_at = now
+        session.add(subscription)
+        requested_subscription_ids.append(subscription.id)
+
+    await session.commit()
+    return requested_subscription_ids
+
+
+async def sweep_expiry_to_grace(
+    session: AsyncSession, bot: Bot, *, now: datetime | None = None
+) -> list[int]:
+    """RENEW-03 start: for every "active" subscription whose expires_at has
+    already lapsed, transition it to "grace" with
+    grace_deadline = now + RENEWAL_GRACE_WINDOW and send the grace-start
+    copy -- NEVER revokes access here (D-03: access continues uninterrupted
+    through the full grace window). Applies uniformly regardless of
+    auto_renew -- auto_renew only affects reminder wording (RENEW-01) and
+    whether a day-before request was sent (RENEW-02)."""
+    now = now or datetime.now(timezone.utc)
+    result = await session.execute(
+        select(Subscription).where(
+            Subscription.status == "active",
+            Subscription.expires_at.isnot(None),
+            Subscription.expires_at < now,
+        )
+    )
+    subscriptions = result.scalars().all()
+
+    started_subscription_ids: list[int] = []
+    for subscription in subscriptions:
+        blogger_result = await session.execute(
+            select(Blogger).where(Blogger.id == subscription.blogger_id)
+        )
+        blogger = blogger_result.scalar_one_or_none()
+        subscriber_result = await session.execute(
+            select(Subscriber).where(Subscriber.id == subscription.subscriber_id)
+        )
+        subscriber = subscriber_result.scalar_one_or_none()
+
+        subscription.status = "grace"
+        subscription.grace_deadline = now + RENEWAL_GRACE_WINDOW
+        session.add(subscription)
+        started_subscription_ids.append(subscription.id)
+
+        if subscriber is not None:
+            text = _GRACE_START_MESSAGE.format(
+                blogger_name=_cabinet_blogger_display_name(blogger)
+            )
+            await _send_with_retry_once(bot, subscriber.telegram_user_id, text)
+
+    await session.commit()
+    return started_subscription_ids
+
+
+async def sweep_renewal_grace(
+    session: AsyncSession, bot: Bot, *, now: datetime | None = None
+) -> list[int]:
+    """RENEW-03 terminal: mirrors sweep_expired_resubmissions exactly (query
+    lapsed -> re-check no later valid activity -> revoke + notify -> commit).
+    For every "grace" subscription whose grace_deadline has lapsed with no
+    CONFIRMED renewal Payment created after grace started (grace_deadline -
+    RENEWAL_GRACE_WINDOW), revoke channel access (channel_access.revoke) and
+    notify the subscriber with the grace-lapsed copy, then mark the
+    Subscription "revoked". A grace subscription still within its window is
+    left untouched (T-03-03-02)."""
+    now = now or datetime.now(timezone.utc)
+    result = await session.execute(
+        select(Subscription).where(
+            Subscription.status == "grace",
+            Subscription.grace_deadline.isnot(None),
+            Subscription.grace_deadline < now,
+        )
+    )
+    lapsed_subscriptions = result.scalars().all()
+
+    revoked_subscription_ids: list[int] = []
+    for subscription in lapsed_subscriptions:
+        grace_started_at = subscription.grace_deadline - RENEWAL_GRACE_WINDOW
+        later_result = await session.execute(
+            select(Payment.id).where(
+                Payment.subscriber_id == subscription.subscriber_id,
+                Payment.blogger_id == subscription.blogger_id,
+                Payment.created_at > grace_started_at,
+                Payment.status == "confirmed",
+            )
+        )
+        if later_result.first() is not None:
+            continue  # a confirmed renewal landed after grace started
+
+        channel_link_result = await session.execute(
+            select(ChannelLink).where(ChannelLink.blogger_id == subscription.blogger_id)
+        )
+        channel_link = channel_link_result.scalar_one_or_none()
+        blogger_result = await session.execute(
+            select(Blogger).where(Blogger.id == subscription.blogger_id)
+        )
+        blogger = blogger_result.scalar_one_or_none()
+        subscriber_result = await session.execute(
+            select(Subscriber).where(Subscriber.id == subscription.subscriber_id)
+        )
+        subscriber = subscriber_result.scalar_one_or_none()
+
+        if channel_link is not None and blogger is not None and subscriber is not None:
+            await channel_access.revoke(
+                bot, channel_link.chat_id, subscriber.telegram_user_id, blogger.telegram_user_id
+            )
+            text = _GRACE_LAPSED_MESSAGE.format(
+                blogger_name=_cabinet_blogger_display_name(blogger)
+            )
+            await _send_with_retry_once(bot, subscriber.telegram_user_id, text)
 
         subscription.status = "revoked"
         session.add(subscription)
