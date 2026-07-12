@@ -36,7 +36,8 @@ severity: blocker
 
 ### 4. Join-detection revoke + resubmission-lapse revoke (end-to-end)
 expected: After joining via the single-use invite link (test 2), confirm that exact invite link no longer works for a second person (already revoked on join). Separately: let a rejected payment's 24h resubmission window lapse without resubmitting (or manually run the sweep job locally against the dev DB) and confirm the subscriber is actually removed from the channel and notified.
-result: [pending]
+result: [pending — part 1 of 2 passed]
+reported: "Part 1 (join-detection revoke) PASSED: tapping the same invite link a second time correctly shows 'Срок действия ссылки истёк' (link expired) — confirms the single-use invite link is revoked immediately after first join. Part 2 (resubmission-lapse revoke via aged DB deadline + local sweep run) not yet done — orchestrator to perform directly against local dev DB, no user action needed."
 
 ### 5. Production Cron Job trigger (Railway)
 expected: On an actual Railway deployment (not local dev), the Cron Job service (`python -m app.jobs.sweep_resubmissions`, documented in README) fires on schedule and revokes access for a lapsed rejected payment in the real deployed database.
