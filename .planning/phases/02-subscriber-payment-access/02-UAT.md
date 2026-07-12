@@ -18,7 +18,9 @@ awaiting: user response
 
 ### 1. Subscriber offer + payment-info screens in real Telegram
 expected: Open the published t.me/<bot>?startapp=<slug> link as the subscriber. Confirm the Offer screen shows first and cannot be skipped. Tap through to the full offer text and back. Accept the offer. Confirm Payment instructions show the blogger's real payment link and price (500 ₽/мес by default). Reopen the link — confirm the Offer screen is never shown again (goes straight to Payment instructions).
-result: [pending]
+result: issue
+reported: "Offer screen + full text + accept + Payment screen (amount 500₽, instructions 1-2-3) all render correctly. But tapping 'Ссылка на оплату' (payment link row) opens an in-app browser to the app's own tunnel domain showing {\"detail\":\"Not Found\"} instead of the blogger's real payment link. Reproduced twice. User notes the blogger's payment_link field may have been left empty during publish, but the app should not construct/open a broken URL on its own backend regardless — should either open the real link or show a graceful message if none is set."
+severity: major
 
 ### 2. Receipt intake (screenshot) + provisional access grant
 expected: From the Payment instructions screen, send a screenshot (any image file) as a receipt to the bot. Confirm you get a DM with a provisional-access message and a working single-use invite link button. Tap it and join the test channel. Confirm the Mini App status screen shows "На проверке" (under review). Resend the exact same screenshot — confirm you get a "duplicate" message and no second invite link is issued. Send a non-image garbage file — confirm an invalid-file message.
@@ -46,3 +48,11 @@ skipped: 0
 blocked: 0
 
 ## Gaps
+
+- truth: "Tap 'Ссылка на оплату' on the Payment screen and confirm it opens the blogger's real payment link"
+  status: failed
+  reason: "User reported: tapping the payment link row opens an in-app browser to the app's own backend domain showing {\"detail\":\"Not Found\"} instead of the blogger's real payment link, reproduced twice"
+  severity: major
+  test: 1
+  artifacts: []
+  missing: []
