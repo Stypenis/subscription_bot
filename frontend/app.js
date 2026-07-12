@@ -990,8 +990,24 @@
     var startParam = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
     if (!startParam) {
       // No start_param (e.g. opened via the bot's Menu Button) — this is
-      // always the blogger's own onboarding/settings flow.
-      loadChannels();
+      // always the blogger's own onboarding/settings flow. A returning
+      // blogger who already published shouldn't restart the channel-picker
+      // (01-UAT.md test 5) — check ownership/settings first and route
+      // straight to Settings (same path as the existing "Настройки" link
+      // handler below); a blogger who has never published, or any
+      // network/auth failure on this check, falls back to loadChannels()
+      // as before.
+      apiFetch("/api/blogger/settings")
+        .then(function (response) {
+          if (response.ok) {
+            showScreen("settings");
+          } else {
+            loadChannels();
+          }
+        })
+        .catch(function () {
+          loadChannels();
+        });
       return;
     }
 
