@@ -8,11 +8,11 @@ updated: 2026-07-12T10:30:00Z
 
 ## Current Test
 
-number: 4
-name: Join-detection revoke + resubmission-lapse revoke (end-to-end)
+number: 5
+name: Production Cron Job trigger (Railway)
 expected: |
-  The single-use invite link is revoked the instant the subscriber joins (a second person can't reuse it); a lapsed 24h resubmission window actually results in real channel removal + notification.
-awaiting: user response
+  On an actual Railway deployment, the Cron Job service fires on schedule and revokes access for a lapsed rejected payment in the real deployed database. (Local-equivalent already proven in test 4 part 2 — this test is specifically about the Railway deployment/Cron Job service existing and firing, not the underlying logic which is now confirmed working end-to-end.)
+awaiting: user response — requires an actual Railway deployment, not available in local dev
 
 ## Tests
 
@@ -31,13 +31,13 @@ severity: blocker
 ### 3. Blogger manual review (confirm/reject) + resubmission window
 expected: As the blogger, open the review-queue DM for the queued payment and tap "✅ Подтверждаю". Confirm the subscriber's Mini App status screen now shows "Активна" (active) and they get a confirmation DM. (Optional second pass: submit another receipt, tap "❌ Не вижу оплаты" instead — confirm subscriber sees "Нужно повторить чек" plus a 24h resubmission DM, and that access is NOT revoked immediately.) Confirm a different Telegram account tapping the review buttons cannot approve/reject someone else's payment.
 result: issue
-reported: "Blogger side: review-queue DM arrived correctly ('Новый чек на проверку, Подписчик: @maga_champion_mma, Сумма: 500₽, Способ: скриншот' with Подтверждаю/Не вижу оплаты buttons). Tapped '❌ Не вижу оплаты' (reject path) — button correctly changed to 'Отклонено', subscriber received the expected 24h resubmission DM. NEW FINDING this session: the review-queue DM is pure text — it does NOT attach/forward the actual receipt file (screenshot or PDF) the subscriber submitted, so the blogger has nothing to visually compare against their bank statement. This defeats the manual-review safety net's entire purpose (the phase's own goal statement: 'a manual-review safety net'). NOT a bug (confirmed by design, matches PAY-06 spec + earlier automated-test evidence): subscriber is NOT kicked/revoked immediately after reject — a 24h resubmission window opens first, revoke only happens later via the sweep job. POTENTIAL ISSUE (unconfirmed, carried from prior session): the 24h resubmission DM may have been sent twice with an identical timestamp — needs re-verification. NOT YET TESTED: the '✅ Подтверждаю' (confirm/accept) path; foreign-account ownership guard."
+reported: "Blogger side: review-queue DM arrived correctly ('Новый чек на проверку, Подписчик: @maga_champion_mma, Сумма: 500₽, Способ: скриншот' with Подтверждаю/Не вижу оплаты buttons). Tapped '❌ Не вижу оплаты' (reject path) — button correctly changed to 'Отклонено', subscriber received the expected 24h resubmission DM. NEW FINDING this session: the review-queue DM is pure text — it does NOT attach/forward the actual receipt file (screenshot or PDF) the subscriber submitted, so the blogger has nothing to visually compare against their bank statement. This defeats the manual-review safety net's entire purpose (the phase's own goal statement: 'a manual-review safety net'). NOT a bug (confirmed by design, matches PAY-06 spec + earlier automated-test evidence): subscriber is NOT kicked/revoked immediately after reject — a 24h resubmission window opens first, revoke only happens later via the sweep job. CONFIRMED (previously listed as unconfirmed): the 24h resubmission DM WAS sent twice — a clear screenshot shows two identical 'Блогер не подтвердил оплату...' bubbles both timestamped 3:53 AM, not a screenshot artifact. Separately confirmed working later in the session: the full lifecycle DID eventually resolve correctly — a later resubmission was confirmed ('Оплата подтверждена ✅ Подписка активна.'), proving the confirm/accept path and the reject→resubmit→confirm cycle both work end-to-end; only the double-send of the rejection DM remains a confirmed defect. NOT YET TESTED: foreign-account ownership guard."
 severity: blocker
 
 ### 4. Join-detection revoke + resubmission-lapse revoke (end-to-end)
 expected: After joining via the single-use invite link (test 2), confirm that exact invite link no longer works for a second person (already revoked on join). Separately: let a rejected payment's 24h resubmission window lapse without resubmitting (or manually run the sweep job locally against the dev DB) and confirm the subscriber is actually removed from the channel and notified.
-result: [pending — part 1 of 2 passed]
-reported: "Part 1 (join-detection revoke) PASSED: tapping the same invite link a second time correctly shows 'Срок действия ссылки истёк' (link expired) — confirms the single-use invite link is revoked immediately after first join. Part 2 (resubmission-lapse revoke via aged DB deadline + local sweep run) not yet done — orchestrator to perform directly against local dev DB, no user action needed."
+result: pass
+reported: "Part 1 (join-detection revoke) PASSED: tapping the same invite link a second time correctly shows 'Срок действия ссылки истёк' — confirms the single-use invite link is revoked immediately after first join. Part 2 (resubmission-lapse revoke) PASSED: orchestrator manually aged Payment id=2's resubmission_deadline into the past and set status='rejected' directly in the local dev DB, then ran `python -m app.jobs.sweep_resubmissions` for real (same entry point Railway's Cron Job calls) against the live bot/channel. Confirmed end-to-end by the user: actually removed from the 'Тест' channel, and received the exact expected DM 'Доступ к каналу «Тест» закрыт: чек не был подтверждён вовремя. Чтобы оформить подписку заново, откройте бота ещё раз.'"
 
 ### 5. Production Cron Job trigger (Railway)
 expected: On an actual Railway deployment (not local dev), the Cron Job service (`python -m app.jobs.sweep_resubmissions`, documented in README) fires on schedule and revokes access for a lapsed rejected payment in the real deployed database.
@@ -46,9 +46,9 @@ result: [pending]
 ## Summary
 
 total: 5
-passed: 0
+passed: 1
 issues: 3
-pending: 2
+pending: 1
 skipped: 0
 blocked: 0
 partial: 0
@@ -81,3 +81,11 @@ partial: 0
   artifacts: [.planning/debug/review-dm-missing-receipt-attachment.md]
   missing: []
   diagnosis: "Confirmed real gap, not a regression — it was never built. app/bot/handlers.py's _handle_incoming_receipt sends only bot.send_message() with text from _review_queue_text(); a full-codebase grep for send_photo/send_document/copy_message/forward_message in app/ returns zero matches. Even 02-UI-SPEC.md's own 'Bot Message Components' design contract (line 142) specifies text+buttons only — the implementation matches its own spec verbatim, so this fell through the requirement->design->code chain rather than being an implementation bug. The data needed for the fix already exists: Payment.file_bytes is durably stored per-payment and the callback already carries payment_id. Fix direction: alongside the existing send_message, add bot.send_photo (screenshots, reusing the already-uploaded Telegram file_id, no re-upload needed) or bot.send_document (PDFs) with the review buttons attached to that media message; update 02-UI-SPEC.md's Bot Message Components table to reflect this as part of the design contract."
+
+- truth: "The 24h resubmission-lapse warning DM is sent exactly once per rejection"
+  status: failed
+  reason: "Confirmed via screenshot: the 'Блогер не подтвердил оплату... У вас есть 24 часа...' DM was sent twice in a row, both bubbles timestamped identically (3:53 AM) — not a screenshot/UI artifact, a real duplicate send"
+  severity: minor
+  test: 3
+  artifacts: []
+  missing: []
