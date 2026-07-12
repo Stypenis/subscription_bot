@@ -1,5 +1,6 @@
 """Blogger manual-review queue orchestration (PAY-05/PAY-06, RESEARCH.md
-Patterns 6/7) -- Plan 03.
+Patterns 6/7) -- Plan 03. Phase 3 Plan 01 (CAB-01, D-04) adds the
+cross-blogger subscriber cabinet query alongside it.
 
 get_payment() eager-loads Payment.blogger (SQLAlchemy relationship,
 lazy="selectin") so the review callback's mandatory ownership re-check
@@ -22,7 +23,14 @@ schedule (daily, etc.) is explicitly deferred to Phase 3's scheduler
 infrastructure (documented decision, not a silent gap) -- this function is
 directly callable/testable on its own right now (e.g. from a one-off script
 or an admin action) so PAY-06's revocation is real today, not just modeled.
+
+get_cabinet_subscriptions() (03-CONTEXT.md D-04) queries Subscription by
+subscriber_id ALONE -- never joined/filtered by blogger_id -- so the cabinet
+is genuinely cross-blogger, and IDOR-safe by construction since the caller
+identity is always resolved from validated initData (mirrors the Phase 2
+mint_invite_link precedent, never a client-supplied id).
 """
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import asyncio
@@ -36,6 +44,17 @@ from app.db.models import Blogger, ChannelLink, Payment, Subscriber, Subscriptio
 from app.services import channel_access
 
 RESUBMISSION_WINDOW = timedelta(hours=24)
+
+# MVP monthly simplification (03-CONTEXT.md, the product's "мес" period) --
+# the single source of truth for the period boundary stamped on a new
+# Subscription at provisional-grant time (app/services/receipt_service.py)
+# and used everywhere else this phase needs "one subscription period".
+SUBSCRIPTION_PERIOD = timedelta(days=30)
+
+# RENEW-01's 3-day reminder window -- also the cabinet's "Истекает" display
+# threshold (03-UI-SPEC.md Screen B state table): a subscription within this
+# many days of expires_at is shown as "expiring" regardless of auto_renew.
+EXPIRING_WINDOW = timedelta(days=3)
 
 # UI-SPEC.md Bot Message Components -- "Resubmission deadline lapsed (ACCESS
 # revoke)" row, exact copy, do not paraphrase.
@@ -193,3 +212,101 @@ async def sweep_expired_resubmissions(
 
     await session.commit()
     return revoked_subscription_ids
+
+
+def _cabinet_blogger_display_name(blogger: Blogger | None) -> str:
+    """Mirrors receipt_service._blogger_display_name() verbatim -- kept as a
+    small local copy rather than an import to avoid a subscription_service
+    <-> receipt_service circular import (receipt_service imports
+    SUBSCRIPTION_PERIOD from this module)."""
+    if blogger is None or not blogger.channel_title:
+        return "канал"
+    return blogger.channel_title
+
+
+@dataclass(frozen=True)
+class CabinetRow:
+    """One row of GET /api/subscriber/cabinet (CAB-01). state is the
+    5-value display state (active | expiring | grace | cancelled |
+    revoked) -- derived here, never stored on Subscription."""
+
+    blogger_slug: str | None
+    blogger_name: str
+    state: str
+    expires_at: datetime | None
+    auto_renew: bool
+
+
+def _resolve_cabinet_state(
+    *,
+    status: str,
+    auto_renew: bool,
+    expires_at: datetime | None,
+    grace_deadline: datetime | None,
+    now: datetime,
+) -> str:
+    """Derives the cabinet's display state from
+    (status, auto_renew, expires_at, grace_deadline, now) per 03-UI-SPEC.md's
+    Screen A/B state table. "revoked"/"grace" mirror the stored status
+    column directly (real transitions Plan 03's sweep writes); "expiring"/
+    "cancelled" are NEVER stored values -- only ever computed here at read
+    time."""
+    if status == "revoked":
+        return "revoked"
+    if status == "grace":
+        return "grace"
+    if expires_at is not None and expires_at - now <= EXPIRING_WINDOW:
+        return "expiring"
+    if not auto_renew:
+        return "cancelled"
+    return "active"
+
+
+# Sort order (03-UI-SPEC.md Screen A field spec): active/expiring/grace
+# subscriptions first (soonest expiry first), cancelled next,
+# revoked/closed last -- surfaces what needs attention without a filter UI.
+_CABINET_STATE_SORT_BUCKET = {"active": 0, "expiring": 0, "grace": 0, "cancelled": 1, "revoked": 2}
+
+
+async def get_cabinet_subscriptions(
+    session: AsyncSession, subscriber: Subscriber, *, now: datetime | None = None
+) -> list[CabinetRow]:
+    """CAB-01 cross-blogger cabinet list (D-04): resolves every Subscription
+    for this subscriber filtered by subscriber_id ALONE -- no blogger_id
+    filter -- across every blogger on the shared bot. The caller MUST have
+    already resolved `subscriber` from validated initData
+    (auth.telegram_user_id); this function never accepts or trusts a
+    client-supplied subscriber/subscription id (IDOR-safe by construction,
+    mirroring the Phase 2 mint_invite_link precedent)."""
+    now = now or datetime.now(timezone.utc)
+    result = await session.execute(
+        select(Subscription, Blogger)
+        .join(Blogger, Blogger.id == Subscription.blogger_id)
+        .where(Subscription.subscriber_id == subscriber.id)
+    )
+
+    rows = [
+        CabinetRow(
+            blogger_slug=blogger.slug,
+            blogger_name=_cabinet_blogger_display_name(blogger),
+            state=_resolve_cabinet_state(
+                status=subscription.status,
+                auto_renew=subscription.auto_renew,
+                expires_at=subscription.expires_at,
+                grace_deadline=subscription.grace_deadline,
+                now=now,
+            ),
+            expires_at=subscription.expires_at,
+            auto_renew=subscription.auto_renew,
+        )
+        for subscription, blogger in result.all()
+    ]
+
+    _max_expiry = datetime.max.replace(tzinfo=timezone.utc)
+    rows.sort(
+        key=lambda row: (
+            _CABINET_STATE_SORT_BUCKET.get(row.state, 3),
+            row.expires_at or _max_expiry,
+        )
+    )
+    return rows

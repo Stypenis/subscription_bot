@@ -4,6 +4,8 @@ Server-side validation is the source of truth (ASVS V5, T-02-02) — client-side
 limits in frontend/app.js are UX only and must mirror these bounds, not
 replace them.
 """
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -146,3 +148,28 @@ class InviteLinkOut(BaseModel):
 
     invite_link: str | None
     already_member: bool
+
+
+class CabinetSubscriptionOut(BaseModel):
+    """One row of GET /api/subscriber/cabinet (CAB-01, Phase 3 Plan 01).
+
+    state is one of "active" | "expiring" | "grace" | "cancelled" |
+    "revoked" -- the server-derived display state
+    (subscription_service._resolve_cabinet_state); the client only maps it
+    to a badge, it never computes it itself (D-04/D-05 server-driven
+    routing pattern, carried forward from Phase 2's SubscriberStateOut).
+    """
+
+    blogger_slug: str | None
+    blogger_name: str
+    state: str
+    expires_at: datetime | None
+    auto_renew: bool
+
+
+class CabinetOut(BaseModel):
+    """GET /api/subscriber/cabinet response (CAB-01/CAB-05, D-04). An empty
+    `subscriptions` list is a normal, non-error shape -- the client renders
+    the CAB-05 empty state for it, not a failure state."""
+
+    subscriptions: list[CabinetSubscriptionOut]

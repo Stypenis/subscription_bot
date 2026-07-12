@@ -13,11 +13,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthenticatedBlogger, get_current_blogger
-from app.api.schemas import InviteLinkOut, OfferStatusOut, PaymentInfoOut, SubscriberStateOut
+from app.api.schemas import (
+    CabinetOut,
+    CabinetSubscriptionOut,
+    InviteLinkOut,
+    OfferStatusOut,
+    PaymentInfoOut,
+    SubscriberStateOut,
+)
 from app.bot.bot import bot
 from app.db.models import Blogger
 from app.db.session import get_session
-from app.services import blogger_service, subscriber_service
+from app.services import blogger_service, subscriber_service, subscription_service
 
 subscriber_router = APIRouter(prefix="/api/subscriber", tags=["subscriber"])
 
@@ -129,3 +136,34 @@ async def get_invite_link(
             status_code=status.HTTP_404_NOT_FOUND, detail="No active subscription"
         ) from exc
     return InviteLinkOut(invite_link=result.invite_link, already_member=result.already_member)
+
+
+@subscriber_router.get("/cabinet", response_model=CabinetOut)
+async def get_cabinet(
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> CabinetOut:
+    """CAB-01 cross-blogger "Мои подписки" cabinet (D-04). Deliberately takes
+    NO blogger_slug and NO subscriber/subscription id -- the caller's own
+    Subscriber row is resolved solely from auth.telegram_user_id (validated
+    initData), then subscription_service.get_cabinet_subscriptions() is
+    queried by subscriber_id ALONE. Enumeration of another subscriber's
+    subscriptions is structurally impossible (T-03-01-01), mirroring the
+    Phase 2 mint_invite_link IDOR fix. An empty list is CAB-05's normal
+    shape, not an error."""
+    subscriber = await subscriber_service.get_or_create_subscriber(
+        session, auth.telegram_user_id
+    )
+    rows = await subscription_service.get_cabinet_subscriptions(session, subscriber)
+    return CabinetOut(
+        subscriptions=[
+            CabinetSubscriptionOut(
+                blogger_slug=row.blogger_slug,
+                blogger_name=row.blogger_name,
+                state=row.state,
+                expires_at=row.expires_at,
+                auto_renew=row.auto_renew,
+            )
+            for row in rows
+        ]
+    )

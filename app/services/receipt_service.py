@@ -12,7 +12,7 @@ File-size/mimetype validation (ASVS V5, T-02-02-01): the Bot API's own
 PDF-like mimetype before ever reaching pdfplumber.
 """
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 
 from aiogram import Bot
 from sqlalchemy import select
@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Blogger, ChannelLink, Payment, Subscriber, Subscription
-from app.services import channel_access, receipt_verification, subscriber_service
+from app.services import channel_access, receipt_verification, subscriber_service, subscription_service
 
 # Bot API's getFile cap (RESEARCH.md Security Domain V5) -- reject before
 # ever handing bytes to pdfplumber/Pillow.
@@ -123,7 +123,13 @@ async def _upsert_provisional_subscription(
     """Record the provisional grant (PAY-04) on a Subscription row. One
     subscriber can only ever be mid-flight on one blogger's subscription at
     a time in this MVP flow, so this updates-in-place rather than always
-    inserting a new row for a resubmission after a violation."""
+    inserting a new row for a resubmission after a violation.
+
+    Phase 3 Plan 01 (CAB-01): expires_at is stamped ONLY on a brand-new row
+    -- now + subscription_service.SUBSCRIPTION_PERIOD (single source of
+    truth for the period length). A resubmission that updates an existing
+    row in place never resets expires_at; auto_renew is left to its
+    server_default ON (D-01)."""
     result = await session.execute(
         select(Subscription).where(
             Subscription.blogger_id == blogger.id,
@@ -136,6 +142,7 @@ async def _upsert_provisional_subscription(
             blogger_id=blogger.id,
             subscriber_id=subscriber.id,
             price_paid=price,
+            expires_at=datetime.now(timezone.utc) + subscription_service.SUBSCRIPTION_PERIOD,
         )
     subscription.status = "provisional"
     subscription.invite_link = invite_link

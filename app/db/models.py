@@ -87,6 +87,16 @@ class Subscription(Base):
     subscription -- price_paid stays copied from Blogger.price at
     row-creation time and never re-read from the live column afterward
     (Pattern 4, PRICE-02, carried forward verbatim from Plan 01).
+
+    Phase 3 Plan 01 (CAB-01/RENEW-01..03) adds the subscription-lifecycle
+    columns below. status's enumeration grows to "active" (was "confirmed"
+    conceptually, PAY-05) | "provisional" (PAY-04) | "revoked" (terminal,
+    PAY-06/RENEW-03) | "grace" (Plan 03's grace-period transition, added by
+    the daily sweep once a renewal doesn't complete before expires_at).
+    "expiring" and "cancelled" (the CAB-01 display states shown in the
+    cabinet list/detail) are DERIVED at read time from
+    (status, auto_renew, expires_at, grace_deadline, now) -- they are never
+    stored values on this row.
     """
 
     __tablename__ = "subscriptions"
@@ -109,6 +119,33 @@ class Subscription(Base):
     status: Mapped[str] = mapped_column(String, nullable=False, default="provisional")
     invite_link: Mapped[str | None] = mapped_column(String, nullable=True)
     joined_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Real period boundary this phase reads (CAB-01 cabinet list/detail,
+    # RENEW-01/02/03 sweeps) -- stamped once at NEW-row creation time by
+    # receipt_service's provisional-grant path (app/services/receipt_service.py),
+    # never reset on a resubmission that updates an existing row in place.
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # D-01: "auto-renew ON" is the default state -- the system proactively
+    # prompts for a new receipt near expiry; it never means silent charging
+    # (no stored payment method exists in this MVP's payment model).
+    auto_renew: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    # RENEW-03: set by Plan 03's sweep when a renewal doesn't complete by
+    # expires_at -- the 24h grace window's own deadline (D-02). Declared here
+    # so the whole phase shares one schema; unused by this plan's own logic.
+    grace_deadline: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Idempotency guards for Plan 03's daily reminder/renewal-request sweeps
+    # (RENEW-01/02) -- prevents a sweep run from re-sending the same
+    # notification twice for the same subscription. Declared here, unused
+    # this plan.
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    renewal_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
