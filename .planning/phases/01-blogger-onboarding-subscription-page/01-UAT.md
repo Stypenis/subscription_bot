@@ -81,5 +81,6 @@ blocked: 0
   reason: "User reported: on the settings screen, the price row and link row are both interactive (price has a '>' chevron and opens an editor; link can be copied), but tapping the 'О себе' row does nothing — no navigation, no edit screen, no visible affordance"
   severity: major
   test: 4
-  artifacts: []
+  artifacts: [.planning/debug/settings-about-row-tap-noop.md]
   missing: []
+  diagnosis: "Real implementation gap, not a config issue. frontend/app.js never wires settings-about-row to any click listener (unlike settingsPriceRow/settingsLinkRow, both wired at app.js:581-608) and no about-edit screen/SCREEN_META entry exists to navigate to. index.html also omits the chevron span on this row (only the price row has it), even though the original prototype (prototype_bot.html) shows all three rows with chevrons. Confirmed unrelated to the compliance-banner gap (different root cause, see that entry) — pure front-end omission. Fix: add an about-edit screen mirroring the existing priceEdit pattern, wire the click listener, add the chevron."
