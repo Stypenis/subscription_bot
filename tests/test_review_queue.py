@@ -78,6 +78,18 @@ def _mock_ban_chat_member(monkeypatch) -> AsyncMock:
     return mock
 
 
+def _mock_send_photo(monkeypatch) -> AsyncMock:
+    mock = AsyncMock(return_value=None)
+    monkeypatch.setattr(_bot(), "send_photo", mock)
+    return mock
+
+
+def _mock_send_document(monkeypatch) -> AsyncMock:
+    mock = AsyncMock(return_value=None)
+    monkeypatch.setattr(_bot(), "send_document", mock)
+    return mock
+
+
 async def _seed_blogger_with_channel(
     *, telegram_user_id: int, slug: str, price: int, inn: str, chat_id: int
 ):
@@ -331,3 +343,70 @@ async def test_resubmission_within_window_reenters_review_queue(monkeypatch):
         result = await session.execute(select(Payment).where(Payment.id == second_outcome.payment_id))
         confirmed = result.scalar_one()
         assert confirmed.status == "confirmed"
+
+
+# --- Task 1 (02-08-PLAN.md, 02-UAT.md Gaps §3): review-DM attaches the -------
+# actual receipt file instead of being text-only. Exercises _send_review_dm
+# directly, mocking send_photo/send_document/send_message on the real bot
+# instance (same style as every other test in this file).
+
+
+@pytest.mark.asyncio
+async def test_send_review_dm_screenshot_uses_send_photo(monkeypatch):
+    from app.bot.handlers import _send_review_dm
+
+    photo_mock = _mock_send_photo(monkeypatch)
+    document_mock = _mock_send_document(monkeypatch)
+    message_mock = _mock_send_message(monkeypatch)
+
+    await _send_review_dm(
+        _bot(), 12345, "FILE_ID_ABC", "screenshot", "caption text", "keyboard-marker"
+    )
+
+    photo_mock.assert_awaited_once_with(
+        12345, photo="FILE_ID_ABC", caption="caption text", reply_markup="keyboard-marker"
+    )
+    document_mock.assert_not_awaited()
+    message_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_send_review_dm_pdf_uses_send_document(monkeypatch):
+    from app.bot.handlers import _send_review_dm
+
+    photo_mock = _mock_send_photo(monkeypatch)
+    document_mock = _mock_send_document(monkeypatch)
+    message_mock = _mock_send_message(monkeypatch)
+
+    await _send_review_dm(
+        _bot(), 12345, "FILE_ID_XYZ", "pdf", "caption text", "keyboard-marker"
+    )
+
+    document_mock.assert_awaited_once_with(
+        12345, document="FILE_ID_XYZ", caption="caption text", reply_markup="keyboard-marker"
+    )
+    photo_mock.assert_not_awaited()
+    message_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_send_review_dm_falls_back_to_text_on_media_send_failure(monkeypatch):
+    from aiogram.exceptions import TelegramBadRequest
+    from aiogram.methods import SendPhoto
+
+    from app.bot.handlers import _send_review_dm
+
+    failing_photo = AsyncMock(
+        side_effect=TelegramBadRequest(
+            method=SendPhoto(chat_id=12345, photo="FILE_ID_ABC"), message="bad file_id"
+        )
+    )
+    monkeypatch.setattr(_bot(), "send_photo", failing_photo)
+    message_mock = _mock_send_message(monkeypatch)
+
+    await _send_review_dm(
+        _bot(), 12345, "FILE_ID_ABC", "screenshot", "caption text", "keyboard-marker"
+    )
+
+    failing_photo.assert_awaited_once()
+    message_mock.assert_awaited_once_with(12345, "caption text", reply_markup="keyboard-marker")
