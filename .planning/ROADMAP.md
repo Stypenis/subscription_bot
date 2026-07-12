@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Blogger Onboarding & Subscription Page** - Blogger connects a channel, sets price/description, clears compliance, and gets a live subscription page (completed 2026-07-11)
 - [x] **Phase 2: Subscriber Payment & Access** - Subscriber accepts the offer, pays via the blogger's link, submits a receipt, and gets automatic (provisional + reviewed) channel access (completed 2026-07-11)
-- [ ] **Phase 3: Subscription Lifecycle & Cabinet** - Subscriber self-manages their subscription; renewal reminders, grace period, and revocation run automatically
+- [x] **Phase 3: Subscription Lifecycle & Cabinet** - Subscriber self-manages their subscription; renewal reminders, grace period, and revocation run automatically (completed 2026-07-12)
 - [ ] **Phase 4: Blogger Operations & Platform Billing** - Blogger sees revenue/churn dashboard and gets support messages; platform bills its own commission monthly
 
 ## Phase Details
@@ -115,7 +115,7 @@ Plans:
   4. Subscriber can cancel with confirmation (access continues until the paid period ends, auto-renew turns off) and can re-enable auto-renewal any time before expiry.
   5. A renewal that doesn't complete enters a 24-48h grace period with notification before access is finally revoked.
 
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans complete
 Plans:
 
 **Wave 1**
@@ -128,7 +128,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 03-03-PLAN.md — Renewal automation: 3-day reminders + day-before request + 24h grace + revoke sweep (RENEW-01, RENEW-02, RENEW-03)
+- [x] 03-03-PLAN.md — Renewal automation: 3-day reminders + day-before request + 24h grace + revoke sweep (RENEW-01, RENEW-02, RENEW-03)
 
 **UI hint**: yes
 
@@ -157,5 +157,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Blogger Onboarding & Subscription Page | 4/4 | Complete   | 2026-07-11 |
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
-| 3. Subscription Lifecycle & Cabinet | 2/3 | In Progress|  |
+| 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
 | 4. Blogger Operations & Platform Billing | 0/TBD | Not started | - |
