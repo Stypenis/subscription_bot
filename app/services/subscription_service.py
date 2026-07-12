@@ -130,7 +130,22 @@ async def confirm_payment(session: AsyncSession, payment: Payment) -> None:
     Subscription whose expires_at was just stamped ~SUBSCRIPTION_PERIOD out
     by receipt_service) never satisfies this condition, so it keeps the
     unchanged pre-Plan-03 behavior -- no extension, single-commit shape
-    preserved."""
+    preserved.
+
+    REVIEW.md WR-02: the renewal-extension branch is skipped entirely (the
+    Subscription row is left untouched, still "revoked") when the linked
+    Subscription's CURRENT status is already "revoked" -- e.g. a Payment
+    that sat in pending_review past the grace deadline and was only
+    reviewed days after the sweep already called channel_access.revoke.
+    confirm_payment has no `bot` parameter and cannot itself call
+    channel_access.grant/mint a fresh invite link, so flipping status back
+    to "active" here would report a healthy subscription while the
+    subscriber is still banned from the channel with no valid invite link
+    -- a DB/reality divergence with no automated repair path. The payment
+    itself still becomes "confirmed" (the blogger's review outcome is
+    recorded either way), but real access can only be restored through the
+    normal receipt-intake path (app/services/receipt_service.submit_receipt),
+    which does call channel_access.grant."""
     payment.status = "confirmed"
     session.add(payment)
 
@@ -141,7 +156,7 @@ async def confirm_payment(session: AsyncSession, payment: Payment) -> None:
         )
     )
     subscription = result.scalar_one_or_none()
-    if subscription is not None:
+    if subscription is not None and subscription.status != "revoked":
         now = datetime.now(timezone.utc)
         is_renewal = subscription.status == "grace" or (
             subscription.expires_at is not None

@@ -24,7 +24,11 @@ Covers:
 - Test E (renewal extension): confirm_payment() extends expires_at by one
   SUBSCRIPTION_PERIOD, clears grace_deadline, resets the reminder/request
   guards, and sets status "active" for a renewal (subscription in grace, or
-  expiring); an initial confirm (expiry far in the future) does not extend.
+  expiring); an initial confirm (expiry far in the future) does not extend;
+  and (REVIEW.md WR-02) confirming a payment against an already-"revoked"
+  Subscription leaves that Subscription row untouched (still "revoked",
+  expires_at unchanged) since confirm_payment cannot itself re-grant
+  channel access -- only marks the Payment "confirmed".
 
 This is the RED step (TDD Task 1): sweep_three_day_reminders,
 sweep_renewal_requests, sweep_expiry_to_grace, sweep_renewal_grace, the five
@@ -489,3 +493,35 @@ async def test_confirm_payment_extends_period_for_renewal_but_not_for_initial_co
     unchanged = await _get_subscription(subscription_initial_id)
     assert unchanged.status == "active"
     assert abs((unchanged.expires_at - original_expiry).total_seconds()) < 1  # unchanged
+
+    # Case 4 (WR-02): a Payment confirmed against an already-"revoked"
+    # Subscription must NOT flip it back to "active" -- confirm_payment has
+    # no `bot` parameter and cannot re-grant channel access itself, so doing
+    # so would report a healthy subscription while the subscriber is still
+    # banned from the channel. The Payment itself still becomes "confirmed"
+    # (the review outcome is recorded), but the Subscription row is left
+    # exactly as it was.
+    blogger_revoked_id = await _seed_blogger_with_channel(
+        telegram_user_id=820000904, slug="confirm-revoked", price=500,
+        chat_id=-1005555000904, channel_title="Канал Confirm Revoked",
+    )
+    sub_revoked_tid = 820001004
+    revoked_expiry = now - timedelta(days=6)
+    subscription_revoked_id = await _seed_subscription(
+        blogger_id=blogger_revoked_id, subscriber_telegram_id=sub_revoked_tid, price=500,
+        status="revoked", auto_renew=True, expires_at=revoked_expiry,
+    )
+    revoked_subscriber_id = (await _get_subscription(subscription_revoked_id)).subscriber_id
+    revoked_payment_id = await _seed_payment(
+        blogger_id=blogger_revoked_id, subscriber_id=revoked_subscriber_id, price=500
+    )
+
+    async with async_session_maker() as session:
+        payment = await subscription_service.get_payment(session, revoked_payment_id)
+        await subscription_service.confirm_payment(session, payment)
+        await session.refresh(payment)
+        assert payment.status == "confirmed"
+
+    still_revoked = await _get_subscription(subscription_revoked_id)
+    assert still_revoked.status == "revoked"
+    assert abs((still_revoked.expires_at - revoked_expiry).total_seconds()) < 1
