@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 2
-current_phase_name: Subscriber Payment & Access
-status: executing
-stopped_at: Phase 2 UAT closed 4/5 (test 1 payment-link, test 2 garbage-file rejection, test 3 review-DM attachment + idempotency, test 4 join/resubmission revoke all confirmed live or via automated test). Test 5 (Railway Cron Job firing) remains pending — needs an actual Railway deployment, not testable locally. 02-VERIFICATION.md is stale/human_needed pending that deploy.
-last_updated: "2026-07-12T22:00:00.000Z"
+current_phase: 3
+current_phase_name: Subscription Lifecycle & Cabinet
+status: planning
+stopped_at: Phase 2 UAT closed 4/5 (test 5 needs Railway deploy, not testable locally). Phase 3 discuss-phase (03-CONTEXT.md, D-01..D-05) and UI-phase (03-UI-SPEC.md, checker-approved, 3 open items resolved) both done. gsd-planner for Phase 3 was about to be spawned but session ended first (ran out of context) — NOT yet run, no PLAN.md files exist yet. RESUME HERE: run /gsd-plan-phase 3 (will skip discuss/UI since both already done, go straight to planner+checker).
+last_updated: "2026-07-12T22:20:00.000Z"
 last_activity: 2026-07-12
-last_activity_desc: Closed Phase 2 UAT 4/5 (payment-link, garbage-file, review-DM+idempotency, join/resubmission revoke); test 5 blocked on Railway deploy
+last_activity_desc: Closed Phase 2 UAT 4/5; completed Phase 3 UI-SPEC (checker-approved); Phase 3 planner not yet run
 progress:
   total_phases: 4
   completed_phases: 1
@@ -102,6 +102,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-12T22:00:00.000Z
-Stopped at: Phase 2 UAT closed 4/5 (test 1 payment-link, test 2 garbage-file rejection, test 3 review-DM attachment + idempotency, test 4 join/resubmission revoke all confirmed live or via automated test). Test 5 (Railway Cron Job firing) remains pending — needs an actual Railway deployment, not testable locally. Next: deploy to Railway (unblocks test 5) or start Phase 3 planning (subscription lifecycle & cabinet — D-05 already scoped: route non-blogger subscribers to a cross-blogger "Мои подписки" cabinet from the Menu Button).
+Last session: 2026-07-12T22:20:00.000Z
+Stopped at: Phase 2 UAT closed 4/5 (test 5 blocked on Railway deploy). Phase 3 discuss-phase + UI-phase both done (03-CONTEXT.md, 03-UI-SPEC.md checker-approved). RESUME HERE: run /gsd-plan-phase 3 to spawn gsd-planner (not yet run — no PLAN.md files exist for Phase 3 yet). Also flagged for later, not urgent: Mini App UX is "raw" per user — 3 concrete native-feel gaps found (hardcoded colors not synced to tg.themeParams affecting ALL existing screens, custom buttons instead of tg.MainButton — large risky refactor, no HapticFeedback — trivial to add anytime). Also user wants a static ngrok domain set up (paused mid-explanation, needs user to create ngrok account + claim domain first, then I finish setup) to stop the tunnel URL changing every session.
 Resume file: None
