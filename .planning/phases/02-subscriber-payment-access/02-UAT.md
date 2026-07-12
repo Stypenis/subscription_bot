@@ -68,8 +68,9 @@ partial: 0
   reason: "User reported: sending literally any file (not validated as image/PDF) as a receipt still grants provisional channel access — no file-type gate exists"
   severity: blocker
   test: 2
-  artifacts: []
+  artifacts: [.planning/debug/receipt-intake-accepts-any-file-type.md]
   missing: []
+  diagnosis: "Nuanced — two separate causes, not one. (1) Literal byte-garbage/wrong-mimetype documents ARE correctly rejected by _validate_file() checking Telegram's declared mime_type == application/pdf. (2) For an actual PDF that just isn't a real receipt: check_pdf() in app/services/receipt_verification.py is fail-open — it rejects only on an explicitly DETECTED violation (duplicate/amount-mismatch/seller-mismatch), and every one of those three checks is silently skipped when its underlying extraction (chek_number, amount, blogger.inn presence) returns None/empty. A PDF with zero extractable receipt fields falls through to an unconditional outcome=ok. Untested in the suite (tests/test_receipt_flow.py has an unused _NOT_AN_IMAGE_OR_PDF fixture, never exercised). (3) For screenshots specifically: there is NO content verification at all by explicit design (D-02 spec) — only exact-hash duplicate detection — so any image passing is not a bug, it's the documented MVP fraud model. Fix direction (PDF path only): invert check_pdf()'s logic to require POSITIVE evidence (chek_number AND amount both successfully extracted, amount matching) before returning ok, treating a no-extraction PDF as unreadable/rejected rather than defaulting to acceptance."
 
 - truth: "The blogger's review-queue DM lets them actually compare the submitted receipt against their bank (per phase goal: 'a manual-review safety net')"
   status: failed
