@@ -202,8 +202,24 @@ validates against.
      service.
    - This is what actually enforces PAY-06's 24-hour resubmission window in
      production: a rejected subscriber who never resubmits loses channel
-     access when this job next runs. Other renewal-related Cron Jobs arrive
-     in Phase 3.
+     access when this job next runs.
+5. Add a second **Cron Job service** from this repo for the RENEW-01/02/03
+   daily renewal sweep:
+   - Command: `python -m app.jobs.sweep_renewals`
+   - Schedule: e.g. `0 6 * * *` (once daily, comfortably above Railway Cron
+     Jobs' 5-minute minimum granularity; schedule runs in UTC). The command
+     runs all four renewal sweeps once, in order, and exits, per Railway's
+     must-exit-on-completion constraint for Cron Jobs.
+   - Env vars: the same ones the web service uses — `BOT_TOKEN`,
+     `BOT_USERNAME`, `WEBHOOK_SECRET`, `DATABASE_URL`, `PLATFORM_COMMISSION`
+     — so the Cron Job shares the same database and bot identity as the web
+     service.
+   - This is what actually sends the 3-day reminder (RENEW-01), sends the
+     day-before renewal-payment request for auto-renew-ON subscribers
+     (RENEW-02), moves an expired-but-unrenewed subscription into its 24h
+     grace period (RENEW-03 start), and revokes access once that grace
+     period lapses with no valid renewal receipt (RENEW-03 terminal) in
+     production.
 
 ## Project layout
 
