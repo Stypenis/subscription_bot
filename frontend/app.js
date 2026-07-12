@@ -85,6 +85,7 @@
   var complianceBanner = document.getElementById("compliance-banner");
   var settingsPriceRow = document.getElementById("settings-price-row");
   var settingsPriceValue = document.getElementById("settings-price-value");
+  var settingsAboutRow = document.getElementById("settings-about-row");
   var settingsAboutValue = document.getElementById("settings-about-value");
   var settingsLinkRow = document.getElementById("settings-link-row");
   var settingsLinkValue = document.getElementById("settings-link-value");
@@ -93,6 +94,12 @@
   var settingsPriceInput = document.getElementById("settings-price-input");
   var settingsPriceError = document.getElementById("settings-price-error");
   var settingsPriceSave = document.getElementById("settings-price-save");
+
+  var aboutEditSection = document.getElementById("about-edit-section");
+  var settingsAboutInput = document.getElementById("settings-about-input");
+  var settingsAboutCounter = document.getElementById("settings-about-counter");
+  var settingsAboutError = document.getElementById("settings-about-error");
+  var settingsAboutSave = document.getElementById("settings-about-save");
 
   var settingsComplianceSection = document.getElementById("settings-compliance-section");
   var settingsInnInput = document.getElementById("settings-inn-input");
@@ -151,6 +158,7 @@
     published: { title: "Готово", subtitle: "" },
     settings: { title: "Настройки", subtitle: "" },
     priceEdit: { title: "Цена подписки", subtitle: "" },
+    aboutEdit: { title: "О себе", subtitle: "" },
     settingsCompliance: { title: "Приём оплат", subtitle: "" },
     offer: { title: "Оферта", subtitle: "" },
     offerFulltext: { title: "Оферта", subtitle: "Полный текст" },
@@ -173,6 +181,7 @@
     publishedSection.classList.add("hidden");
     settingsSection.classList.add("hidden");
     priceEditSection.classList.add("hidden");
+    aboutEditSection.classList.add("hidden");
     settingsComplianceSection.classList.add("hidden");
     offerSection.classList.add("hidden");
     offerFulltextSection.classList.add("hidden");
@@ -218,6 +227,11 @@
       if (lastSettings && lastSettings.price != null) {
         settingsPriceInput.value = lastSettings.price;
       }
+    } else if (name === "aboutEdit") {
+      aboutEditSection.classList.remove("hidden");
+      settingsAboutError.classList.add("hidden");
+      settingsAboutInput.value = lastSettings && lastSettings.about ? lastSettings.about : "";
+      settingsAboutCounter.textContent = String(settingsAboutInput.value.length);
     } else if (name === "settingsCompliance") {
       settingsComplianceSection.classList.remove("hidden");
       settingsInnError.classList.add("hidden");
@@ -247,6 +261,8 @@
     } else if (currentScreen === "compliance") {
       showScreen("price");
     } else if (currentScreen === "priceEdit") {
+      showScreen("settings");
+    } else if (currentScreen === "aboutEdit") {
       showScreen("settings");
     } else if (currentScreen === "settingsCompliance") {
       showScreen("settings");
@@ -363,12 +379,28 @@
 
   // --- Screen 2: about text (ONBD-02) -------------------------------------
 
-  if (aboutInput && aboutCounter) {
-    aboutInput.addEventListener("input", function () {
-      aboutCounter.textContent = String(aboutInput.value.length);
-      aboutError.classList.add("hidden");
+  // Shared 300-char limiter for any about textarea (onboarding Screen 2 and
+  // the Settings about-edit screen). This is UX only — the real bound is
+  // the server's OnboardingDetailsIn.about Field(max_length=300)
+  // (app/api/schemas.py); this helper just keeps the client value in sync
+  // with what the server will accept, including on paste (native
+  // `maxlength` only blocks per-keystroke typing, not paste).
+  function attachAboutLimit(inputEl, counterEl, errorEl) {
+    if (!inputEl || !counterEl) {
+      return;
+    }
+    inputEl.addEventListener("input", function () {
+      if (inputEl.value.length > 300) {
+        inputEl.value = inputEl.value.slice(0, 300);
+      }
+      counterEl.textContent = String(inputEl.value.length);
+      if (errorEl) {
+        errorEl.classList.add("hidden");
+      }
     });
   }
+
+  attachAboutLimit(aboutInput, aboutCounter, aboutError);
 
   if (aboutContinueButton) {
     aboutContinueButton.addEventListener("click", function () {
@@ -584,6 +616,12 @@
     });
   }
 
+  if (settingsAboutRow) {
+    settingsAboutRow.addEventListener("click", function () {
+      showScreen("aboutEdit");
+    });
+  }
+
   if (settingsLinkRow) {
     settingsLinkRow.addEventListener("click", function () {
       if (!lastSettings || !lastSettings.page_url) {
@@ -638,6 +676,40 @@
         .catch(function () {
           settingsPriceSave.disabled = false;
           settingsPriceError.classList.remove("hidden");
+        });
+    });
+  }
+
+  // --- Screen 5b: about edit sub-screen (gap 2 closure, 01-05-PLAN) -------
+  // Reuses the shared paste-safe 300-char limiter from Task 1 and the same
+  // POST /api/blogger/onboarding-details endpoint the onboarding about
+  // screen uses (about-only save never overwrites an already-set price).
+
+  attachAboutLimit(settingsAboutInput, settingsAboutCounter, settingsAboutError);
+
+  if (settingsAboutSave) {
+    settingsAboutSave.addEventListener("click", function () {
+      settingsAboutSave.disabled = true;
+
+      apiFetch("/api/blogger/onboarding-details", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ about: settingsAboutInput.value }),
+      })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          lastSettings = data;
+          settingsAboutSave.disabled = false;
+          showScreen("settings");
+        })
+        .catch(function () {
+          settingsAboutSave.disabled = false;
+          settingsAboutError.classList.remove("hidden");
         });
     });
   }

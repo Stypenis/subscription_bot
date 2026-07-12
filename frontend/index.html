@@ -137,6 +137,7 @@
         <li class="list-row" id="settings-about-row">
           <span class="list-row__name">О себе</span>
           <span class="list-row__value" id="settings-about-value">—</span>
+          <span class="list-row__chev" aria-hidden="true">&#8250;</span>
         </li>
         <li class="list-row" id="settings-link-row">
           <span class="list-row__name">Ссылка на страницу</span>
@@ -155,6 +156,26 @@
       <p id="settings-price-error" class="field-error hidden">Укажите цену больше 0 ₽.</p>
       <p class="trust-copy">Изменение цены не затронет уже оплаченные подписки — только новые оплаты и продления.</p>
       <button class="cta-button" id="settings-price-save" type="button">Сохранить</button>
+    </section>
+
+    <!-- Screen reached from the "О себе" row on Settings (Screen 5) — edits
+         and saves the about text via the same POST /api/blogger/onboarding-details
+         endpoint the onboarding about screen uses (about-only save never
+         overwrites price, see save_onboarding_details). Same 300-char
+         paste-safe limit as Screen 2 (attachAboutLimit, app.js). -->
+    <section id="about-edit-section" class="hidden">
+      <div class="screen__label">О себе</div>
+      <div class="card-white">
+        <textarea
+          id="settings-about-input"
+          class="about-textarea"
+          maxlength="300"
+          placeholder="Расскажите о себе и своём канале..."
+        ></textarea>
+        <div class="char-counter"><span id="settings-about-counter">0</span>/300</div>
+      </div>
+      <p id="settings-about-error" class="field-error hidden">Слишком длинный текст — сократите до 300 символов.</p>
+      <button class="cta-button" id="settings-about-save" type="button">Сохранить</button>
     </section>
 
     <!-- Screen reached from the settings compliance banner — same field

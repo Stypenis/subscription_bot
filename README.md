@@ -137,8 +137,15 @@ curl "https://api.telegram.org/bot<BOT_TOKEN>/getWebhookInfo"
 
 In BotFather -> `/mybots` -> your bot -> **Bot Settings** -> **Menu Button /
 Configure Mini App**, point it at your deployed base URL (the tunnel URL
-locally, the Railway URL in production) so `t.me/<bot>?startapp=<slug>`
-launches the Mini App.
+locally, the Railway URL in production) so tapping the Menu Button launches
+the Mini App.
+
+This Menu Button step alone is **not** enough for bare `t.me/<bot>?startapp=<slug>`
+links (the published subscription page URL) to launch the Mini App — those
+links additionally require enabling the bot's **Main Mini App**: BotFather ->
+`/mybots` -> your bot -> **Bot Settings** -> **Configure Mini App** -> **Enable
+Mini App**. Without this second sub-step, a bare `startapp` link silently
+falls back to opening a plain chat with the bot instead of the Mini App.
 
 ### 9. Try it
 
