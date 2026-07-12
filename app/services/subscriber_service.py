@@ -10,11 +10,13 @@ routes in app/api/subscriber.py never call session.commit() themselves.
 """
 from dataclasses import dataclass
 
+from aiogram import Bot
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Blogger, Payment, Subscriber, Subscription
+from app.db.models import Blogger, ChannelLink, Payment, Subscriber, Subscription
+from app.services import channel_access
 
 
 async def get_or_create_subscriber(session: AsyncSession, telegram_user_id: int) -> Subscriber:
@@ -139,3 +141,82 @@ async def get_subscriber_state(
         return SubscriberState(screen="status", status="rejected", invite_link=None)
 
     return SubscriberState(screen="payment")
+
+
+class NoActiveSubscriptionError(Exception):
+    """Raised by mint_invite_link when the caller has no Subscription row
+    with status == "active" for this blogger -- POST /api/subscriber/invite-
+    link is confirmed-status-only."""
+
+
+class NoLinkedChannelError(Exception):
+    """Raised when the resolved blogger has no linked channel yet (mirrors
+    receipt_service.NoLinkedChannelError verbatim -- defensive, should not
+    normally happen for a blogger with an active subscription)."""
+
+    def __init__(self, blogger_id: int):
+        self.blogger_id = blogger_id
+        super().__init__(f"blogger {blogger_id} has no linked channel")
+
+
+@dataclass(frozen=True)
+class FreshInviteLink:
+    """Result of mint_invite_link()."""
+
+    invite_link: str | None
+    already_member: bool
+
+
+async def mint_invite_link(
+    session: AsyncSession, bot: Bot, subscriber: Subscriber, blogger: Blogger
+) -> FreshInviteLink:
+    """Closes the gap logged in 02-UAT.md ("A confirmed subscriber tapping
+    'Перейти в канал' on the Mini App status screen can actually get into
+    the channel"): get_subscriber_state's confirmed-status branch returns
+    the ORIGINAL single-use Subscription.invite_link, which is already
+    revoked the instant the subscriber's first join fires
+    channel_access.revoke_invite_link -- every subsequent tap opened a dead
+    link. This mints a fresh one on demand instead.
+
+    Reuses channel_access.grant() verbatim rather than a parallel invite-
+    link-creation path (ARCHITECTURE.md Anti-Pattern 4: never duplicate the
+    channel-access Bot API wrapper) -- grant() already checks is_member()
+    first and only mints a new single-use link if the subscriber is not
+    currently a member.
+    """
+    result = await session.execute(
+        select(Subscription).where(
+            Subscription.blogger_id == blogger.id,
+            Subscription.subscriber_id == subscriber.id,
+            Subscription.status == "active",
+        )
+    )
+    subscription = result.scalar_one_or_none()
+    if subscription is None:
+        raise NoActiveSubscriptionError()
+
+    channel_result = await session.execute(
+        select(ChannelLink).where(ChannelLink.blogger_id == blogger.id)
+    )
+    channel_link = channel_result.scalar_one_or_none()
+    if channel_link is None:
+        raise NoLinkedChannelError(blogger.id)
+
+    link = await channel_access.grant(
+        bot, channel_link.chat_id, subscriber.telegram_user_id, blogger.telegram_user_id
+    )
+
+    if link is not None:
+        subscription.invite_link = link
+        session.add(subscription)
+        await session.commit()
+        return FreshInviteLink(invite_link=link, already_member=False)
+
+    # grant() returned None either because the subscriber is currently a
+    # member (ACCESS-02) or because the Bot API call itself failed (in
+    # which case grant() already DMed the blogger per ACCESS-03 -- do not
+    # duplicate that notification here). Disambiguate for the response only.
+    already_member = await channel_access.is_member(
+        bot, channel_link.chat_id, subscriber.telegram_user_id
+    )
+    return FreshInviteLink(invite_link=None, already_member=already_member)

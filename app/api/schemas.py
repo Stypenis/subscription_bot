@@ -133,3 +133,16 @@ class PaymentInfoOut(BaseModel):
     price: int
     payment_link: str | None
     eligible: bool
+
+
+class InviteLinkOut(BaseModel):
+    """POST /api/subscriber/invite-link response.
+
+    invite_link is always a freshly minted single-use link, never the value
+    previously stored on Subscription.invite_link. already_member is True
+    only when channel_access.grant() skipped minting because the subscriber
+    is currently still a channel member (ACCESS-02).
+    """
+
+    invite_link: str | None
+    already_member: bool

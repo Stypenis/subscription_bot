@@ -13,7 +13,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthenticatedBlogger, get_current_blogger
-from app.api.schemas import OfferStatusOut, PaymentInfoOut, SubscriberStateOut
+from app.api.schemas import InviteLinkOut, OfferStatusOut, PaymentInfoOut, SubscriberStateOut
+from app.bot.bot import bot
 from app.db.models import Blogger
 from app.db.session import get_session
 from app.services import blogger_service, subscriber_service
@@ -100,3 +101,31 @@ async def payment_info(
         payment_link=blogger.payment_link if eligible else None,
         eligible=eligible,
     )
+
+
+@subscriber_router.post("/invite-link", response_model=InviteLinkOut)
+async def get_invite_link(
+    blogger_slug: str,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> InviteLinkOut:
+    """Mints a fresh single-use invite link on demand for the CALLER'S OWN
+    active subscription only -- IDOR-safe by construction, since the
+    subscriber is resolved solely from the authenticated initData
+    (auth.telegram_user_id), never from a request body/query param. Closes
+    the 02-UAT.md gap: "A confirmed subscriber tapping 'Перейти в канал' on
+    the Mini App status screen can actually get into the channel"."""
+    blogger = await _resolve_blogger_by_slug(session, blogger_slug)
+    subscriber = await subscriber_service.get_or_create_subscriber(
+        session, auth.telegram_user_id
+    )
+    try:
+        result = await subscriber_service.mint_invite_link(session, bot, subscriber, blogger)
+    except (
+        subscriber_service.NoActiveSubscriptionError,
+        subscriber_service.NoLinkedChannelError,
+    ) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No active subscription"
+        ) from exc
+    return InviteLinkOut(invite_link=result.invite_link, already_member=result.already_member)
