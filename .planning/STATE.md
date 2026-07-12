@@ -5,8 +5,8 @@ milestone_name: milestone
 current_phase: 2
 current_phase_name: Subscriber Payment & Access
 status: executing
-stopped_at: Completed 02-06/02-07-PLAN.md gap closure
-last_updated: "2026-07-12T10:56:45.572Z"
+stopped_at: Completed 02-06/02-07/02-08-PLAN.md gap closure — all Phase 2 UAT defects fixed
+last_updated: "2026-07-12T11:00:43.187Z"
 last_activity: 2026-07-11
 last_activity_desc: Phase 2 execution started
 progress:
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 *Updated after each plan completion*
 | Phase 02 P06 | 25min | 2 tasks | 3 files |
 | Phase 02 P07 | 5min | 1 tasks | 2 files |
+| Phase 02 P08 | 10min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -71,6 +72,7 @@ Recent decisions affecting current work:
 - [Phase 02]: normalize_payment_link() prepends https:// only when no http(s):// scheme is present; never alters an existing scheme (T-02-06-01)
 - [Phase 02]: Updated the pre-existing 'stored verbatim' payment_link test to match corrected normalization behavior rather than leaving it failing
 - [Phase 02]: check_pdf() now requires positive evidence (чек number AND amount extracted, amount matching price) before returning ok; the gate sits after recipient_mismatch and before amount_mismatch so existing violation precedence is unchanged — Closes 02-UAT.md Gaps #2 (severity blocker): a field-less PDF previously fell through to an unconditional ok and granted provisional channel access
+- [Phase 02]: Idempotency guard on payment.status placed strictly after the existing IDOR ownership check, never before, so it cannot weaken authorization
 
 ### Pending Todos
 
@@ -94,6 +96,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-12T10:56:45.572Z
-Stopped at: Completed 02-06/02-07-PLAN.md gap closure
+Last session: 2026-07-12T11:00:43.187Z
+Stopped at: Completed 02-06/02-07/02-08-PLAN.md gap closure — all Phase 2 UAT defects fixed
 Resume file: None

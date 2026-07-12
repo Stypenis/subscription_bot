@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from enum import Enum
 
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters.callback_data import CallbackData
 from aiogram.filters.chat_member_updated import (
     ADMINISTRATOR,
@@ -208,6 +209,35 @@ def _outcome_reply(
     return _INVALID_FILE_MESSAGE, None
 
 
+async def _send_review_dm(
+    bot,
+    chat_id: int,
+    file_id: str,
+    kind: str,
+    caption: str,
+    reply_markup: InlineKeyboardMarkup,
+) -> None:
+    """Sends the blogger's review-queue DM with the actual receipt file
+    attached (02-UAT.md Gaps §3) -- reuses the already-uploaded Telegram
+    file_id, no re-download/re-upload. Screenshot kind -> send_photo, pdf
+    kind -> send_document, both carrying the exact _review_queue_text
+    caption and build_review_keyboard reply_markup so the review buttons
+    live on the media message itself. Falls back to the original
+    text-only send_message if the media send fails (bad/expired file_id,
+    Telegram API error) so the blogger still gets a reviewable item."""
+    try:
+        if kind == "screenshot":
+            await bot.send_photo(chat_id, photo=file_id, caption=caption, reply_markup=reply_markup)
+        elif kind == "pdf":
+            await bot.send_document(
+                chat_id, document=file_id, caption=caption, reply_markup=reply_markup
+            )
+        else:
+            await bot.send_message(chat_id, caption, reply_markup=reply_markup)
+    except TelegramAPIError:
+        await bot.send_message(chat_id, caption, reply_markup=reply_markup)
+
+
 async def _handle_incoming_receipt(
     message: Message, bot, *, telegram_file, content_type: str, kind: str
 ) -> None:
@@ -257,10 +287,13 @@ async def _handle_incoming_receipt(
         # value here (unreadable/no-target/invalid-file all returned above
         # before a Payment was ever inserted, per receipt_service.py).
         if blogger is not None:
-            await bot.send_message(
+            await _send_review_dm(
+                bot,
                 blogger.telegram_user_id,
+                telegram_file.file_id,
+                kind,
                 _review_queue_text(message.from_user.username, outcome.price, kind),
-                reply_markup=build_review_keyboard(outcome.payment_id),
+                build_review_keyboard(outcome.payment_id),
             )
 
 
@@ -313,6 +346,8 @@ _REJECT_OUTCOME_MESSAGE = (
 
 _OWNERSHIP_DENIED_ALERT = "Не найдено или недоступно"
 
+_ALREADY_PROCESSED_ALERT = "Этот чек уже обработан"
+
 
 class ReviewAction(str, Enum):
     confirm = "confirm"
@@ -355,13 +390,26 @@ async def _handle_review_action(
 ) -> None:
     """Own-session-per-callback (matches _handle_incoming_receipt's
     convention). The ownership re-check happens BEFORE any service call --
-    a mismatch never reaches confirm_payment/reject_payment (T-02-03-01)."""
+    a mismatch never reaches confirm_payment/reject_payment (T-02-03-01).
+
+    Idempotency guard (T-02-08-01, 02-UAT.md Gaps §4): runs AFTER the
+    ownership check and BEFORE any mutation/subscriber DM. A payment whose
+    status is no longer "pending_review" was already decided by a prior
+    delivery of this same callback (blogger double-tap, or a Telegram
+    webhook retry) -- confirm_payment/reject_payment move status off
+    "pending_review" on the first successful call, so a repeat delivery
+    is a no-op here: just an "already processed" toast, no re-mutation,
+    no second subscriber DM."""
     async with async_session_maker() as session:
         payment = await subscription_service.get_payment(session, callback_data.payment_id)
         if payment is None or payment.blogger.telegram_user_id != query.from_user.id:
             await bot.answer_callback_query(
                 query.id, text=_OWNERSHIP_DENIED_ALERT, show_alert=True
             )
+            return
+
+        if payment.status != "pending_review":
+            await bot.answer_callback_query(query.id, text=_ALREADY_PROCESSED_ALERT)
             return
 
         subscriber_telegram_id = payment.subscriber.telegram_user_id
@@ -374,6 +422,17 @@ async def _handle_review_action(
             await subscription_service.reject_payment(session, payment)
             await bot.answer_callback_query(query.id, text="Отклонено")
             await bot.send_message(subscriber_telegram_id, _REJECT_OUTCOME_MESSAGE)
+
+        # Remove the inline keyboard so this message can't be re-actioned
+        # (belt-and-braces alongside the status guard above). Editing may
+        # fail harmlessly if the message is too old, already edited, or
+        # inaccessible (query.message is None for an old/deleted message
+        # per Bot API) -- never let that raise out of the handler.
+        if query.message is not None:
+            try:
+                await query.message.edit_reply_markup(reply_markup=None)
+            except TelegramAPIError:
+                pass
 
 
 @review_router.callback_query(ReviewCallback.filter(F.action == ReviewAction.confirm))

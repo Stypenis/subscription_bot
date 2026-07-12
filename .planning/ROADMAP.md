@@ -97,7 +97,7 @@ Plans:
 
 - [x] 02-06-PLAN.md — Normalize payment_link scheme at save time + frontend URL-parse guard (PAY-01)
 - [x] 02-07-PLAN.md — check_pdf() require positive evidence before granting (PAY-03)
-- [ ] 02-08-PLAN.md — Attach receipt to review DM + idempotent review callback (PAY-05, PAY-06)
+- [x] 02-08-PLAN.md — Attach receipt to review DM + idempotent review callback (PAY-05, PAY-06)
 
 **UI hint**: yes
 

@@ -78,6 +78,32 @@ def _mock_ban_chat_member(monkeypatch) -> AsyncMock:
     return mock
 
 
+def _mock_send_photo(monkeypatch) -> AsyncMock:
+    mock = AsyncMock(return_value=None)
+    monkeypatch.setattr(_bot(), "send_photo", mock)
+    return mock
+
+
+def _mock_send_document(monkeypatch) -> AsyncMock:
+    mock = AsyncMock(return_value=None)
+    monkeypatch.setattr(_bot(), "send_document", mock)
+    return mock
+
+
+def _query_with_mocked_message(query: "CallbackQuery") -> AsyncMock:
+    """Attaches a mock `.message` (with an AsyncMock `edit_reply_markup`) to a
+    CallbackQuery instance, bypassing pydantic field validation via
+    object.__setattr__ -- CallbackQuery.message is typed as a real aiogram
+    Message model, which a bare mock object would fail to validate against
+    through the normal attribute-set path."""
+    from unittest.mock import MagicMock
+
+    fake_message = MagicMock()
+    fake_message.edit_reply_markup = AsyncMock(return_value=None)
+    object.__setattr__(query, "message", fake_message)
+    return fake_message.edit_reply_markup
+
+
 async def _seed_blogger_with_channel(
     *, telegram_user_id: int, slug: str, price: int, inn: str, chat_id: int
 ):
@@ -331,3 +357,182 @@ async def test_resubmission_within_window_reenters_review_queue(monkeypatch):
         result = await session.execute(select(Payment).where(Payment.id == second_outcome.payment_id))
         confirmed = result.scalar_one()
         assert confirmed.status == "confirmed"
+
+
+# --- Task 1 (02-08-PLAN.md, 02-UAT.md Gaps §3): review-DM attaches the -------
+# actual receipt file instead of being text-only. Exercises _send_review_dm
+# directly, mocking send_photo/send_document/send_message on the real bot
+# instance (same style as every other test in this file).
+
+
+@pytest.mark.asyncio
+async def test_send_review_dm_screenshot_uses_send_photo(monkeypatch):
+    from app.bot.handlers import _send_review_dm
+
+    photo_mock = _mock_send_photo(monkeypatch)
+    document_mock = _mock_send_document(monkeypatch)
+    message_mock = _mock_send_message(monkeypatch)
+
+    await _send_review_dm(
+        _bot(), 12345, "FILE_ID_ABC", "screenshot", "caption text", "keyboard-marker"
+    )
+
+    photo_mock.assert_awaited_once_with(
+        12345, photo="FILE_ID_ABC", caption="caption text", reply_markup="keyboard-marker"
+    )
+    document_mock.assert_not_awaited()
+    message_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_send_review_dm_pdf_uses_send_document(monkeypatch):
+    from app.bot.handlers import _send_review_dm
+
+    photo_mock = _mock_send_photo(monkeypatch)
+    document_mock = _mock_send_document(monkeypatch)
+    message_mock = _mock_send_message(monkeypatch)
+
+    await _send_review_dm(
+        _bot(), 12345, "FILE_ID_XYZ", "pdf", "caption text", "keyboard-marker"
+    )
+
+    document_mock.assert_awaited_once_with(
+        12345, document="FILE_ID_XYZ", caption="caption text", reply_markup="keyboard-marker"
+    )
+    photo_mock.assert_not_awaited()
+    message_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_send_review_dm_falls_back_to_text_on_media_send_failure(monkeypatch):
+    from aiogram.exceptions import TelegramBadRequest
+    from aiogram.methods import SendPhoto
+
+    from app.bot.handlers import _send_review_dm
+
+    failing_photo = AsyncMock(
+        side_effect=TelegramBadRequest(
+            method=SendPhoto(chat_id=12345, photo="FILE_ID_ABC"), message="bad file_id"
+        )
+    )
+    monkeypatch.setattr(_bot(), "send_photo", failing_photo)
+    message_mock = _mock_send_message(monkeypatch)
+
+    await _send_review_dm(
+        _bot(), 12345, "FILE_ID_ABC", "screenshot", "caption text", "keyboard-marker"
+    )
+
+    failing_photo.assert_awaited_once()
+    message_mock.assert_awaited_once_with(12345, "caption text", reply_markup="keyboard-marker")
+
+
+# --- Task 2 (02-08-PLAN.md, 02-UAT.md Gaps §4): the review callback must be --
+# idempotent -- a repeated confirm/reject callback for the same payment
+# processes exactly once (one subscriber DM, one status mutation).
+
+
+@pytest.mark.asyncio
+async def test_reject_callback_twice_sends_subscriber_dm_only_once(monkeypatch):
+    from app.bot.handlers import (
+        _REJECT_OUTCOME_MESSAGE,
+        ReviewAction,
+        ReviewCallback,
+        on_review_reject,
+    )
+
+    blogger_id, blogger_telegram_id = await _seed_blogger_with_channel(
+        telegram_user_id=600000555, slug="review-slug-e", price=500,
+        inn="1234567890", chat_id=-1002111111115,
+    )
+    subscriber_telegram_id = 600000222
+    await _seed_subscriber(subscriber_telegram_id)
+
+    payment_id = await _submit_first_receipt(
+        monkeypatch, blogger_slug="review-slug-e", subscriber_telegram_id=subscriber_telegram_id
+    )
+
+    answer_mock = _mock_answer_callback_query(monkeypatch)
+    send_message_mock = _mock_send_message(monkeypatch)
+
+    callback_data = ReviewCallback(action=ReviewAction.reject, payment_id=payment_id)
+
+    first_query = CallbackQuery(
+        id="cb-reject-1",
+        from_user=User(id=blogger_telegram_id, is_bot=False, first_name="Blogger"),
+        chat_instance="test",
+    )
+    first_edit_mock = _query_with_mocked_message(first_query)
+    await on_review_reject(first_query, callback_data, _bot())
+
+    second_query = CallbackQuery(
+        id="cb-reject-2",
+        from_user=User(id=blogger_telegram_id, is_bot=False, first_name="Blogger"),
+        chat_instance="test",
+    )
+    _query_with_mocked_message(second_query)
+    await on_review_reject(second_query, callback_data, _bot())
+
+    # Exactly one reject DM to the subscriber across both invocations.
+    send_message_mock.assert_awaited_once_with(subscriber_telegram_id, _REJECT_OUTCOME_MESSAGE)
+
+    async with async_session_maker() as session:
+        result = await session.execute(select(Payment).where(Payment.id == payment_id))
+        payment = result.scalar_one()
+        assert payment.status == "rejected"
+
+    # Second tap gets an "already processed" toast, not the normal outcome text.
+    assert answer_mock.await_count == 2
+    _, second_kwargs = answer_mock.call_args
+    assert second_kwargs.get("text") != "Отклонено"
+
+    # The keyboard was removed after the first (successful) decision.
+    first_edit_mock.assert_awaited_once_with(reply_markup=None)
+
+
+@pytest.mark.asyncio
+async def test_confirm_callback_twice_sends_subscriber_dm_only_once(monkeypatch):
+    from app.bot.handlers import (
+        _CONFIRM_OUTCOME_MESSAGE,
+        ReviewAction,
+        ReviewCallback,
+        on_review_confirm,
+    )
+    from app.services import subscription_service
+
+    blogger_id, blogger_telegram_id = await _seed_blogger_with_channel(
+        telegram_user_id=600000666, slug="review-slug-f", price=500,
+        inn="1234567890", chat_id=-1002111111116,
+    )
+    subscriber_telegram_id = 600000111
+    await _seed_subscriber(subscriber_telegram_id)
+
+    payment_id = await _submit_first_receipt(
+        monkeypatch, blogger_slug="review-slug-f", subscriber_telegram_id=subscriber_telegram_id
+    )
+
+    _mock_answer_callback_query(monkeypatch)
+    send_message_mock = _mock_send_message(monkeypatch)
+
+    callback_data = ReviewCallback(action=ReviewAction.confirm, payment_id=payment_id)
+
+    first_query = CallbackQuery(
+        id="cb-confirm-1",
+        from_user=User(id=blogger_telegram_id, is_bot=False, first_name="Blogger"),
+        chat_instance="test",
+    )
+    _query_with_mocked_message(first_query)
+    await on_review_confirm(first_query, callback_data, _bot())
+
+    second_query = CallbackQuery(
+        id="cb-confirm-2",
+        from_user=User(id=blogger_telegram_id, is_bot=False, first_name="Blogger"),
+        chat_instance="test",
+    )
+    _query_with_mocked_message(second_query)
+    await on_review_confirm(second_query, callback_data, _bot())
+
+    send_message_mock.assert_awaited_once_with(subscriber_telegram_id, _CONFIRM_OUTCOME_MESSAGE)
+
+    async with async_session_maker() as session:
+        payment = await subscription_service.get_payment(session, payment_id)
+        assert payment.status == "confirmed"
