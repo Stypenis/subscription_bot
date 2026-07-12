@@ -173,3 +173,27 @@ class CabinetOut(BaseModel):
     the CAB-05 empty state for it, not a failure state."""
 
     subscriptions: list[CabinetSubscriptionOut]
+
+
+class SubscriptionDetailOut(BaseModel):
+    """GET/PATCH/POST .../subscription/{blogger_slug}[/auto-renew|/cancel]
+    response (CAB-01 detail, CAB-03/04 mutations, Phase 3 Plan 02). state is
+    the same server-derived 5-value display state as CabinetSubscriptionOut
+    -- the client only maps it to a badge/CTA, it never computes it itself.
+    hours_left is populated only when state == "grace" (RENEW-03 window)."""
+
+    blogger_slug: str | None
+    blogger_name: str
+    state: str
+    expires_at: datetime | None
+    auto_renew: bool
+    price: int
+    hours_left: int | None = None
+
+
+class AutoRenewIn(BaseModel):
+    """PATCH .../auto-renew body (CAB-04). A plain boolean -- the only
+    server-side constraint is the ownership check applied at the route layer
+    before this value is ever written (T-03-02-01)."""
+
+    auto_renew: bool
