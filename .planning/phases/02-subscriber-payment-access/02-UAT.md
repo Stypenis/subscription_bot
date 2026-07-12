@@ -30,9 +30,9 @@ severity: blocker (resolved)
 
 ### 3. Blogger manual review (confirm/reject) + resubmission window
 expected: As the blogger, open the review-queue DM for the queued payment and tap "✅ Подтверждаю". Confirm the subscriber's Mini App status screen now shows "Активна" (active) and they get a confirmation DM. (Optional second pass: submit another receipt, tap "❌ Не вижу оплаты" instead — confirm subscriber sees "Нужно повторить чек" plus a 24h resubmission DM, and that access is NOT revoked immediately.) Confirm a different Telegram account tapping the review buttons cannot approve/reject someone else's payment.
-result: issue
-reported: "Blogger side: review-queue DM arrived correctly ('Новый чек на проверку, Подписчик: @maga_champion_mma, Сумма: 500₽, Способ: скриншот' with Подтверждаю/Не вижу оплаты buttons). Tapped '❌ Не вижу оплаты' (reject path) — button correctly changed to 'Отклонено', subscriber received the expected 24h resubmission DM. NEW FINDING this session: the review-queue DM is pure text — it does NOT attach/forward the actual receipt file (screenshot or PDF) the subscriber submitted, so the blogger has nothing to visually compare against their bank statement. This defeats the manual-review safety net's entire purpose (the phase's own goal statement: 'a manual-review safety net'). NOT a bug (confirmed by design, matches PAY-06 spec + earlier automated-test evidence): subscriber is NOT kicked/revoked immediately after reject — a 24h resubmission window opens first, revoke only happens later via the sweep job. CONFIRMED (previously listed as unconfirmed): the 24h resubmission DM WAS sent twice — a clear screenshot shows two identical 'Блогер не подтвердил оплату...' bubbles both timestamped 3:53 AM, not a screenshot artifact. Separately confirmed working later in the session: the full lifecycle DID eventually resolve correctly — a later resubmission was confirmed ('Оплата подтверждена ✅ Подписка активна.'), proving the confirm/accept path and the reject→resubmit→confirm cycle both work end-to-end; only the double-send of the rejection DM remains a confirmed defect. NOT YET TESTED: foreign-account ownership guard."
-severity: blocker
+result: pass
+reported: "Blogger side: review-queue DM arrived correctly ('Новый чек на проверку, Подписчик: @maga_champion_mma, Сумма: 500₽, Способ: скриншот' with Подтверждаю/Не вижу оплаты buttons). Tapped '❌ Не вижу оплаты' (reject path) — button correctly changed to 'Отклонено', subscriber received the expected 24h resubmission DM. NEW FINDING this session: the review-queue DM is pure text — it does NOT attach/forward the actual receipt file (screenshot or PDF) the subscriber submitted, so the blogger has nothing to visually compare against their bank statement. This defeats the manual-review safety net's entire purpose (the phase's own goal statement: 'a manual-review safety net'). NOT a bug (confirmed by design, matches PAY-06 spec + earlier automated-test evidence): subscriber is NOT kicked/revoked immediately after reject — a 24h resubmission window opens first, revoke only happens later via the sweep job. CONFIRMED (previously listed as unconfirmed): the 24h resubmission DM WAS sent twice — a clear screenshot shows two identical 'Блогер не подтвердил оплату...' bubbles both timestamped 3:53 AM, not a screenshot artifact. Separately confirmed working later in the session: the full lifecycle DID eventually resolve correctly — a later resubmission was confirmed ('Оплата подтверждена ✅ Подписка активна.'), proving the confirm/accept path and the reject→resubmit→confirm cycle both work end-to-end; only the double-send of the rejection DM remains a confirmed defect. Both fixed via plan 02-08 and RE-CONFIRMED live 2026-07-12: review DM now shows the actual screenshot attached, a fresh receipt correctly enters the review queue with working buttons. Remaining sub-item (foreign-account ownership guard + no-double-DM idempotency) is not practically live-testable through the Telegram client — Telegram strips inline keyboards on message forward, so a genuinely different account can't reach the same callback through normal UI interaction; this is an API-level authorization check better suited to automated testing. Confirmed via tests/test_review_queue.py::test_review_callback_ownership_guard_blocks_foreign_clicker, ::test_reject_callback_twice_sends_subscriber_dm_only_once, and ::test_confirm_callback_twice_sends_subscriber_dm_only_once — all 9 tests in the file pass."
+severity: blocker (resolved)
 
 ### 4. Join-detection revoke + resubmission-lapse revoke (end-to-end)
 expected: After joining via the single-use invite link (test 2), confirm that exact invite link no longer works for a second person (already revoked on join). Separately: let a rejected payment's 24h resubmission window lapse without resubmitting (or manually run the sweep job locally against the dev DB) and confirm the subscriber is actually removed from the channel and notified.
@@ -46,8 +46,8 @@ result: [pending]
 ## Summary
 
 total: 5
-passed: 3
-issues: 1
+passed: 4
+issues: 0
 pending: 1
 skipped: 0
 blocked: 0
@@ -70,21 +70,18 @@ partial: 0
   diagnosis: "Nuanced — two separate causes, not one. (1) Literal byte-garbage/wrong-mimetype documents ARE correctly rejected by _validate_file() checking Telegram's declared mime_type == application/pdf. (2) For an actual PDF that just isn't a real receipt: check_pdf() in app/services/receipt_verification.py was fail-open — it rejected only on an explicitly DETECTED violation, and every check was silently skipped when its underlying extraction returned None/empty. Fixed via plan 02-07 (require POSITIVE evidence — chek_number AND amount both extracted, amount matching — before returning ok). (3) For screenshots specifically: no content verification by explicit design (D-02 spec) — only exact-hash duplicate detection — not a bug. RE-CONFIRMED live 2026-07-12 (after discovering and restarting the stale uvicorn process that had never picked up this fix): sent a .docx as a receipt, bot correctly rejected with 'Не получилось прочитать файл...', no access granted."
 
 - truth: "The blogger's review-queue DM lets them actually compare the submitted receipt against their bank (per phase goal: 'a manual-review safety net')"
-  status: failed
-  reason: "User reported: the review-queue DM is text-only (subscriber handle, amount, method) — the actual receipt file/screenshot is never attached or forwarded, so the blogger has nothing to visually verify against"
-  severity: blocker
+  status: passed
   test: 3
   artifacts: [.planning/debug/review-dm-missing-receipt-attachment.md]
   missing: []
-  diagnosis: "Confirmed real gap, not a regression — it was never built. app/bot/handlers.py's _handle_incoming_receipt sends only bot.send_message() with text from _review_queue_text(); a full-codebase grep for send_photo/send_document/copy_message/forward_message in app/ returns zero matches. Even 02-UI-SPEC.md's own 'Bot Message Components' design contract (line 142) specifies text+buttons only — the implementation matches its own spec verbatim, so this fell through the requirement->design->code chain rather than being an implementation bug. The data needed for the fix already exists: Payment.file_bytes is durably stored per-payment and the callback already carries payment_id. Fix direction: alongside the existing send_message, add bot.send_photo (screenshots, reusing the already-uploaded Telegram file_id, no re-upload needed) or bot.send_document (PDFs) with the review buttons attached to that media message; update 02-UI-SPEC.md's Bot Message Components table to reflect this as part of the design contract."
+  diagnosis: "Confirmed real gap, not a regression — it was never built. Fixed via plan 02-08: bot.send_photo (screenshots) / bot.send_document (PDFs) now carries the review buttons on the media message itself, reusing the already-uploaded Telegram file_id. RE-CONFIRMED live 2026-07-12: review-queue DM shows the actual submitted screenshot attached, not just text."
 
 - truth: "The 24h resubmission-lapse warning DM is sent exactly once per rejection"
-  status: failed
-  reason: "Confirmed via screenshot: the 'Блогер не подтвердил оплату... У вас есть 24 часа...' DM was sent twice in a row, both bubbles timestamped identically (3:53 AM) — not a screenshot/UI artifact, a real duplicate send"
-  severity: minor
+  status: passed
   test: 3
   artifacts: []
   missing: []
+  diagnosis: "Fixed via plan 02-08: idempotency guard on payment.status placed after the existing IDOR ownership check, plus removing the inline keyboard after a decision, so a double-tap or Telegram webhook retry can't reprocess the same callback. Confirmed via tests/test_review_queue.py::test_reject_callback_twice_sends_subscriber_dm_only_once and ::test_confirm_callback_twice_sends_subscriber_dm_only_once (not practically live-repro-able — would need to race a double-tap against network latency)."
 
 - truth: "A confirmed subscriber tapping 'Перейти в канал' on the Mini App status screen can actually get into the channel"
   status: passed
