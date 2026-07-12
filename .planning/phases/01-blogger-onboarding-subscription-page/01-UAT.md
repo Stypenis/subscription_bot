@@ -31,7 +31,7 @@ severity: major
 ### 4. Settings/compliance banner in real Telegram
 expected: Open settings, confirm price/about/link rows show current values. If compliance is incomplete, confirm the "Приём оплат не подключён" banner shows and leads to the fields; complete them and confirm the banner disappears. Tap the price row, change the price, confirm the PRICE-02 trust copy is visible, save, confirm settings reflect the new price.
 result: issue
-reported: "Settings screen shows price/about/link rows with current values correctly (500 ₽/мес, 'Не заполнено', link). But compliance was never completed (no ИНН, no self-attestation checkbox, no payment link) and no 'Приём оплат не подключён' banner appears anywhere on the settings screen."
+reported: "Settings screen shows price/about/link rows with current values correctly (500 ₽/мес, 'Не заполнено', link). But compliance was never completed (no ИНН, no self-attestation checkbox, no payment link) and no 'Приём оплат не подключён' banner appears anywhere on the settings screen. Separately: the price row (has a '>' chevron) and the link row (copy works) are both interactive, but tapping the 'О себе' row does nothing at all — no chevron shown, no navigation, no edit screen opens."
 severity: major
 
 ## Summary
@@ -70,6 +70,14 @@ blocked: 0
 - truth: "If compliance (ИНН/self-attestation/payment link) is incomplete, confirm the 'Приём оплат не подключён' banner shows on the settings screen and leads to the fields"
   status: failed
   reason: "User reported: banner does not appear on the settings screen despite compliance being incomplete"
+  severity: major
+  test: 4
+  artifacts: []
+  missing: []
+
+- truth: "Tap the price row, change the price, confirm the PRICE-02 trust copy is visible, save, confirm settings reflect the new price" (about-row equivalent)
+  status: failed
+  reason: "User reported: on the settings screen, the price row and link row are both interactive (price has a '>' chevron and opens an editor; link can be copied), but tapping the 'О себе' row does nothing — no navigation, no edit screen, no visible affordance"
   severity: major
   test: 4
   artifacts: []
