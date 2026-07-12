@@ -65,6 +65,30 @@ def validate_inn(inn: str | None) -> bool:
     return inn.isdigit() and len(inn) in INN_VALID_LENGTHS
 
 
+def normalize_payment_link(link: str | None) -> str | None:
+    """Save-time scheme normalization for payment_link (02-06 gap closure,
+    02-UAT.md Gaps §1). A blogger-typed link missing an http(s):// scheme
+    resolves, in Telegram's in-app browser, as a path relative to the Mini
+    App's own origin instead of an external URL -- hitting the app's own
+    404 instead of the blogger's real payment page.
+
+    Mirrors validate_inn's soft, never-blocking treatment: this NORMALIZES
+    rather than rejects, so D-02/D-09 (publishing must never be blocked by
+    this field) is preserved. Returns None for a None/empty/whitespace-only
+    value; otherwise strips surrounding whitespace and prepends "https://"
+    only when no case-insensitive http(s):// scheme is already present --
+    an already-schemed link is returned trimmed but otherwise unchanged
+    (T-02-06-01: never alter an existing scheme)."""
+    if link is None:
+        return None
+    trimmed = link.strip()
+    if not trimmed:
+        return None
+    if trimmed.lower().startswith(("http://", "https://")):
+        return trimmed
+    return f"https://{trimmed}"
+
+
 async def get_or_create_blogger(session: AsyncSession, telegram_user_id: int) -> Blogger:
     """Idempotently ensure a Blogger row exists for this authenticated user."""
     await session.execute(
@@ -131,7 +155,7 @@ async def update_compliance(
     verbatim-storage, non-blocking shape as publish() -- D-01/D-06/D-07)."""
     blogger.inn = inn or None
     blogger.self_employed_attested = bool(attested)
-    blogger.payment_link = payment_link or None
+    blogger.payment_link = normalize_payment_link(payment_link)
     session.add(blogger)
     await session.commit()
     await session.refresh(blogger)
@@ -271,7 +295,7 @@ async def publish(
     if attested:
         blogger.self_employed_attested = True
     if payment_link:
-        blogger.payment_link = payment_link
+        blogger.payment_link = normalize_payment_link(payment_link)
 
     if blogger.slug is None:
         # Generated once, reused on every subsequent publish for this blogger

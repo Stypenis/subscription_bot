@@ -108,10 +108,11 @@ async def test_second_blogger_claiming_same_channel_is_rejected(client, valid_in
 async def test_payment_link_stored_verbatim_and_inn_format_checked_without_external_call(
     client, valid_init_data
 ):
-    """Test D: a non-empty payment link is stored verbatim with no format
-    validation (D-07); an ИНН that's present but not 10/12 digits is flagged
-    by the zero-dependency format-only check (D-01, no external call), and
-    still never blocks publish (D-09)."""
+    """Test D: a non-empty payment link is stored with no format
+    validation beyond save-time scheme normalization (D-07, 02-06 gap
+    closure); an ИНН that's present but not 10/12 digits is flagged by the
+    zero-dependency format-only check (D-01, no external call), and still
+    never blocks publish (D-09)."""
     init_data = valid_init_data(user_id=222000555)
     chat_id = -1005550005
     raw_link = "не совсем ссылка, просто текст про оплату"
@@ -132,7 +133,10 @@ async def test_payment_link_stored_verbatim_and_inn_format_checked_without_exter
             select(Blogger).where(Blogger.telegram_user_id == 222000555)
         )
         blogger = result.scalar_one()
-        assert blogger.payment_link == raw_link  # stored verbatim, no reformatting
+        # No http(s):// scheme was present, so normalize_payment_link
+        # prepends https:// (02-06 gap closure) — otherwise stored as-is,
+        # no other reformatting.
+        assert blogger.payment_link == f"https://{raw_link}"
         assert blogger.inn == "123"  # stored as-is despite failing the format check
         assert blogger.self_employed_attested is True
 
@@ -143,6 +147,64 @@ async def test_payment_link_stored_verbatim_and_inn_format_checked_without_exter
     assert validate_inn("123456789012") is True  # 12 digits — valid
     assert validate_inn("") is True  # empty — nothing to flag (optional field)
     assert validate_inn(None) is True
+
+
+@pytest.mark.asyncio
+async def test_payment_link_scheme_normalized_at_save_time(client, valid_init_data):
+    """02-06 gap closure (02-UAT.md test 1, severity major): a payment_link
+    saved without an http(s):// scheme is stored with https:// prepended,
+    so tapping it opens the blogger's external link, never the Mini App's
+    own origin/404. An already-schemed link passes through unchanged."""
+    init_data = valid_init_data(user_id=222000777)
+    chat_id = -1005550007
+
+    response = await client.post(
+        "/api/blogger/publish",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={"chat_id": chat_id, "payment_link": "pay.me/blogger"},
+    )
+    assert response.status_code == 200
+
+    from app.db.models import Blogger
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == 222000777)
+        )
+        blogger = result.scalar_one()
+        assert blogger.payment_link == "https://pay.me/blogger"
+
+    # An already-schemed link is unchanged.
+    init_data_2 = valid_init_data(user_id=222000888)
+    chat_id_2 = -1005550008
+    response_2 = await client.post(
+        "/api/blogger/publish",
+        headers={"X-Telegram-Init-Data": init_data_2},
+        json={"chat_id": chat_id_2, "payment_link": "https://pay.me/already-schemed"},
+    )
+    assert response_2.status_code == 200
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == 222000888)
+        )
+        blogger_2 = result.scalar_one()
+        assert blogger_2.payment_link == "https://pay.me/already-schemed"
+
+
+def test_normalize_payment_link_unit_cases():
+    """Unit coverage for normalize_payment_link's edge cases directly
+    (None/empty/whitespace handling, trimming, scheme detection) alongside
+    the end-to-end publish() assertions above."""
+    from app.services.blogger_service import normalize_payment_link
+
+    assert normalize_payment_link(None) is None
+    assert normalize_payment_link("") is None
+    assert normalize_payment_link("   ") is None
+    assert normalize_payment_link("https://pay.me/x") == "https://pay.me/x"
+    assert normalize_payment_link("http://pay.me/x") == "http://pay.me/x"
+    assert normalize_payment_link("pay.me/blogger") == "https://pay.me/blogger"
+    assert normalize_payment_link("  pay.me/blogger  ") == "https://pay.me/blogger"
 
 
 @pytest.mark.asyncio
