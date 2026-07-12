@@ -176,8 +176,9 @@ def can_accept_payments(blogger: Blogger) -> bool:
 def get_settings(blogger: Blogger) -> dict:
     """Assemble the settings-screen payload (Screen 5): current price/about,
     compliance/payment-link state (for pre-filling the compliance edit
-    fields), the live page_url, and the server-computed payments_ready
-    gate."""
+    fields), the live page_url, the server-computed payments_ready gate, and
+    the connected channel's title/chat_id so Settings can render the same
+    photo+title preview card as onboarding Screen 3 (Closes 01-UAT.md test 6)."""
     page_url = (
         f"https://t.me/{settings.bot_username}?startapp={blogger.slug}"
         if blogger.slug
@@ -191,6 +192,8 @@ def get_settings(blogger: Blogger) -> dict:
         "attested": bool(blogger.self_employed_attested),
         "page_url": page_url,
         "payments_ready": can_accept_payments(blogger),
+        "channel_title": blogger.channel_title,
+        "channel_chat_id": blogger.channel_chat_id,
     }
 
 

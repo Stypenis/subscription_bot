@@ -95,6 +95,8 @@ class SettingsOut(BaseModel):
     attested: bool
     page_url: str | None
     payments_ready: bool
+    channel_title: str | None
+    channel_chat_id: int | None
 
 
 class SubscriberStateOut(BaseModel):

@@ -82,6 +82,9 @@
   var openSettingsButton = document.getElementById("open-settings-button");
 
   var settingsSection = document.getElementById("settings-section");
+  var settingsChannelCard = document.getElementById("settings-channel-card");
+  var settingsChannelPhoto = document.getElementById("settings-channel-photo");
+  var settingsChannelTitle = document.getElementById("settings-channel-title");
   var complianceBanner = document.getElementById("compliance-banner");
   var settingsPriceRow = document.getElementById("settings-price-row");
   var settingsPriceValue = document.getElementById("settings-price-value");
@@ -602,11 +605,44 @@
           ? data.page_url.replace(/^https:\/\//, "")
           : "—";
         complianceBanner.classList.toggle("hidden", !!data.payments_ready);
+        loadSettingsChannel(data);
       })
       .catch(function () {
         settingsPriceValue.textContent = "—";
         settingsAboutValue.textContent = "—";
         settingsLinkValue.textContent = "—";
+      });
+  }
+
+  // Mirrors loadChannelPreview's authenticated-fetch pattern (Screen 3) so
+  // Settings shows the same connected channel photo+title (01-UAT.md test 6).
+  function loadSettingsChannel(data) {
+    if (!settingsChannelCard) {
+      return;
+    }
+    if (!data.channel_chat_id) {
+      settingsChannelCard.classList.add("hidden");
+      return;
+    }
+    settingsChannelCard.classList.remove("hidden");
+    settingsChannelTitle.textContent = data.channel_title || "Ваш канал";
+    settingsChannelPhoto.classList.add("hidden");
+
+    apiFetch("/media/channel/" + encodeURIComponent(data.channel_chat_id))
+      .then(function (photoResponse) {
+        if (!photoResponse.ok) {
+          return null;
+        }
+        return photoResponse.blob();
+      })
+      .then(function (blob) {
+        if (blob) {
+          settingsChannelPhoto.src = URL.createObjectURL(blob);
+          settingsChannelPhoto.classList.remove("hidden");
+        }
+      })
+      .catch(function () {
+        // Graceful fallback: title-only, matching onboarding preview.
       });
   }
 
