@@ -126,6 +126,8 @@ Accent reserved for (explicit, exhaustive list): primary-flow CTA buttons, the o
 
 **ACCESS-02 (idempotent grant):** No dedicated UI — if the subscriber is already a channel member, the grant step is silently skipped server-side; the subscriber simply lands on the Confirmed/Provisional state without ever seeing a second invite link. Nothing to design here beyond ensuring Screen 3 never shows two different invite links for one subscriber.
 
+**Confirmed-state CTA (2026-07-12 gap fix):** Tapping "Перейти в канал" in the Confirmed state mints a fresh single-use invite link on demand via `POST /api/subscriber/invite-link` (which calls `channel_access.grant()`) rather than reusing the link stored at grant time — that stored link is already revoked the instant the subscriber's first join fires `revoke_invite_link` (see 02-UAT.md Gaps, "confirmed subscriber tapping..."). If the subscriber is still a channel member, no new link is minted and the Mini App shows an inline alert instead of a dead link. The Provisional state's CTA is unchanged — its stored link is still fresh at that point in the flow.
+
 ---
 
 ## Bot Message Components
@@ -157,6 +159,8 @@ Callback button labels (D-01, exact strings, do not paraphrase): "✅ Подтв
 | Primary CTA — Payment instructions | "Перейти к оплате" |
 | Primary CTA — Access status (provisional) | "Перейти в канал" |
 | Primary CTA — Access status (confirmed) | "Перейти в канал" |
+| Access status (confirmed) — already a member | "Вы уже в канале — откройте его в списке чатов Telegram." |
+| Access status (confirmed) — link mint failed | "Не удалось создать ссылку. Попробуйте ещё раз." |
 | Primary CTA — Access status (rejected) | "Отправить чек ещё раз" |
 | Primary CTA — Access status (revoked) | "Оформить заново" |
 | Offer body text (placeholder, D-04 — generic across all bloggers, legal wording TBD before ship) | "Оформляя подписку, вы соглашаетесь с условиями доступа к закрытому каналу блогера, порядком оплаты и автоматического продления. Оплата производится напрямую по ссылке блогера; доступ к каналу открывается автоматически после проверки чека." |
