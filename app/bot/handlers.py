@@ -31,9 +31,11 @@ from aiogram.types import (
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
 
-from app.db.models import Blogger, ChannelLink, Subscriber, Subscription
+from app.config import settings
+from app.db.models import Blogger, ChannelLink, PlatformInvoice, Subscriber, Subscription
 from app.db.session import async_session_maker
 from app.services import (
+    billing_service,
     channel_access,
     channel_service,
     receipt_service,
@@ -357,6 +359,95 @@ async def on_support_reply(message: Message, bot) -> None:
         await session.commit()
 
 
+# --- Platform commission receipt intake (BILL-01/BILL-02, D-02, Phase 4 -----
+# Plan 03) -------------------------------------------------------------------
+#
+# A blogger paying their monthly platform commission sends a receipt as a
+# plain document/photo, exactly like a subscriber -- but it must be routed
+# to billing_service.submit_commission_receipt, not the subscriber-receipt
+# intake above. commission_receipt_router is registered BEFORE receipt_router
+# in app/main.py (D-02: retargeted recipient, same reuse discipline as
+# support_reply_router) so a blogger with an open commission invoice is
+# always claimed here first. Documented MVP routing rule: if a blogger is
+# SIMULTANEOUSLY mid-payment as a subscriber elsewhere (a rare edge case --
+# a blogger subscribing to another blogger's channel), the open-invoice
+# branch below takes precedence for as long as they have an unpaid invoice.
+
+commission_receipt_router = Router(name="commission_receipt_intake")
+
+_NO_OPEN_INVOICE_MESSAGE = (
+    "Не нашли открытый счёт на комиссию для вашего аккаунта. Откройте бота "
+    "ещё раз после того, как получите счёт."
+)
+
+
+async def _blogger_has_open_commission_invoice(message: Message) -> bool:
+    """Custom aiogram filter: True only when the sending Telegram user is a
+    Blogger with at least one unpaid PlatformInvoice -- everything else
+    (a genuine subscriber, or a blogger with no open invoice) falls through
+    unaffected to receipt_router/other handlers below."""
+    if message.from_user is None:
+        return False
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(PlatformInvoice.id)
+            .join(Blogger, Blogger.id == PlatformInvoice.blogger_id)
+            .where(
+                Blogger.telegram_user_id == message.from_user.id,
+                PlatformInvoice.status == "unpaid",
+            )
+        )
+        return result.first() is not None
+
+
+async def _handle_commission_receipt(
+    message: Message, bot, *, telegram_file, content_type: str, kind: str
+) -> None:
+    """Own-session-per-event (matches _handle_incoming_receipt's
+    convention)."""
+    async with async_session_maker() as session:
+        file_bytes_io = await bot.download(telegram_file)
+        file_bytes = file_bytes_io.read()
+
+        try:
+            await billing_service.submit_commission_receipt(
+                session,
+                bot,
+                blogger_telegram_id=message.from_user.id,
+                file_bytes=file_bytes,
+                content_type=content_type,
+                kind=kind,
+                message_date=message.date,
+            )
+        except billing_service.NoBloggerError:
+            await message.answer(_NO_OPEN_INVOICE_MESSAGE)
+            return
+        except billing_service.NoOpenInvoiceError:
+            await message.answer(_NO_OPEN_INVOICE_MESSAGE)
+            return
+        except receipt_service.InvalidReceiptFileError:
+            await message.answer(_INVALID_FILE_MESSAGE)
+            return
+
+        await message.answer(billing_service.COMMISSION_RECEIPT_ACK_MESSAGE)
+
+
+@commission_receipt_router.message(F.document, _blogger_has_open_commission_invoice)
+async def on_commission_receipt_document(message: Message, bot) -> None:
+    content_type = message.document.mime_type or "application/octet-stream"
+    await _handle_commission_receipt(
+        message, bot, telegram_file=message.document, content_type=content_type, kind="pdf"
+    )
+
+
+@commission_receipt_router.message(F.photo, _blogger_has_open_commission_invoice)
+async def on_commission_receipt_photo(message: Message, bot) -> None:
+    largest = message.photo[-1]
+    await _handle_commission_receipt(
+        message, bot, telegram_file=largest, content_type="image/jpeg", kind="screenshot"
+    )
+
+
 # --- Blogger manual-review queue (D-01, PAY-05/PAY-06, RESEARCH.md Pattern 6) -
 #
 # Every queued payment reaches the blogger as an inline-button DM (sent from
@@ -436,17 +527,39 @@ async def _handle_review_action(
     convention). The ownership re-check happens BEFORE any service call --
     a mismatch never reaches confirm_payment/reject_payment (T-02-03-01).
 
+    Phase 4 Plan 03 (D-02, T-04-03-01) branch: when `payment.platform_invoice_id`
+    is set, this Payment is a blogger's COMMISSION receipt to the platform,
+    not a subscriber's receipt to a blogger -- the ownership check is
+    PARALLEL, never a replacement: it authorizes ONLY
+    `query.from_user.id == settings.platform_admin_telegram_id` for a
+    commission payment, and the paying blogger themselves is refused (the
+    existing subscriber-payment blogger-ownership check below is completely
+    unchanged for every other payment).
+
     Idempotency guard (T-02-08-01, 02-UAT.md Gaps §4): runs AFTER the
     ownership check and BEFORE any mutation/subscriber DM. A payment whose
     status is no longer "pending_review" was already decided by a prior
     delivery of this same callback (blogger double-tap, or a Telegram
-    webhook retry) -- confirm_payment/reject_payment move status off
-    "pending_review" on the first successful call, so a repeat delivery
-    is a no-op here: just an "already processed" toast, no re-mutation,
-    no second subscriber DM."""
+    webhook retry) -- confirm_payment/reject_payment (and,
+    for a commission payment, billing_service.decide_commission_payment)
+    move status off "pending_review" on the first successful call, so a
+    repeat delivery is a no-op here: just an "already processed" toast, no
+    re-mutation, no second DM."""
     async with async_session_maker() as session:
         payment = await subscription_service.get_payment(session, callback_data.payment_id)
-        if payment is None or payment.blogger.telegram_user_id != query.from_user.id:
+        if payment is None:
+            await bot.answer_callback_query(
+                query.id, text=_OWNERSHIP_DENIED_ALERT, show_alert=True
+            )
+            return
+
+        is_commission = payment.platform_invoice_id is not None
+        if is_commission:
+            authorized = query.from_user.id == settings.platform_admin_telegram_id
+        else:
+            authorized = payment.blogger.telegram_user_id == query.from_user.id
+
+        if not authorized:
             await bot.answer_callback_query(
                 query.id, text=_OWNERSHIP_DENIED_ALERT, show_alert=True
             )
@@ -456,16 +569,36 @@ async def _handle_review_action(
             await bot.answer_callback_query(query.id, text=_ALREADY_PROCESSED_ALERT)
             return
 
-        subscriber_telegram_id = payment.subscriber.telegram_user_id
-
-        if action == ReviewAction.confirm:
-            await subscription_service.confirm_payment(session, payment)
-            await bot.answer_callback_query(query.id, text="Подтверждено")
-            await bot.send_message(subscriber_telegram_id, _CONFIRM_OUTCOME_MESSAGE)
+        if is_commission:
+            await billing_service.decide_commission_payment(session, payment, action=action.value)
+            await bot.answer_callback_query(
+                query.id, text="Подтверждено" if action == ReviewAction.confirm else "Отклонено"
+            )
+            paying_blogger_telegram_id = payment.blogger.telegram_user_id
+            month_year = (
+                billing_service.format_month_year(payment.platform_invoice.period_start)
+                if payment.platform_invoice is not None
+                else ""
+            )
+            outcome_template = (
+                billing_service.COMMISSION_CONFIRMED_MESSAGE
+                if action == ReviewAction.confirm
+                else billing_service.COMMISSION_REJECTED_MESSAGE
+            )
+            await bot.send_message(
+                paying_blogger_telegram_id, outcome_template.format(month_year=month_year)
+            )
         else:
-            await subscription_service.reject_payment(session, payment)
-            await bot.answer_callback_query(query.id, text="Отклонено")
-            await bot.send_message(subscriber_telegram_id, _REJECT_OUTCOME_MESSAGE)
+            subscriber_telegram_id = payment.subscriber.telegram_user_id
+
+            if action == ReviewAction.confirm:
+                await subscription_service.confirm_payment(session, payment)
+                await bot.answer_callback_query(query.id, text="Подтверждено")
+                await bot.send_message(subscriber_telegram_id, _CONFIRM_OUTCOME_MESSAGE)
+            else:
+                await subscription_service.reject_payment(session, payment)
+                await bot.answer_callback_query(query.id, text="Отклонено")
+                await bot.send_message(subscriber_telegram_id, _REJECT_OUTCOME_MESSAGE)
 
         # Remove the inline keyboard so this message can't be re-actioned
         # (belt-and-braces alongside the status guard above). Editing may

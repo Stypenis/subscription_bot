@@ -27,6 +27,8 @@ os.environ.setdefault(
     "postgresql+asyncpg://subbot:subbot@localhost:5432/subbot_test",
 )
 os.environ.setdefault("PLATFORM_COMMISSION", "10")
+os.environ.setdefault("PLATFORM_PAYMENT_LINK", "https://example.com/platform-pay")
+os.environ.setdefault("PLATFORM_ADMIN_TELEGRAM_ID", "900000001")
 
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 
