@@ -57,8 +57,8 @@ Requirements for initial release (MVP). Each maps to roadmap phases.
 
 ### Support (поддержка)
 
-- [ ] **SUPP-01**: Экран «Поддержка» в Mini App — сообщение пересылается блогеру напрямую с указанием отправителя
-- [ ] **SUPP-02**: Лимит частоты — не чаще одного сообщения в поддержку за короткий промежуток времени
+- [x] **SUPP-01**: Экран «Поддержка» в Mini App — сообщение пересылается блогеру напрямую с указанием отправителя
+- [x] **SUPP-02**: Лимит частоты — не чаще одного сообщения в поддержку за короткий промежуток времени
 
 ### Blogger Dashboard (дашборд блогера)
 
@@ -138,8 +138,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DASH-02 | Phase 4 | Complete |
 | DASH-03 | Phase 4 | Complete |
 | DASH-04 | Phase 4 | Complete |
-| SUPP-01 | Phase 4 | Pending |
-| SUPP-02 | Phase 4 | Pending |
+| SUPP-01 | Phase 4 | Complete |
+| SUPP-02 | Phase 4 | Complete |
 | BILL-01 | Phase 4 | Pending |
 | BILL-02 | Phase 4 | Pending |
 
