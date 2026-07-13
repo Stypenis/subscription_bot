@@ -251,6 +251,25 @@ html, body {
   display: none !important;
 }
 
+/* Skeleton loading placeholder (design polish quick win #3) — replaces the
+   literal "Загрузка..." text with a pulsing background-opacity loop, not a
+   diagonal shimmer-sweep gradient (matches TelegramUI's own Skeleton
+   component, which is simpler to do in vanilla CSS; research:
+   MINIAPP-DESIGN-REFERENCES.md §2/§7.3). Animates the element's own
+   background directly rather than a ::after overlay, since ::after does not
+   reliably render on replaced elements like <img> (#preview-photo /
+   #settings-channel-photo also use this class). Toggled via JS
+   (classList.add/remove('skeleton')) while the real value is pending. */
+@keyframes skeleton-fade {
+  0%, 100% { opacity: .4; }
+  50% { opacity: .7; }
+}
+
+.skeleton {
+  background: var(--color-bg);
+  animation: skeleton-fade 1.8s linear infinite;
+}
+
 /* Shared white card + primary CTA (Screens 2 & 3, 01-UI-SPEC.md Color: Accent 10%) */
 .card-white {
   background: var(--color-card);

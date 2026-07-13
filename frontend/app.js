@@ -548,8 +548,14 @@
       return;
     }
 
-    previewTitle.textContent = "Загрузка...";
-    previewPhoto.classList.add("hidden");
+    // Skeleton shimmer instead of literal "Загрузка..." text (design polish
+    // quick win #3) — pulsing placeholder on both the title and the photo
+    // slot while the preview fetch is pending.
+    previewTitle.textContent = "";
+    previewTitle.classList.add("skeleton");
+    previewPhoto.removeAttribute("src");
+    previewPhoto.classList.remove("hidden");
+    previewPhoto.classList.add("skeleton");
 
     apiFetch(
       "/api/blogger/channel-preview?chat_id=" + encodeURIComponent(selectedChannel.chat_id)
@@ -561,6 +567,7 @@
         return response.json();
       })
       .then(function (preview) {
+        previewTitle.classList.remove("skeleton");
         previewTitle.textContent = preview.title;
         if (preview.photo_url) {
           return apiFetch(preview.photo_url)
@@ -571,15 +578,22 @@
               return photoResponse.blob();
             })
             .then(function (blob) {
+              previewPhoto.classList.remove("skeleton");
               if (blob) {
                 previewPhoto.src = URL.createObjectURL(blob);
-                previewPhoto.classList.remove("hidden");
+              } else {
+                previewPhoto.classList.add("hidden");
               }
             });
         }
+        previewPhoto.classList.remove("skeleton");
+        previewPhoto.classList.add("hidden");
       })
       .catch(function () {
+        previewTitle.classList.remove("skeleton");
         previewTitle.textContent = selectedChannel.title || "Ваш канал";
+        previewPhoto.classList.remove("skeleton");
+        previewPhoto.classList.add("hidden");
       });
   }
 
@@ -743,7 +757,12 @@
     }
     settingsChannelCard.classList.remove("hidden");
     settingsChannelTitle.textContent = data.channel_title || "Ваш канал";
-    settingsChannelPhoto.classList.add("hidden");
+    // Skeleton shimmer instead of just staying hidden (design polish quick
+    // win #3) — the photo slot pulses while the authenticated fetch below
+    // is pending, matching loadChannelPreview()'s pattern.
+    settingsChannelPhoto.removeAttribute("src");
+    settingsChannelPhoto.classList.remove("hidden");
+    settingsChannelPhoto.classList.add("skeleton");
 
     apiFetch("/media/channel/" + encodeURIComponent(data.channel_chat_id))
       .then(function (photoResponse) {
@@ -753,13 +772,17 @@
         return photoResponse.blob();
       })
       .then(function (blob) {
+        settingsChannelPhoto.classList.remove("skeleton");
         if (blob) {
           settingsChannelPhoto.src = URL.createObjectURL(blob);
-          settingsChannelPhoto.classList.remove("hidden");
+        } else {
+          settingsChannelPhoto.classList.add("hidden");
         }
       })
       .catch(function () {
         // Graceful fallback: title-only, matching onboarding preview.
+        settingsChannelPhoto.classList.remove("skeleton");
+        settingsChannelPhoto.classList.add("hidden");
       });
   }
 
