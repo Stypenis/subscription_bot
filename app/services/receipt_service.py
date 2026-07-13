@@ -87,19 +87,44 @@ async def _resolve_channel_link(session: AsyncSession, blogger_id: int) -> Chann
     return result.scalar_one_or_none()
 
 
-async def _existing_chek_numbers(session: AsyncSession, blogger_id: int) -> set[str]:
+async def _existing_chek_numbers(
+    session: AsyncSession, blogger_id: int, *, commission: bool = False
+) -> set[str]:
+    """WR-02: scoped by payment context (commission vs subscriber-facing) so
+    the two dedup namespaces for the same blogger_id never collide --
+    commission=False (default) is the subscriber-receipt dedup key
+    (platform_invoice_id IS NULL); commission=True is this blogger's own
+    platform-commission dedup key (platform_invoice_id IS NOT NULL)."""
+    invoice_filter = (
+        Payment.platform_invoice_id.isnot(None)
+        if commission
+        else Payment.platform_invoice_id.is_(None)
+    )
     result = await session.execute(
         select(Payment.chek_number).where(
-            Payment.blogger_id == blogger_id, Payment.chek_number.isnot(None)
+            Payment.blogger_id == blogger_id,
+            Payment.chek_number.isnot(None),
+            invoice_filter,
         )
     )
     return {row[0] for row in result.all()}
 
 
-async def _existing_file_hashes(session: AsyncSession, blogger_id: int) -> set[str]:
+async def _existing_file_hashes(
+    session: AsyncSession, blogger_id: int, *, commission: bool = False
+) -> set[str]:
+    """WR-02: see _existing_chek_numbers -- same commission-vs-subscriber
+    dedup-namespace scoping."""
+    invoice_filter = (
+        Payment.platform_invoice_id.isnot(None)
+        if commission
+        else Payment.platform_invoice_id.is_(None)
+    )
     result = await session.execute(
         select(Payment.file_hash).where(
-            Payment.blogger_id == blogger_id, Payment.file_hash.isnot(None)
+            Payment.blogger_id == blogger_id,
+            Payment.file_hash.isnot(None),
+            invoice_filter,
         )
     )
     return {row[0] for row in result.all()}

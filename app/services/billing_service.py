@@ -303,12 +303,16 @@ async def submit_commission_receipt(
     subscriber = await subscriber_service.get_or_create_subscriber(session, blogger_telegram_id)
 
     if kind == "pdf":
-        existing_chek_numbers = await receipt_service._existing_chek_numbers(session, blogger.id)
+        existing_chek_numbers = await receipt_service._existing_chek_numbers(
+            session, blogger.id, commission=True
+        )
         result = receipt_verification.check_pdf(
             file_bytes, _PLATFORM_SELLER_STUB, invoice.commission_amount, existing_chek_numbers
         )
     else:
-        existing_hashes = await receipt_service._existing_file_hashes(session, blogger.id)
+        existing_hashes = await receipt_service._existing_file_hashes(
+            session, blogger.id, commission=True
+        )
         result = receipt_verification.check_screenshot(
             file_bytes, _PLATFORM_SELLER_STUB, existing_hashes
         )
