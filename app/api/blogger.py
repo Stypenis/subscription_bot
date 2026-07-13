@@ -1,6 +1,9 @@
 """Blogger-facing Mini App API — channel discovery (ONBD-01, D-04/D-05),
-onboarding-details + channel preview (ONBD-02/03/05, Plan 02), and publish
-(ONBD-04, COMP-01 capture, Plan 03)."""
+onboarding-details + channel preview (ONBD-02/03/05, Plan 02), publish
+(ONBD-04, COMP-01 capture, Plan 03), and the operations dashboard
+(DASH-01..04, D-01, Phase 4 Plan 01)."""
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +12,8 @@ from app.api.deps import AuthenticatedBlogger, get_current_blogger
 from app.api.schemas import (
     ChannelPreviewOut,
     ComplianceUpdateIn,
+    DashboardListItemOut,
+    DashboardOut,
     OnboardingDetailsIn,
     OnboardingDetailsOut,
     PriceChangeIn,
@@ -19,7 +24,7 @@ from app.api.schemas import (
 from app.bot.bot import bot
 from app.db.models import Blogger, BotChannelMembership
 from app.db.session import get_session
-from app.services import blogger_service
+from app.services import blogger_service, dashboard_service
 
 blogger_router = APIRouter(prefix="/api/blogger", tags=["blogger"])
 media_router = APIRouter(tags=["media"])
@@ -196,6 +201,44 @@ async def update_compliance(
         payment_link=payload.payment_link,
     )
     return SettingsOut(**blogger_service.get_settings(blogger))
+
+
+@blogger_router.get("/dashboard", response_model=DashboardOut)
+async def get_dashboard(
+    period_start: datetime | None = None,
+    period_end: datetime | None = None,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> DashboardOut:
+    """Blogger operations dashboard (DASH-01..04, D-01, Phase 4 Plan 01):
+    revenue from confirmed payments, period-scoped joined/left lists, and a
+    forward-looking expiring-soon list. Resolves ownership via
+    _resolve_owned_blogger FIRST (DASH-04) -- this is the ONLY place
+    ownership is checked; dashboard_service never sees a client-supplied
+    blogger id, only the optional period_start/period_end query params
+    (D-01's month-switcher/custom-range selection)."""
+    blogger = await _resolve_owned_blogger(session, auth)
+    summary = await dashboard_service.get_dashboard(
+        session, blogger, period_start, period_end
+    )
+    return DashboardOut(
+        revenue=summary.revenue,
+        confirmed_count=summary.confirmed_count,
+        period_start=summary.period_start,
+        period_end=summary.period_end,
+        joined=[
+            DashboardListItemOut(name=item.name, date=item.date, reason=item.reason)
+            for item in summary.joined
+        ],
+        left=[
+            DashboardListItemOut(name=item.name, date=item.date, reason=item.reason)
+            for item in summary.left
+        ],
+        expiring_soon=[
+            DashboardListItemOut(name=item.name, date=item.date, reason=item.reason)
+            for item in summary.expiring_soon
+        ],
+    )
 
 
 @media_router.get("/media/channel/{chat_id}")

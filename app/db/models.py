@@ -148,6 +148,15 @@ class Subscription(Base):
     renewal_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Phase 4 Plan 01 (DASH-02): the instant channel access actually ended,
+    # stamped by the revoke sweeps (sweep_renewal_grace,
+    # sweep_expired_resubmissions) at the exact point they set status
+    # "revoked" -- lets the dashboard's "left" list scope correctly to any
+    # past or current period. NULL for a subscription that has never been
+    # revoked.
+    ended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

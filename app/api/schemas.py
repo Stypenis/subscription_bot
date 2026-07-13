@@ -197,3 +197,34 @@ class AutoRenewIn(BaseModel):
     before this value is ever written (T-03-02-01)."""
 
     auto_renew: bool
+
+
+class DashboardListItemOut(BaseModel):
+    """One row of GET /api/blogger/dashboard's joined/left/expiring_soon
+    lists (DASH-02/03, Phase 4 Plan 01). name is a stable
+    "Подписчик #{id}" label -- this MVP has no stored subscriber display
+    name. reason is only ever populated on a "left" row -- "cancelled"
+    (auto_renew was False) or "revoked" (auto_renew was True) -- so the
+    client picks the neutral vs destructive badge; joined/expiring_soon
+    rows always carry reason=None."""
+
+    name: str
+    date: datetime | None
+    reason: str | None = None
+
+
+class DashboardOut(BaseModel):
+    """GET /api/blogger/dashboard response (DASH-01..04, D-01, Phase 4 Plan
+    01). revenue/confirmed_count are computed from the caller's own
+    confirmed Payments in [period_start, period_end) -- never
+    subscriber_count * price (DASH-01). Scoped entirely to the blogger
+    resolved by the route's ownership check (DASH-04) -- this schema never
+    carries a blogger id the client could spoof."""
+
+    revenue: int
+    confirmed_count: int
+    period_start: datetime
+    period_end: datetime
+    joined: list[DashboardListItemOut]
+    left: list[DashboardListItemOut]
+    expiring_soon: list[DashboardListItemOut]
