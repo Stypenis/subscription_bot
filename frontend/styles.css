@@ -51,6 +51,41 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Press feedback (design polish quick win #1) — dim-on-press for card/
+   button-shaped tappables, background-tint for full-width list rows that
+   already sit on a white container background (mirrors TelegramUI's
+   Tappable/Cell pattern; research: MINIAPP-DESIGN-REFERENCES.md §2/§7.1).
+   Nothing in this app visibly responded to touch before this. */
+.cta-button,
+.cabinet-card,
+.link-card,
+.secondary-link,
+.add-admin-row,
+.compliance-banner,
+.offer-fulltext-link {
+  transition: opacity .15s ease-out;
+}
+
+.cta-button:active,
+.cabinet-card:active,
+.link-card:active,
+.secondary-link:active,
+.add-admin-row:active,
+.compliance-banner:active,
+.offer-fulltext-link:active {
+  opacity: .65;
+}
+
+.channel-row,
+.list-row {
+  transition: background-color .15s ease-out;
+}
+
+.channel-row:active,
+.list-row:active {
+  background: rgba(0, 0, 0, 0.04);
+}
+
 /* Header bar — persistent structural component, every screen (01-UI-SPEC.md) */
 .miniapp-bar {
   display: flex;
