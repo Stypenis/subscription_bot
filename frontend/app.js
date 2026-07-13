@@ -801,9 +801,11 @@
   // --- Screen 5: settings/cabinet (PRICE-01) ------------------------------
 
   function loadSettings() {
-    settingsPriceValue.textContent = "…";
-    settingsAboutValue.textContent = "…";
-    settingsLinkValue.textContent = "…";
+    if (!lastSettings) {
+      settingsPriceValue.textContent = "…";
+      settingsAboutValue.textContent = "…";
+      settingsLinkValue.textContent = "…";
+    }
 
     apiFetch("/api/blogger/settings")
       .then(function (response) {
@@ -823,9 +825,11 @@
         loadSettingsChannel(data);
       })
       .catch(function () {
-        settingsPriceValue.textContent = "—";
-        settingsAboutValue.textContent = "—";
-        settingsLinkValue.textContent = "—";
+        if (!lastSettings) {
+          settingsPriceValue.textContent = "—";
+          settingsAboutValue.textContent = "—";
+          settingsLinkValue.textContent = "—";
+        }
       });
   }
 
