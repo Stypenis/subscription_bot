@@ -109,6 +109,7 @@ async def get_dashboard(
         ).where(
             Payment.blogger_id == blogger.id,
             Payment.status == "confirmed",
+            Payment.platform_invoice_id.is_(None),
             Payment.created_at >= resolved_start,
             Payment.created_at < resolved_end,
         )
