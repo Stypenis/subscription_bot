@@ -398,7 +398,7 @@ async def test_submit_commission_receipt_routes_review_dm_to_platform_admin(monk
     # No stray DM to the blogger from submit_commission_receipt itself
     # beyond whatever the bot handler layer sends (not exercised here).
     for call in send_message_mock.await_args_list:
-        assert call.args[0] != settings.platform_admin_telegram_id or True
+        assert call.args[0] != blogger_tid
 
 
 @pytest.mark.asyncio
