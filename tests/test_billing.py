@@ -40,6 +40,7 @@ from unittest.mock import AsyncMock
 import pytest
 from aiogram.types import CallbackQuery, User
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.models import Blogger, Payment, PlatformInvoice
@@ -531,3 +532,45 @@ async def test_commission_review_confirm_reject_ownership_and_copy(monkeypatch):
         if call.args[0] == blogger_tid and "подтвердить" in call.args[1]
     ]
     assert len(reject_calls) == 1
+
+
+# --- Task 3 (04-03-PLAN.md): Railway Cron entry point wiring ----------------
+#
+# Proves app.jobs.sweep_billing.run_sweep/main are wired to
+# billing_service.sweep_monthly_commission with a real session and the
+# shared bot -- this is the WIRING test only. sweep_monthly_commission's own
+# behavior is already covered by Tests A-C above; this does not retest it.
+
+
+def _patch_sweep(monkeypatch):
+    from app.services import billing_service as billing_service_module
+
+    mock = AsyncMock(return_value=[1, 2])
+    monkeypatch.setattr(billing_service_module, "sweep_monthly_commission", mock)
+    return mock
+
+
+@pytest.mark.asyncio
+async def test_run_sweep_invokes_sweep_monthly_commission_with_live_session_and_bot(monkeypatch):
+    from app.jobs import sweep_billing
+
+    mock = _patch_sweep(monkeypatch)
+
+    await sweep_billing.run_sweep()
+
+    from app.bot.bot import bot as shared_bot
+
+    mock.assert_awaited_once()
+    args, _ = mock.await_args
+    assert isinstance(args[0], AsyncSession)
+    assert args[1] is shared_bot
+
+
+def test_main_runs_the_billing_sweep_coroutine_to_completion_and_exits_cleanly(monkeypatch):
+    from app.jobs import sweep_billing
+
+    mock = _patch_sweep(monkeypatch)
+
+    sweep_billing.main()
+
+    mock.assert_awaited_once()

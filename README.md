@@ -71,7 +71,9 @@ Fill in `.env`:
 | `BOT_USERNAME` | BotFather -> your bot -> username (no `@`) |
 | `WEBHOOK_SECRET` | Generate locally: `python -c "import secrets;print(secrets.token_urlsafe(32))"` |
 | `DATABASE_URL` | `postgresql+asyncpg://subbot:subbot@localhost:5432/subbot_dev` (local Docker Postgres above), or the Railway connection string |
-| `PLATFORM_COMMISSION` | e.g. `10` — configurable, not used until Phase 4 |
+| `PLATFORM_COMMISSION` | e.g. `10` — configurable per-confirmed-subscriber commission rate (₽), never hardcoded (BILL-01) |
+| `PLATFORM_PAYMENT_LINK` | The platform's own payment link (same scheme a blogger's own payment link uses — a link + receipt, no payment-provider integration). Carried verbatim in the monthly commission invoice DM (BILL-02). |
+| `PLATFORM_ADMIN_TELEGRAM_ID` | The platform admin's Telegram user id (a plain integer, e.g. from `@userinfobot`). Receives the retargeted commission-receipt review-queue DM instead of a blogger (D-02) — required for that DM to be sent at all; the app boots fine without it, but a commission receipt then has no reviewer to notify. |
 | `PUBLIC_BASE_URL` | Optional. Your app's own public HTTPS base URL, no trailing slash (e.g. the Railway domain in production). When set, the app self-registers the Telegram webhook — with the correct `allowed_updates` (see step 7) — at every startup, so a redeploy can never silently drift back to the wrong update set. Leave unset locally if you're using a tunnel whose URL changes every run; step 7's manual curl is the fallback in that case. |
 
 ### 5. Apply database migrations
@@ -180,7 +182,7 @@ validates against.
    `postgresql+asyncpg://` for `DATABASE_URL`).
 2. Add a **web service** from this repo:
    - Start command: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`
-   - Env vars: `BOT_TOKEN`, `BOT_USERNAME`, `WEBHOOK_SECRET`, `DATABASE_URL`, `PLATFORM_COMMISSION`, `PUBLIC_BASE_URL` (set this to the Railway-assigned HTTPS domain, e.g. `https://<project>.up.railway.app` — enables the self-healing webhook registration below)
+   - Env vars: `BOT_TOKEN`, `BOT_USERNAME`, `WEBHOOK_SECRET`, `DATABASE_URL`, `PLATFORM_COMMISSION`, `PLATFORM_PAYMENT_LINK`, `PLATFORM_ADMIN_TELEGRAM_ID`, `PUBLIC_BASE_URL` (set this to the Railway-assigned HTTPS domain, e.g. `https://<project>.up.railway.app` — enables the self-healing webhook registration below)
 3. Once deployed, the app registers its own webhook at startup (with the
    correct `allowed_updates`, including `chat_member` — see step 7) as long
    as `PUBLIC_BASE_URL` is set. If you'd rather do it manually the first
@@ -220,6 +222,23 @@ validates against.
      grace period (RENEW-03 start), and revokes access once that grace
      period lapses with no valid renewal receipt (RENEW-03 terminal) in
      production.
+6. Add a third **Cron Job service** from this repo for the BILL-01/02
+   monthly platform commission billing sweep:
+   - Command: `python -m app.jobs.sweep_billing`
+   - Schedule: e.g. `0 7 1 * *` (once a month, the 1st at 07:00 UTC —
+     comfortably above Railway Cron Jobs' 5-minute minimum granularity).
+     The command runs the monthly sweep once and exits, per Railway's
+     must-exit-on-completion constraint for Cron Jobs.
+   - Env vars: the same ones the web service uses — `BOT_TOKEN`,
+     `BOT_USERNAME`, `WEBHOOK_SECRET`, `DATABASE_URL`, `PLATFORM_COMMISSION`,
+     `PLATFORM_PAYMENT_LINK`, `PLATFORM_ADMIN_TELEGRAM_ID` — so the Cron Job
+     shares the same database and bot identity as the web service.
+   - This is what actually tallies each blogger's confirmed subscriber
+     payments for the prior calendar month and issues a commission invoice
+     (BILL-01), idempotently (BILL-02), in production. A blogger's paid
+     commission receipt then flows through the ordinary
+     `commission_receipt_router`/review-queue path (D-02) — no separate
+     Cron Job needed for that half.
 
 ## Project layout
 
