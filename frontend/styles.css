@@ -18,6 +18,21 @@
   --color-text-secondary: rgba(60, 60, 67, 0.6);
   --color-hairline: rgba(0, 0, 0, 0.1);
 
+  /* Status badge tokens (design polish quick win #5) — same hex values the
+     .status-badge--* rules previously hardcoded inline, extracted into
+     named tokens per the existing --color-* convention. Intentionally NOT
+     synced to tg.themeParams like the base UI-chrome vars above — these are
+     theme-independent semantic status colors (decided separately), this
+     pass is purely "magic hex → named token." */
+  --color-badge-warning-bg: #FFF3CD;
+  --color-badge-warning-text: #856404;
+  --color-badge-success-bg: #D1FAE5;
+  --color-badge-success-text: #065F46;
+  --color-badge-neutral-bg: rgba(60, 60, 67, 0.08);
+  --color-badge-neutral-text: var(--color-text-secondary);
+  --color-badge-destructive-bg: #FDE8E7;
+  --color-badge-destructive-text: #B42318;
+
   /* Spacing scale (8-point) */
   --space-xs: 4px;
   --space-sm: 8px;
@@ -655,31 +670,31 @@ html, body {
 }
 
 .status-badge--warning {
-  background: #FFF3CD;
-  color: #856404;
+  background: var(--color-badge-warning-bg);
+  color: var(--color-badge-warning-text);
 }
 
 /* Confirmed variant (PAY-05, 02-UI-SPEC.md Color: Success) -- first
    subscriber-facing use of the Success token Phase 1 already reserved. */
 .status-badge--success {
-  background: #D1FAE5;
-  color: #065F46;
+  background: var(--color-badge-success-bg);
+  color: var(--color-badge-success-text);
 }
 
 /* Cabinet "Отменена" variant (CAB-03, 03-UI-SPEC.md Color: Neutral, new
    this phase) -- grayscale on purpose: an informational, subscriber-chosen
    state, not a warning or error. */
 .status-badge--neutral {
-  background: rgba(60, 60, 67, 0.08);
-  color: var(--color-text-secondary);
+  background: var(--color-badge-neutral-bg);
+  color: var(--color-badge-neutral-text);
 }
 
 /* Cabinet "Доступ закрыт" variant (RENEW-03 terminal, 03-UI-SPEC.md Color:
    Destructive badge -- declared in 02-UI-SPEC.md but never shipped until
    this phase). */
 .status-badge--destructive {
-  background: #FDE8E7;
-  color: #B42318;
+  background: var(--color-badge-destructive-bg);
+  color: var(--color-badge-destructive-text);
 }
 
 .status-body {
