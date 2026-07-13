@@ -790,3 +790,74 @@ html, body {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Blogger Dashboard (DASH-01..04, D-01, Phase 4 Plan 01, 04-UI-SPEC.md) --
+   the two new structural primitives this phase adds: the month-switcher row
+   and the date-range row. Zero new color/type roles -- reuses Accent, the
+   existing .cta-button:disabled opacity, and the Display/Body/Label type
+   roles already declared. */
+.month-switcher-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month-switcher__nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-accent);
+  font-size: 20px;
+}
+
+.month-switcher__nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.month-switcher__label {
+  font-size: var(--font-body-size);
+  font-weight: 600;
+}
+
+.date-range-row {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.date-range-row__field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Revenue hero card (DASH-01) -- Display 28/600 in plain --color-text, not
+   Accent (04-UI-SPEC.md Color: the figure is informational data, not a
+   control/link). */
+.dashboard-revenue__figure {
+  font-size: var(--font-display-size);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.dashboard-revenue__caption {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  margin-top: var(--space-xs);
+}
+
+/* Section-level (not screen-level) empty state -- plain centered Body text,
+   no icon/heading, unlike the full .empty-state block (04-UI-SPEC.md). */
+.dashboard-section-empty {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  text-align: center;
+  padding: var(--space-md) 0;
+  margin: 0 0 var(--space-xl) 0;
+}

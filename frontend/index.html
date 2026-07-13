@@ -149,6 +149,10 @@
           <span class="list-row__name">Ссылка на страницу</span>
           <span class="list-row__value" id="settings-link-value">—</span>
         </li>
+        <li class="list-row" id="settings-dashboard-row">
+          <span class="list-row__name">Дашборд</span>
+          <span class="list-row__chev" aria-hidden="true">&#8250;</span>
+        </li>
       </ul>
     </section>
 
@@ -334,6 +338,54 @@
         id="subscription-cancel-link"
         type="button"
       >Отменить подписку</button>
+    </section>
+
+    <!-- Blogger Dashboard (DASH-01..04, D-01, Phase 4 Plan 01). Reached from
+         the Settings "Дашборд" row (Screen 5); NOT in NO_BACK_SCREENS -- the
+         standard back button returns to "settings" (mirrors priceEdit/
+         aboutEdit). Month switcher (default) and custom-range mode are
+         mutually exclusive, toggled by the "Свой период"/"По месяцам" text
+         links (04-UI-SPEC.md Screen A). -->
+    <section id="dashboard-section" class="hidden">
+      <div class="card-white month-switcher-row" id="dashboard-month-row">
+        <button class="month-switcher__nav" id="dashboard-month-prev" type="button" aria-label="Предыдущий месяц">&#8249;</button>
+        <span class="month-switcher__label" id="dashboard-month-label">—</span>
+        <button class="month-switcher__nav" id="dashboard-month-next" type="button" aria-label="Следующий месяц">&#8250;</button>
+      </div>
+      <button class="secondary-link" id="dashboard-custom-toggle" type="button">Свой период</button>
+
+      <div class="hidden" id="dashboard-range-row">
+        <div class="card-white date-range-row">
+          <div class="date-range-row__field">
+            <label class="field-label" for="dashboard-range-from">От</label>
+            <input id="dashboard-range-from" class="text-input" type="date" />
+          </div>
+          <div class="date-range-row__field">
+            <label class="field-label" for="dashboard-range-to">До</label>
+            <input id="dashboard-range-to" class="text-input" type="date" />
+          </div>
+        </div>
+        <button class="cta-button" id="dashboard-range-apply" type="button" disabled>Применить</button>
+        <button class="secondary-link" id="dashboard-range-back" type="button">По месяцам</button>
+      </div>
+
+      <div class="card-white" id="dashboard-revenue-card">
+        <div class="screen__label">Выручка за период</div>
+        <div class="dashboard-revenue__figure" id="dashboard-revenue-value">— ₽</div>
+        <div class="dashboard-revenue__caption" id="dashboard-revenue-caption">0 подтверждённых оплат</div>
+      </div>
+
+      <div class="screen__label">Новые подписчики</div>
+      <ul class="channel-list hidden" id="dashboard-joined-list" role="list"></ul>
+      <p class="dashboard-section-empty" id="dashboard-joined-empty">Никого не пришло за этот период.</p>
+
+      <div class="screen__label">Отписавшиеся</div>
+      <ul class="channel-list hidden" id="dashboard-left-list" role="list"></ul>
+      <p class="dashboard-section-empty" id="dashboard-left-empty">Никто не ушёл за этот период.</p>
+
+      <div class="screen__label">Истекает скоро</div>
+      <ul class="channel-list hidden" id="dashboard-expiring-list" role="list"></ul>
+      <p class="dashboard-section-empty" id="dashboard-expiring-empty">Никто не истекает в ближайшие 3 дня.</p>
     </section>
   </main>
 

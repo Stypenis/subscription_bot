@@ -288,6 +288,9 @@ async def sweep_expired_resubmissions(
                 pass
 
         subscription.status = "revoked"
+        # Phase 4 Plan 01 (DASH-02): stamp the instant access actually ended
+        # so the dashboard's "left" list can scope correctly to a period.
+        subscription.ended_at = now
         session.add(subscription)
         revoked_subscription_ids.append(subscription.id)
 
@@ -538,6 +541,9 @@ async def sweep_renewal_grace(
             await _send_with_retry_once(bot, subscriber.telegram_user_id, text)
 
         subscription.status = "revoked"
+        # Phase 4 Plan 01 (DASH-02): stamp the instant access actually ended
+        # so the dashboard's "left" list can scope correctly to a period.
+        subscription.ended_at = now
         session.add(subscription)
         revoked_subscription_ids.append(subscription.id)
 

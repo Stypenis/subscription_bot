@@ -62,10 +62,10 @@ Requirements for initial release (MVP). Each maps to roadmap phases.
 
 ### Blogger Dashboard (дашборд блогера)
 
-- [ ] **DASH-01**: Выручка за период — по факту успешных платежей, не подписчики × цена
-- [ ] **DASH-02**: Список подписчиков, пришедших/ушедших за период
-- [ ] **DASH-03**: Список с истекающей в ближайшие дни подпиской
-- [ ] **DASH-04**: Доступ к дашборду только у блогера — запрос не от него тихо игнорируется
+- [x] **DASH-01**: Выручка за период — по факту успешных платежей, не подписчики × цена
+- [x] **DASH-02**: Список подписчиков, пришедших/ушедших за период
+- [x] **DASH-03**: Список с истекающей в ближайшие дни подпиской
+- [x] **DASH-04**: Доступ к дашборду только у блогера — запрос не от него тихо игнорируется
 
 ### Platform Billing (комиссия платформы)
 
@@ -134,10 +134,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CAB-03 | Phase 3 | Pending |
 | CAB-04 | Phase 3 | Pending |
 | CAB-05 | Phase 3 | Pending |
-| DASH-01 | Phase 4 | Pending |
-| DASH-02 | Phase 4 | Pending |
-| DASH-03 | Phase 4 | Pending |
-| DASH-04 | Phase 4 | Pending |
+| DASH-01 | Phase 4 | Complete |
+| DASH-02 | Phase 4 | Complete |
+| DASH-03 | Phase 4 | Complete |
+| DASH-04 | Phase 4 | Complete |
 | SUPP-01 | Phase 4 | Pending |
 | SUPP-02 | Phase 4 | Pending |
 | BILL-01 | Phase 4 | Pending |

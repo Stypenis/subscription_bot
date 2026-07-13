@@ -195,6 +195,27 @@
   var subscriptionCtaButton = document.getElementById("subscription-cta-button");
   var subscriptionCancelLink = document.getElementById("subscription-cancel-link");
 
+  var settingsDashboardRow = document.getElementById("settings-dashboard-row");
+  var dashboardSection = document.getElementById("dashboard-section");
+  var dashboardMonthRow = document.getElementById("dashboard-month-row");
+  var dashboardMonthPrev = document.getElementById("dashboard-month-prev");
+  var dashboardMonthNext = document.getElementById("dashboard-month-next");
+  var dashboardMonthLabel = document.getElementById("dashboard-month-label");
+  var dashboardCustomToggle = document.getElementById("dashboard-custom-toggle");
+  var dashboardRangeRow = document.getElementById("dashboard-range-row");
+  var dashboardRangeFrom = document.getElementById("dashboard-range-from");
+  var dashboardRangeTo = document.getElementById("dashboard-range-to");
+  var dashboardRangeApply = document.getElementById("dashboard-range-apply");
+  var dashboardRangeBack = document.getElementById("dashboard-range-back");
+  var dashboardRevenueValue = document.getElementById("dashboard-revenue-value");
+  var dashboardRevenueCaption = document.getElementById("dashboard-revenue-caption");
+  var dashboardJoinedList = document.getElementById("dashboard-joined-list");
+  var dashboardJoinedEmpty = document.getElementById("dashboard-joined-empty");
+  var dashboardLeftList = document.getElementById("dashboard-left-list");
+  var dashboardLeftEmpty = document.getElementById("dashboard-left-empty");
+  var dashboardExpiringList = document.getElementById("dashboard-expiring-list");
+  var dashboardExpiringEmpty = document.getElementById("dashboard-expiring-empty");
+
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
   var lastSettings = null;
@@ -202,6 +223,16 @@
   var lastSubscriberState = null; // last GET /api/subscriber/state response
   var lastCabinetData = null; // last GET /api/subscriber/cabinet response
   var lastSubscriptionDetail = null; // last GET/PATCH/POST .../subscription/{slug}... response
+
+  // Dashboard period state (D-01) -- "month" (default, month switcher) or
+  // "range" (custom From/To). dashboardMonthDate is always the FIRST DAY of
+  // the currently-displayed month (local Date, recomputed to UTC bounds
+  // when building the request). dashboardRange{From,To}Value only reflect
+  // an APPLIED range (set on "Применить", not on every keystroke).
+  var dashboardMode = "month";
+  var dashboardMonthDate = null;
+  var dashboardRangeFromValue = null;
+  var dashboardRangeToValue = null;
 
   function getInitData() {
     if (tg && tg.initData) {
@@ -236,6 +267,10 @@
     cabinet: { title: "Мои подписки", subtitle: "список подписок" },
     "cabinet-empty": { title: "Мои подписки", subtitle: "" },
     subscription: { title: "Подписка", subtitle: "подписка" },
+    // subtitle is overwritten by updateDashboardHeaderSubtitle() right after
+    // showScreen() applies this default -- reflects whichever period
+    // (month label or custom range) is currently active (D-01).
+    dashboard: { title: "Дашборд", subtitle: "" },
   };
 
   // Screens with no meaningful "back" destination hide the Telegram back
@@ -271,6 +306,7 @@
     cabinetSection.classList.add("hidden");
     cabinetEmptySection.classList.add("hidden");
     subscriptionSection.classList.add("hidden");
+    dashboardSection.classList.add("hidden");
   }
 
   function showScreen(name) {
@@ -347,6 +383,18 @@
       // before this screen is shown (mirrors the cabinet's fetch-then-show
       // order) -- no re-fetch here.
       subscriptionSection.classList.remove("hidden");
+    } else if (name === "dashboard") {
+      dashboardSection.classList.remove("hidden");
+      if (!dashboardMonthDate) {
+        dashboardMonthDate = startOfMonth(new Date());
+      }
+      updateDashboardPeriodUI();
+      updateDashboardHeaderSubtitle();
+      // A fresh custom range with no applied From/To yet has nothing to
+      // fetch -- "Применить" is what triggers the first range fetch.
+      if (dashboardMode !== "range" || (dashboardRangeFromValue && dashboardRangeToValue)) {
+        loadDashboard();
+      }
     }
   }
 
@@ -363,6 +411,8 @@
     } else if (currentScreen === "aboutEdit") {
       showScreen("settings");
     } else if (currentScreen === "settingsCompliance") {
+      showScreen("settings");
+    } else if (currentScreen === "dashboard") {
       showScreen("settings");
     } else if (currentScreen === "settings" || currentScreen === "published") {
       showScreen("channels");
@@ -950,6 +1000,256 @@
             tg.showAlert("Не удалось сохранить. Попробуйте ещё раз.");
           }
         });
+    });
+  }
+
+  // --- Blogger Dashboard (DASH-01..04, D-01, Phase 4 Plan 01) -------------
+  // Reached from the Settings "Дашборд" row; back returns to "settings"
+  // (standard back button, mirrors priceEdit/aboutEdit -- see goBack()).
+
+  var MONTH_NAMES_RU = [
+    "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+    "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+  ];
+
+  function startOfMonth(date) {
+    return new Date(date.getFullYear(), date.getMonth(), 1);
+  }
+
+  function isCurrentCalendarMonth(date) {
+    var now = new Date();
+    return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+  }
+
+  function monthLabel(date) {
+    return MONTH_NAMES_RU[date.getMonth()] + " " + date.getFullYear();
+  }
+
+  function periodParamsForMonth(date) {
+    var start = new Date(Date.UTC(date.getFullYear(), date.getMonth(), 1));
+    var end = new Date(Date.UTC(date.getFullYear(), date.getMonth() + 1, 1));
+    return { period_start: start.toISOString(), period_end: end.toISOString() };
+  }
+
+  function periodParamsForRange(fromValue, toValue) {
+    // <input type="date"> values are YYYY-MM-DD, "До" is inclusive of that
+    // whole day -- the request's period_end is exclusive, so add one day.
+    var start = new Date(fromValue + "T00:00:00Z");
+    var endExclusive = new Date(toValue + "T00:00:00Z");
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+    return { period_start: start.toISOString(), period_end: endExclusive.toISOString() };
+  }
+
+  function formatRangeLabel(fromValue, toValue) {
+    function shortDate(value) {
+      var parts = value.split("-"); // YYYY-MM-DD
+      return parts[2] + "." + parts[1];
+    }
+    var toParts = toValue.split("-");
+    return shortDate(fromValue) + "–" + shortDate(toValue) + "." + toParts[0];
+  }
+
+  function toQueryString(params) {
+    return Object.keys(params)
+      .map(function (key) {
+        return encodeURIComponent(key) + "=" + encodeURIComponent(params[key]);
+      })
+      .join("&");
+  }
+
+  function updateDashboardPeriodUI() {
+    if (dashboardMode === "month") {
+      dashboardMonthRow.classList.remove("hidden");
+      dashboardCustomToggle.classList.remove("hidden");
+      dashboardRangeRow.classList.add("hidden");
+      dashboardMonthLabel.textContent = monthLabel(dashboardMonthDate);
+      dashboardMonthNext.disabled = isCurrentCalendarMonth(dashboardMonthDate);
+    } else {
+      dashboardMonthRow.classList.add("hidden");
+      dashboardCustomToggle.classList.add("hidden");
+      dashboardRangeRow.classList.remove("hidden");
+    }
+  }
+
+  function updateDashboardHeaderSubtitle() {
+    if (currentScreen !== "dashboard" || !headerSubtitle) {
+      return;
+    }
+    if (dashboardMode === "range" && dashboardRangeFromValue && dashboardRangeToValue) {
+      headerSubtitle.textContent = formatRangeLabel(dashboardRangeFromValue, dashboardRangeToValue);
+    } else if (dashboardMode !== "range") {
+      headerSubtitle.textContent = monthLabel(dashboardMonthDate);
+    }
+  }
+
+  var DASHBOARD_LEFT_BADGE_VARIANTS = {
+    cancelled: { text: "Отменена", badgeClass: "status-badge--neutral" },
+    revoked: { text: "Доступ закрыт", badgeClass: "status-badge--destructive" },
+  };
+
+  // Row shape mirrors renderCabinetCard's DOM (name + optional badge, then a
+  // meta line) -- same .card-white.cabinet-card component, different data
+  // source and no click-through (DASH-02/03: read-only, no drill-in).
+  function renderDashboardListRow(item, options) {
+    var li = document.createElement("li");
+    li.className = "card-white cabinet-card";
+
+    var content = document.createElement("div");
+    content.className = "cabinet-card__content";
+
+    var main = document.createElement("div");
+    main.className = "cabinet-card__main";
+
+    var name = document.createElement("span");
+    name.className = "list-row__name";
+    name.textContent = item.name;
+    main.appendChild(name);
+
+    if (options && options.badge) {
+      var badge = document.createElement("span");
+      badge.className = "status-badge " + options.badge.badgeClass;
+      badge.textContent = options.badge.text;
+      main.appendChild(badge);
+    }
+
+    content.appendChild(main);
+
+    if (options && options.metaPrefix) {
+      var meta = document.createElement("span");
+      meta.className = "cabinet-card__meta";
+      meta.textContent = options.metaPrefix + formatCabinetExpiryDate(item.date);
+      content.appendChild(meta);
+    }
+
+    li.appendChild(content);
+    return li;
+  }
+
+  function renderDashboardSection(listEl, emptyEl, items, rowOptionsFn) {
+    listEl.innerHTML = "";
+    if (!items || !items.length) {
+      listEl.classList.add("hidden");
+      emptyEl.classList.remove("hidden");
+      return;
+    }
+    items.forEach(function (item) {
+      listEl.appendChild(renderDashboardListRow(item, rowOptionsFn(item)));
+    });
+    listEl.classList.remove("hidden");
+    emptyEl.classList.add("hidden");
+  }
+
+  function renderDashboard(data) {
+    dashboardRevenueValue.textContent = data.revenue + " ₽";
+    dashboardRevenueCaption.textContent = data.confirmed_count + " подтверждённых оплат";
+
+    renderDashboardSection(dashboardJoinedList, dashboardJoinedEmpty, data.joined, function () {
+      return { metaPrefix: "с " };
+    });
+    renderDashboardSection(dashboardLeftList, dashboardLeftEmpty, data.left, function (item) {
+      var variant = DASHBOARD_LEFT_BADGE_VARIANTS[item.reason] || DASHBOARD_LEFT_BADGE_VARIANTS.revoked;
+      return { badge: variant, metaPrefix: "с " };
+    });
+    renderDashboardSection(dashboardExpiringList, dashboardExpiringEmpty, data.expiring_soon, function () {
+      return { badge: { text: "Истекает", badgeClass: "status-badge--warning" }, metaPrefix: "до " };
+    });
+  }
+
+  function loadDashboard() {
+    var params = dashboardMode === "range"
+      ? periodParamsForRange(dashboardRangeFromValue, dashboardRangeToValue)
+      : periodParamsForMonth(dashboardMonthDate);
+
+    apiFetch("/api/blogger/dashboard?" + toQueryString(params))
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(renderDashboard)
+      .catch(function () {
+        if (tg && tg.showAlert) {
+          tg.showAlert("Не удалось загрузить дашборд. Попробуйте ещё раз.");
+        }
+      });
+  }
+
+  if (settingsDashboardRow) {
+    settingsDashboardRow.addEventListener("click", function () {
+      hapticImpact("light");
+      showScreen("dashboard");
+    });
+  }
+
+  if (dashboardMonthPrev) {
+    dashboardMonthPrev.addEventListener("click", function () {
+      hapticImpact("light");
+      dashboardMonthDate = new Date(
+        dashboardMonthDate.getFullYear(), dashboardMonthDate.getMonth() - 1, 1
+      );
+      updateDashboardPeriodUI();
+      updateDashboardHeaderSubtitle();
+      loadDashboard();
+    });
+  }
+
+  if (dashboardMonthNext) {
+    dashboardMonthNext.addEventListener("click", function () {
+      if (dashboardMonthNext.disabled) {
+        return;
+      }
+      hapticImpact("light");
+      dashboardMonthDate = new Date(
+        dashboardMonthDate.getFullYear(), dashboardMonthDate.getMonth() + 1, 1
+      );
+      updateDashboardPeriodUI();
+      updateDashboardHeaderSubtitle();
+      loadDashboard();
+    });
+  }
+
+  if (dashboardCustomToggle) {
+    dashboardCustomToggle.addEventListener("click", function () {
+      hapticImpact("light");
+      dashboardMode = "range";
+      updateDashboardPeriodUI();
+    });
+  }
+
+  if (dashboardRangeBack) {
+    dashboardRangeBack.addEventListener("click", function () {
+      hapticImpact("light");
+      dashboardMode = "month";
+      updateDashboardPeriodUI();
+      updateDashboardHeaderSubtitle();
+      loadDashboard();
+    });
+  }
+
+  function updateDashboardRangeApplyState() {
+    var from = dashboardRangeFrom.value;
+    var to = dashboardRangeTo.value;
+    dashboardRangeApply.disabled = !(from && to && from <= to);
+  }
+
+  if (dashboardRangeFrom) {
+    dashboardRangeFrom.addEventListener("input", updateDashboardRangeApplyState);
+  }
+  if (dashboardRangeTo) {
+    dashboardRangeTo.addEventListener("input", updateDashboardRangeApplyState);
+  }
+
+  if (dashboardRangeApply) {
+    dashboardRangeApply.addEventListener("click", function () {
+      if (dashboardRangeApply.disabled) {
+        return;
+      }
+      hapticImpact("medium");
+      dashboardRangeFromValue = dashboardRangeFrom.value;
+      dashboardRangeToValue = dashboardRangeTo.value;
+      updateDashboardHeaderSubtitle();
+      loadDashboard();
     });
   }
 
