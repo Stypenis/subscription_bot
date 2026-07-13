@@ -181,6 +181,8 @@
   var statusBadge = document.getElementById("status-badge");
   var statusBody = document.getElementById("status-body");
   var statusCtaButton = document.getElementById("status-cta-button");
+  var paymentSupportLink = document.getElementById("payment-support-link");
+  var statusSupportLink = document.getElementById("status-support-link");
 
   var cabinetSection = document.getElementById("cabinet-section");
   var cabinetListEl = document.getElementById("cabinet-list");
@@ -194,6 +196,13 @@
   var subscriptionToggle = document.getElementById("subscription-toggle");
   var subscriptionCtaButton = document.getElementById("subscription-cta-button");
   var subscriptionCancelLink = document.getElementById("subscription-cancel-link");
+  var subscriptionSupportLink = document.getElementById("subscription-support-link");
+
+  var supportSection = document.getElementById("support-section");
+  var supportInput = document.getElementById("support-input");
+  var supportCounter = document.getElementById("support-counter");
+  var supportError = document.getElementById("support-error");
+  var supportSubmitButton = document.getElementById("support-submit-button");
 
   var settingsDashboardRow = document.getElementById("settings-dashboard-row");
   var dashboardSection = document.getElementById("dashboard-section");
@@ -234,6 +243,11 @@
   var dashboardRangeFromValue = null;
   var dashboardRangeToValue = null;
 
+  // Support screen (SUPP-01, SUPP-02, D-04) -- remembers which subscriber
+  // screen opened it so goBack() returns there (Payment/Status/Subscription
+  // are the only entry points, per 04-UI-SPEC.md).
+  var supportReturnScreen = null;
+
   function getInitData() {
     if (tg && tg.initData) {
       return tg.initData;
@@ -271,6 +285,11 @@
     // showScreen() applies this default -- reflects whichever period
     // (month label or custom range) is currently active (D-01).
     dashboard: { title: "Дашборд", subtitle: "" },
+    // title is overwritten by openSupportScreen() when the blogger's name
+    // is already known client-side (e.g. opened from the Subscription
+    // detail screen); "Поддержка" is the fallback otherwise (Payment/Status
+    // screens don't hold a blogger display name client-side).
+    support: { title: "Поддержка", subtitle: "поддержка" },
   };
 
   // Screens with no meaningful "back" destination hide the Telegram back
@@ -307,6 +326,7 @@
     cabinetEmptySection.classList.add("hidden");
     subscriptionSection.classList.add("hidden");
     dashboardSection.classList.add("hidden");
+    supportSection.classList.add("hidden");
   }
 
   function showScreen(name) {
@@ -395,6 +415,11 @@
       if (dashboardMode !== "range" || (dashboardRangeFromValue && dashboardRangeToValue)) {
         loadDashboard();
       }
+    } else if (name === "support") {
+      // openSupportScreen() already reset the textarea/counter/error and
+      // the disabled CTA state before calling showScreen() -- no fetch
+      // here, this is a plain form (D-04: no inbox/history to load).
+      supportSection.classList.remove("hidden");
     }
   }
 
@@ -414,6 +439,11 @@
       showScreen("settings");
     } else if (currentScreen === "dashboard") {
       showScreen("settings");
+    } else if (currentScreen === "support") {
+      // Returns to whichever subscriber screen opened Support (Payment,
+      // Status, or Subscription -- 04-UI-SPEC.md); falls back to "payment"
+      // if that was somehow never set.
+      showScreen(supportReturnScreen || "payment");
     } else if (currentScreen === "settings" || currentScreen === "published") {
       showScreen("channels");
       loadChannels();
@@ -537,19 +567,23 @@
 
   // --- Screen 2: about text (ONBD-02) -------------------------------------
 
-  // Shared 300-char limiter for any about textarea (onboarding Screen 2 and
-  // the Settings about-edit screen). This is UX only — the real bound is
-  // the server's OnboardingDetailsIn.about Field(max_length=300)
-  // (app/api/schemas.py); this helper just keeps the client value in sync
+  // Shared char limiter for any textarea-with-counter (onboarding Screen 2,
+  // the Settings about-edit screen, and the Support screen). This is UX
+  // only — the real bound is the server's own Field(max_length=...)
+  // (OnboardingDetailsIn.about=300, SupportMessageIn.message_text=500 --
+  // app/api/schemas.py); this helper just keeps the client value in sync
   // with what the server will accept, including on paste (native
-  // `maxlength` only blocks per-keystroke typing, not paste).
-  function attachAboutLimit(inputEl, counterEl, errorEl) {
+  // `maxlength` only blocks per-keystroke typing, not paste). maxLen
+  // defaults to 300 so every pre-existing caller (About text) is unchanged;
+  // the Support screen passes 500 explicitly (Phase 4 Plan 02).
+  function attachAboutLimit(inputEl, counterEl, errorEl, maxLen) {
     if (!inputEl || !counterEl) {
       return;
     }
+    maxLen = maxLen || 300;
     inputEl.addEventListener("input", function () {
-      if (inputEl.value.length > 300) {
-        inputEl.value = inputEl.value.slice(0, 300);
+      if (inputEl.value.length > maxLen) {
+        inputEl.value = inputEl.value.slice(0, maxLen);
       }
       counterEl.textContent = String(inputEl.value.length);
       if (errorEl) {
@@ -1250,6 +1284,116 @@
       dashboardRangeToValue = dashboardRangeTo.value;
       updateDashboardHeaderSubtitle();
       loadDashboard();
+    });
+  }
+
+  // --- Support screen (SUPP-01, SUPP-02, D-04, Phase 4 Plan 02) -----------
+  // One-way relay -- a single textarea + counter + submit, mirrors the
+  // About-text screen's shape exactly (attachAboutLimit, .about-textarea/
+  // .char-counter/.field-error). No inbox/history screen exists to receive
+  // the blogger's reply -- it arrives as an ordinary bot chat message
+  // (D-04). Reached only from a "Написать в поддержку" secondary link on
+  // the Payment/Status/Subscription screens, wherever subscriberSlug is
+  // already resolved.
+
+  attachAboutLimit(supportInput, supportCounter, supportError, 500);
+
+  function updateSupportSubmitState() {
+    if (!supportInput || !supportSubmitButton) {
+      return;
+    }
+    supportSubmitButton.disabled = !supportInput.value.trim();
+  }
+
+  if (supportInput) {
+    supportInput.addEventListener("input", updateSupportSubmitState);
+  }
+
+  function openSupportScreen() {
+    if (!subscriberSlug) {
+      return;
+    }
+    hapticImpact("light");
+    supportReturnScreen = currentScreen;
+    // Best-effort blogger display name for the header title (04-UI-SPEC.md
+    // "title = the blogger's channel_name") -- only known client-side when
+    // opened from the Subscription detail screen; Payment/Status fall back
+    // to the generic "Поддержка" title (SCREEN_META.support default).
+    SCREEN_META.support.title =
+      (currentScreen === "subscription" &&
+        lastSubscriptionDetail &&
+        lastSubscriptionDetail.blogger_name) ||
+      "Поддержка";
+    supportInput.value = "";
+    supportCounter.textContent = "0";
+    supportError.classList.add("hidden");
+    updateSupportSubmitState();
+    showScreen("support");
+  }
+
+  [paymentSupportLink, statusSupportLink, subscriptionSupportLink].forEach(function (link) {
+    if (link) {
+      link.addEventListener("click", openSupportScreen);
+    }
+  });
+
+  if (supportSubmitButton) {
+    supportSubmitButton.addEventListener("click", function () {
+      var messageText = supportInput.value;
+      if (!messageText.trim()) {
+        return;
+      }
+      hapticImpact("medium");
+      supportError.classList.add("hidden");
+      supportSubmitButton.disabled = true;
+
+      apiFetch(
+        "/api/subscriber/support?blogger_slug=" + encodeURIComponent(subscriberSlug),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message_text: messageText }),
+        }
+      )
+        .then(function (response) {
+          if (response.status === 429) {
+            return response.json().then(function (data) {
+              throw {
+                rateLimited: true,
+                detail:
+                  (data && data.detail) ||
+                  "Подождите несколько минут, прежде чем отправить новое " +
+                    "сообщение в поддержку.",
+              };
+            });
+          }
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function () {
+          hapticNotify("success");
+          updateSupportSubmitState();
+          if (tg && tg.showAlert) {
+            tg.showAlert("Сообщение отправлено. Блогер ответит вам в этом чате.");
+          }
+          goBack();
+        })
+        .catch(function (error) {
+          hapticNotify("error");
+          updateSupportSubmitState();
+          if (error && error.rateLimited) {
+            // Inline field-error -- do NOT clear the typed text, so the
+            // subscriber can retry once the window passes (04-UI-SPEC.md).
+            supportError.textContent = error.detail;
+            supportError.classList.remove("hidden");
+            return;
+          }
+          if (tg && tg.showAlert) {
+            tg.showAlert("Не удалось отправить сообщение. Попробуйте ещё раз.");
+          }
+        });
     });
   }
 
