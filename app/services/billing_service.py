@@ -291,7 +291,7 @@ async def submit_commission_receipt(
     if invoice is None:
         raise NoOpenInvoiceError()
 
-    receipt_service._validate_file(file_bytes, content_type, kind)
+    receipt_service.validate_file(file_bytes, content_type, kind)
 
     # Payment.subscriber_id is a mandatory FK -- a commission receipt is
     # submitted BY the blogger, not a subscriber, so reuse
@@ -303,14 +303,14 @@ async def submit_commission_receipt(
     subscriber = await subscriber_service.get_or_create_subscriber(session, blogger_telegram_id)
 
     if kind == "pdf":
-        existing_chek_numbers = await receipt_service._existing_chek_numbers(
+        existing_chek_numbers = await receipt_service.existing_chek_numbers(
             session, blogger.id, commission=True
         )
         result = receipt_verification.check_pdf(
             file_bytes, _PLATFORM_SELLER_STUB, invoice.commission_amount, existing_chek_numbers
         )
     else:
-        existing_hashes = await receipt_service._existing_file_hashes(
+        existing_hashes = await receipt_service.existing_file_hashes(
             session, blogger.id, commission=True
         )
         result = receipt_verification.check_screenshot(

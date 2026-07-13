@@ -87,7 +87,7 @@ async def _resolve_channel_link(session: AsyncSession, blogger_id: int) -> Chann
     return result.scalar_one_or_none()
 
 
-async def _existing_chek_numbers(
+async def existing_chek_numbers(
     session: AsyncSession, blogger_id: int, *, commission: bool = False
 ) -> set[str]:
     """WR-02: scoped by payment context (commission vs subscriber-facing) so
@@ -110,10 +110,10 @@ async def _existing_chek_numbers(
     return {row[0] for row in result.all()}
 
 
-async def _existing_file_hashes(
+async def existing_file_hashes(
     session: AsyncSession, blogger_id: int, *, commission: bool = False
 ) -> set[str]:
-    """WR-02: see _existing_chek_numbers -- same commission-vs-subscriber
+    """WR-02: see existing_chek_numbers -- same commission-vs-subscriber
     dedup-namespace scoping."""
     invoice_filter = (
         Payment.platform_invoice_id.isnot(None)
@@ -130,7 +130,7 @@ async def _existing_file_hashes(
     return {row[0] for row in result.all()}
 
 
-def _validate_file(file_bytes: bytes, content_type: str, kind: str) -> None:
+def validate_file(file_bytes: bytes, content_type: str, kind: str) -> None:
     if len(file_bytes) > MAX_FILE_SIZE_BYTES:
         raise InvalidReceiptFileError("file exceeds the Bot API 20MB cap")
     if kind == "pdf" and content_type not in _ALLOWED_PDF_CONTENT_TYPES:
@@ -198,18 +198,18 @@ async def submit_receipt(
     if channel_link is None:
         raise NoLinkedChannelError(blogger.id)
 
-    _validate_file(file_bytes, content_type, kind)
+    validate_file(file_bytes, content_type, kind)
 
     subscriber = await subscriber_service.get_or_create_subscriber(session, telegram_user_id)
     price = blogger.price or 0
 
     if kind == "pdf":
-        existing_chek_numbers = await _existing_chek_numbers(session, blogger.id)
+        chek_numbers = await existing_chek_numbers(session, blogger.id)
         result = receipt_verification.check_pdf(
-            file_bytes, blogger, price, existing_chek_numbers
+            file_bytes, blogger, price, chek_numbers
         )
     else:
-        existing_hashes = await _existing_file_hashes(session, blogger.id)
+        existing_hashes = await existing_file_hashes(session, blogger.id)
         result = receipt_verification.check_screenshot(file_bytes, blogger, existing_hashes)
 
     is_duplicate = result.outcome == "duplicate"
