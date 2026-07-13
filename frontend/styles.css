@@ -729,7 +729,10 @@ html, body {
   height: 20px;
   border-radius: 50%;
   background: #FFFFFF;
-  transition: transform 0.15s ease;
+  /* Spring/overshoot easing (design polish quick win #2) — matches
+     TelegramUI's Switch knob transition, makes the flip feel "alive"
+     instead of mechanical (research: MINIAPP-DESIGN-REFERENCES.md §2/§7.2). */
+  transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
 .toggle.toggle--on .toggle__knob {
