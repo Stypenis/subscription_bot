@@ -236,6 +236,16 @@ html, body {
   gap: var(--space-md);
 }
 
+/* Icon/illustration slot above the heading (design polish quick win #4) —
+   matches TelegramUI's Placeholder component's optional children slot
+   before the header text (research: MINIAPP-DESIGN-REFERENCES.md §2/§7.4).
+   A plain Unicode glyph, same convention as this project's other icons
+   (channel-row__check's "✓", list-row__chev's "›") — no new asset files. */
+.empty-state__icon {
+  font-size: 40px;
+  line-height: 1;
+}
+
 .empty-state__heading {
   font-size: var(--font-heading-size);
   font-weight: 600;
