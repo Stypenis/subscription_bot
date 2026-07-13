@@ -30,6 +30,7 @@
 
     <!-- Empty state (D-05): no empty list, just add-admin instructions -->
     <section id="empty-state-section" class="empty-state hidden">
+      <div class="empty-state__icon" aria-hidden="true">&#128225;</div>
       <h1 class="empty-state__heading">Каналов пока нет</h1>
       <p class="empty-state__body">
         Бот увидит канал только после того, как вы добавите его администратором — единственное ручное действие, без BotFather.
@@ -64,7 +65,7 @@
       <div class="screen__label">Предпросмотр страницы</div>
       <div class="card-white preview-card">
         <img id="preview-photo" class="preview-card__photo hidden" alt="" />
-        <div class="preview-card__title" id="preview-title">Загрузка...</div>
+        <div class="preview-card__title" id="preview-title"></div>
       </div>
 
       <button class="cta-button" id="price-continue" type="button">Далее</button>
@@ -298,6 +299,7 @@
          blogger catalog (REQUIREMENTS.md Out of Scope "Каталог
          блогеров") -- the body copy explains the correct path instead. -->
     <section id="cabinet-empty-section" class="empty-state hidden">
+      <div class="empty-state__icon" aria-hidden="true">&#128237;</div>
       <h1 class="empty-state__heading">Пока нет подписок</h1>
       <p class="empty-state__body">Подписки открываются по ссылке блогера. Если у вас есть такая ссылка — перейдите по ней, чтобы оформить подписку.</p>
     </section>

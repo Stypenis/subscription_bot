@@ -18,6 +18,21 @@
   --color-text-secondary: rgba(60, 60, 67, 0.6);
   --color-hairline: rgba(0, 0, 0, 0.1);
 
+  /* Status badge tokens (design polish quick win #5) — same hex values the
+     .status-badge--* rules previously hardcoded inline, extracted into
+     named tokens per the existing --color-* convention. Intentionally NOT
+     synced to tg.themeParams like the base UI-chrome vars above — these are
+     theme-independent semantic status colors (decided separately), this
+     pass is purely "magic hex → named token." */
+  --color-badge-warning-bg: #FFF3CD;
+  --color-badge-warning-text: #856404;
+  --color-badge-success-bg: #D1FAE5;
+  --color-badge-success-text: #065F46;
+  --color-badge-neutral-bg: rgba(60, 60, 67, 0.08);
+  --color-badge-neutral-text: var(--color-text-secondary);
+  --color-badge-destructive-bg: #FDE8E7;
+  --color-badge-destructive-text: #B42318;
+
   /* Spacing scale (8-point) */
   --space-xs: 4px;
   --space-sm: 8px;
@@ -49,6 +64,41 @@ html, body {
   font-weight: 400;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Press feedback (design polish quick win #1) — dim-on-press for card/
+   button-shaped tappables, background-tint for full-width list rows that
+   already sit on a white container background (mirrors TelegramUI's
+   Tappable/Cell pattern; research: MINIAPP-DESIGN-REFERENCES.md §2/§7.1).
+   Nothing in this app visibly responded to touch before this. */
+.cta-button,
+.cabinet-card,
+.link-card,
+.secondary-link,
+.add-admin-row,
+.compliance-banner,
+.offer-fulltext-link {
+  transition: opacity .15s ease-out;
+}
+
+.cta-button:active,
+.cabinet-card:active,
+.link-card:active,
+.secondary-link:active,
+.add-admin-row:active,
+.compliance-banner:active,
+.offer-fulltext-link:active {
+  opacity: .65;
+}
+
+.channel-row,
+.list-row {
+  transition: background-color .15s ease-out;
+}
+
+.channel-row:active,
+.list-row:active {
+  background: rgba(0, 0, 0, 0.04);
 }
 
 /* Header bar — persistent structural component, every screen (01-UI-SPEC.md) */
@@ -201,6 +251,16 @@ html, body {
   gap: var(--space-md);
 }
 
+/* Icon/illustration slot above the heading (design polish quick win #4) —
+   matches TelegramUI's Placeholder component's optional children slot
+   before the header text (research: MINIAPP-DESIGN-REFERENCES.md §2/§7.4).
+   A plain Unicode glyph, same convention as this project's other icons
+   (channel-row__check's "✓", list-row__chev's "›") — no new asset files. */
+.empty-state__icon {
+  font-size: 40px;
+  line-height: 1;
+}
+
 .empty-state__heading {
   font-size: var(--font-heading-size);
   font-weight: 600;
@@ -214,6 +274,25 @@ html, body {
 
 .hidden {
   display: none !important;
+}
+
+/* Skeleton loading placeholder (design polish quick win #3) — replaces the
+   literal "Загрузка..." text with a pulsing background-opacity loop, not a
+   diagonal shimmer-sweep gradient (matches TelegramUI's own Skeleton
+   component, which is simpler to do in vanilla CSS; research:
+   MINIAPP-DESIGN-REFERENCES.md §2/§7.3). Animates the element's own
+   background directly rather than a ::after overlay, since ::after does not
+   reliably render on replaced elements like <img> (#preview-photo /
+   #settings-channel-photo also use this class). Toggled via JS
+   (classList.add/remove('skeleton')) while the real value is pending. */
+@keyframes skeleton-fade {
+  0%, 100% { opacity: .4; }
+  50% { opacity: .7; }
+}
+
+.skeleton {
+  background: var(--color-bg);
+  animation: skeleton-fade 1.8s linear infinite;
 }
 
 /* Shared white card + primary CTA (Screens 2 & 3, 01-UI-SPEC.md Color: Accent 10%) */
@@ -591,31 +670,31 @@ html, body {
 }
 
 .status-badge--warning {
-  background: #FFF3CD;
-  color: #856404;
+  background: var(--color-badge-warning-bg);
+  color: var(--color-badge-warning-text);
 }
 
 /* Confirmed variant (PAY-05, 02-UI-SPEC.md Color: Success) -- first
    subscriber-facing use of the Success token Phase 1 already reserved. */
 .status-badge--success {
-  background: #D1FAE5;
-  color: #065F46;
+  background: var(--color-badge-success-bg);
+  color: var(--color-badge-success-text);
 }
 
 /* Cabinet "Отменена" variant (CAB-03, 03-UI-SPEC.md Color: Neutral, new
    this phase) -- grayscale on purpose: an informational, subscriber-chosen
    state, not a warning or error. */
 .status-badge--neutral {
-  background: rgba(60, 60, 67, 0.08);
-  color: var(--color-text-secondary);
+  background: var(--color-badge-neutral-bg);
+  color: var(--color-badge-neutral-text);
 }
 
 /* Cabinet "Доступ закрыт" variant (RENEW-03 terminal, 03-UI-SPEC.md Color:
    Destructive badge -- declared in 02-UI-SPEC.md but never shipped until
    this phase). */
 .status-badge--destructive {
-  background: #FDE8E7;
-  color: #B42318;
+  background: var(--color-badge-destructive-bg);
+  color: var(--color-badge-destructive-text);
 }
 
 .status-body {
@@ -694,7 +773,10 @@ html, body {
   height: 20px;
   border-radius: 50%;
   background: #FFFFFF;
-  transition: transform 0.15s ease;
+  /* Spring/overshoot easing (design polish quick win #2) — matches
+     TelegramUI's Switch knob transition, makes the flip feel "alive"
+     instead of mechanical (research: MINIAPP-DESIGN-REFERENCES.md §2/§7.2). */
+  transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
 .toggle.toggle--on .toggle__knob {
