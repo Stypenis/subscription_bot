@@ -216,7 +216,17 @@ async def get_dashboard(
     _resolve_owned_blogger FIRST (DASH-04) -- this is the ONLY place
     ownership is checked; dashboard_service never sees a client-supplied
     blogger id, only the optional period_start/period_end query params
-    (D-01's month-switcher/custom-range selection)."""
+    (D-01's month-switcher/custom-range selection).
+
+    WR-03: period_start/period_end must be both-or-neither -- a partial
+    pair is rejected with 422 rather than silently falling back to the
+    current calendar month, which would otherwise look like "the requested
+    range had no data" to the caller."""
+    if (period_start is None) != (period_end is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="period_start and period_end must both be provided, or both omitted",
+        )
     blogger = await _resolve_owned_blogger(session, auth)
     summary = await dashboard_service.get_dashboard(
         session, blogger, period_start, period_end
