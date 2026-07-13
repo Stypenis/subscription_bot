@@ -2,7 +2,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
 
 :root {
-  /* Color */
+  /* Color — base UI-chrome values (bg, card, accent, text, text-secondary)
+     are fallback defaults for outside-Telegram testing only. At runtime,
+     app.js's applyTelegramTheme() overwrites these five via
+     document.documentElement.style.setProperty(...) from tg.themeParams, so
+     the Mini App follows the user's actual Telegram theme. Semantic status
+     colors (success/destructive) and --color-hairline have no direct
+     themeParams equivalent and always use these hardcoded values. */
   --color-bg: #EFEFF4;
   --color-card: #FFFFFF;
   --color-accent: #007AFF;

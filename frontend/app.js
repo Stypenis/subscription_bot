@@ -46,6 +46,57 @@
     tg.expand();
   }
 
+  // --- Telegram theme sync -------------------------------------------------
+  // Maps this app's base UI-chrome custom properties (background, card,
+  // text, accent/button) onto tg.themeParams so the Mini App follows the
+  // user's actual Telegram theme instead of the hardcoded :root defaults in
+  // styles.css. Those :root values remain as fallback for outside-Telegram
+  // testing. Semantic status colors (--color-success, --color-destructive,
+  // --color-hairline) have no direct themeParams match and are left as-is.
+  var THEME_PARAM_MAP = {
+    "--color-bg": "bg_color",
+    "--color-card": "secondary_bg_color",
+    "--color-accent": "button_color",
+    "--color-text": "text_color",
+    "--color-text-secondary": "hint_color",
+  };
+
+  function applyTelegramTheme() {
+    if (!tg || !tg.themeParams) {
+      return;
+    }
+    var params = tg.themeParams;
+    Object.keys(THEME_PARAM_MAP).forEach(function (cssVar) {
+      var value = params[THEME_PARAM_MAP[cssVar]];
+      if (value) {
+        document.documentElement.style.setProperty(cssVar, value);
+      }
+    });
+  }
+
+  applyTelegramTheme();
+  if (tg && tg.onEvent) {
+    tg.onEvent("themeChanged", applyTelegramTheme);
+  }
+
+  // --- Haptic feedback helpers ----------------------------------------------
+  // Thin wrappers around tg.HapticFeedback so every call site stays a single
+  // guarded line. impactOccurred: light for generic taps/navigation (list
+  // rows, chevrons, back), medium for primary CTA button presses.
+  // notificationOccurred: success on confirmed mutations, error on failed
+  // mutations/validation errors.
+  function hapticImpact(style) {
+    if (tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred) {
+      tg.HapticFeedback.impactOccurred(style);
+    }
+  }
+
+  function hapticNotify(type) {
+    if (tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred) {
+      tg.HapticFeedback.notificationOccurred(type);
+    }
+  }
+
   var headerTitle = document.getElementById("header-title");
   var headerSubtitle = document.getElementById("header-subtitle");
   var backButton = document.getElementById("back-button");
@@ -300,6 +351,7 @@
   }
 
   function goBack() {
+    hapticImpact("light");
     if (currentScreen === "about") {
       showScreen("channels");
     } else if (currentScreen === "price") {
@@ -355,6 +407,7 @@
     li.appendChild(check);
 
     li.addEventListener("click", function () {
+      hapticImpact("light");
       selectedChannel = { chat_id: channel.chat_id, title: channel.title };
       Array.prototype.forEach.call(
         listEl.querySelectorAll(".channel-row"),
@@ -400,7 +453,10 @@
   }
 
   if (addAdminRow) {
-    addAdminRow.addEventListener("click", openAddAdminInstructions);
+    addAdminRow.addEventListener("click", function () {
+      hapticImpact("light");
+      openAddAdminInstructions();
+    });
   }
 
   if (channelContinueButton) {
@@ -408,6 +464,7 @@
       if (!selectedChannel) {
         return;
       }
+      hapticImpact("medium");
       showScreen("about");
     });
   }
@@ -456,7 +513,9 @@
   if (aboutContinueButton) {
     aboutContinueButton.addEventListener("click", function () {
       var about = aboutInput.value;
+      hapticImpact("medium");
       if (about.length > 300) {
+        hapticNotify("error");
         aboutError.classList.remove("hidden");
         return;
       }
@@ -476,6 +535,7 @@
           showScreen("price");
         })
         .catch(function () {
+          hapticNotify("error");
           aboutError.classList.remove("hidden");
         });
     });
@@ -527,7 +587,9 @@
     priceContinueButton.addEventListener("click", function () {
       var rawPrice = priceInput.value;
       var price = parseFloat(rawPrice);
+      hapticImpact("medium");
       if (!(price > 0)) {
+        hapticNotify("error");
         priceError.classList.remove("hidden");
         return;
       }
@@ -548,6 +610,7 @@
           showScreen("compliance");
         })
         .catch(function () {
+          hapticNotify("error");
           priceError.classList.remove("hidden");
         });
     });
@@ -573,6 +636,7 @@
       if (!selectedChannel) {
         return;
       }
+      hapticImpact("medium");
       publishButton.disabled = true;
 
       apiFetch("/api/blogger/publish", {
@@ -593,12 +657,14 @@
         })
         .then(function (result) {
           // result.page_url is https://t.me/<bot_username>?startapp=<slug> (D-08)
+          hapticNotify("success");
           publishedLinkEl.textContent = result.page_url.replace(/^https:\/\//, "");
           publishedLinkEl.dataset.fullUrl = result.page_url;
           publishButton.disabled = false;
           showScreen("published");
         })
         .catch(function () {
+          hapticNotify("error");
           publishButton.disabled = false;
           if (tg && tg.showAlert) {
             tg.showAlert("Не удалось опубликовать страницу. Попробуйте ещё раз.");
@@ -611,12 +677,14 @@
 
   if (copyLinkButton) {
     copyLinkButton.addEventListener("click", function () {
+      hapticImpact("light");
       var fullUrl = publishedLinkEl.dataset.fullUrl || "";
       if (!fullUrl) {
         return;
       }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(fullUrl).then(function () {
+          hapticNotify("success");
           copyLinkButton.textContent = "Скопировано ✓";
         });
       } else if (tg && tg.showAlert) {
@@ -627,6 +695,7 @@
 
   if (openSettingsButton) {
     openSettingsButton.addEventListener("click", function () {
+      hapticImpact("light");
       showScreen("settings");
     });
   }
@@ -696,23 +765,27 @@
 
   if (settingsPriceRow) {
     settingsPriceRow.addEventListener("click", function () {
+      hapticImpact("light");
       showScreen("priceEdit");
     });
   }
 
   if (settingsAboutRow) {
     settingsAboutRow.addEventListener("click", function () {
+      hapticImpact("light");
       showScreen("aboutEdit");
     });
   }
 
   if (settingsLinkRow) {
     settingsLinkRow.addEventListener("click", function () {
+      hapticImpact("light");
       if (!lastSettings || !lastSettings.page_url) {
         return;
       }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(lastSettings.page_url).then(function () {
+          hapticNotify("success");
           if (tg && tg.showAlert) {
             tg.showAlert("Ссылка скопирована");
           }
@@ -725,6 +798,7 @@
 
   if (complianceBanner) {
     complianceBanner.addEventListener("click", function () {
+      hapticImpact("light");
       showScreen("settingsCompliance");
     });
   }
@@ -734,7 +808,9 @@
   if (settingsPriceSave) {
     settingsPriceSave.addEventListener("click", function () {
       var price = parseFloat(settingsPriceInput.value);
+      hapticImpact("medium");
       if (!(price > 0)) {
+        hapticNotify("error");
         settingsPriceError.classList.remove("hidden");
         return;
       }
@@ -753,11 +829,13 @@
           return response.json();
         })
         .then(function (data) {
+          hapticNotify("success");
           lastSettings = data;
           settingsPriceSave.disabled = false;
           showScreen("settings");
         })
         .catch(function () {
+          hapticNotify("error");
           settingsPriceSave.disabled = false;
           settingsPriceError.classList.remove("hidden");
         });
@@ -773,6 +851,7 @@
 
   if (settingsAboutSave) {
     settingsAboutSave.addEventListener("click", function () {
+      hapticImpact("medium");
       settingsAboutSave.disabled = true;
 
       apiFetch("/api/blogger/onboarding-details", {
@@ -787,11 +866,13 @@
           return response.json();
         })
         .then(function (data) {
+          hapticNotify("success");
           lastSettings = data;
           settingsAboutSave.disabled = false;
           showScreen("settings");
         })
         .catch(function () {
+          hapticNotify("error");
           settingsAboutSave.disabled = false;
           settingsAboutError.classList.remove("hidden");
         });
@@ -815,6 +896,7 @@
 
   if (settingsComplianceSave) {
     settingsComplianceSave.addEventListener("click", function () {
+      hapticImpact("medium");
       settingsComplianceSave.disabled = true;
 
       apiFetch("/api/blogger/compliance", {
@@ -833,11 +915,13 @@
           return response.json();
         })
         .then(function (data) {
+          hapticNotify("success");
           lastSettings = data;
           settingsComplianceSave.disabled = false;
           showScreen("settings");
         })
         .catch(function () {
+          hapticNotify("error");
           settingsComplianceSave.disabled = false;
           if (tg && tg.showAlert) {
             tg.showAlert("Не удалось сохранить. Попробуйте ещё раз.");
@@ -851,12 +935,14 @@
   if (offerFulltextLink) {
     offerFulltextLink.addEventListener("click", function (event) {
       event.preventDefault();
+      hapticImpact("light");
       showScreen("offerFulltext");
     });
   }
 
   if (offerAcceptButton) {
     offerAcceptButton.addEventListener("click", function () {
+      hapticImpact("medium");
       offerAcceptButton.disabled = true;
       apiFetch("/api/subscriber/accept-offer", { method: "POST" })
         .then(function (response) {
@@ -866,6 +952,7 @@
           return response.json();
         })
         .then(function () {
+          hapticNotify("success");
           offerAcceptButton.disabled = false;
           // OFFER-02: acceptance is never re-shown once set. The server
           // already recorded it — advance straight to Screen 2 rather than
@@ -873,6 +960,7 @@
           showScreen("payment");
         })
         .catch(function () {
+          hapticNotify("error");
           offerAcceptButton.disabled = false;
           if (tg && tg.showAlert) {
             tg.showAlert("Не удалось принять оферту. Попробуйте ещё раз.");
@@ -896,6 +984,7 @@
       // eslint-disable-next-line no-new
       new URL(link);
     } catch (error) {
+      hapticNotify("error");
       if (tg && tg.showAlert) {
         tg.showAlert("Ссылка на оплату указана некорректно. Обратитесь к автору канала.");
       }
@@ -913,12 +1002,16 @@
   if (paymentLinkCard) {
     paymentLinkCard.addEventListener("click", function (event) {
       event.preventDefault();
+      hapticImpact("light");
       openPaymentLink();
     });
   }
 
   if (paymentCtaButton) {
-    paymentCtaButton.addEventListener("click", openPaymentLink);
+    paymentCtaButton.addEventListener("click", function () {
+      hapticImpact("medium");
+      openPaymentLink();
+    });
   }
 
   function loadPaymentInfo() {
@@ -1012,6 +1105,7 @@
 
   if (statusCtaButton) {
     statusCtaButton.addEventListener("click", function () {
+      hapticImpact("medium");
       if (statusCtaButton.dataset.action === "close") {
         // Rejected variant: "Отправить чек ещё раз" returns the subscriber
         // to the bot chat, where receipt intake actually happens (receipt
@@ -1041,6 +1135,7 @@
           .then(function (data) {
             statusCtaButton.disabled = false;
             if (data.invite_link) {
+              hapticNotify("success");
               if (tg && tg.openTelegramLink) {
                 tg.openTelegramLink(data.invite_link);
               } else {
@@ -1050,11 +1145,15 @@
               if (tg && tg.showAlert) {
                 tg.showAlert("Вы уже в канале — откройте его в списке чатов Telegram.");
               }
-            } else if (tg && tg.showAlert) {
-              tg.showAlert("Не удалось создать ссылку. Попробуйте ещё раз.");
+            } else {
+              hapticNotify("error");
+              if (tg && tg.showAlert) {
+                tg.showAlert("Не удалось создать ссылку. Попробуйте ещё раз.");
+              }
             }
           })
           .catch(function () {
+            hapticNotify("error");
             statusCtaButton.disabled = false;
             if (tg && tg.showAlert) {
               tg.showAlert("Не удалось создать ссылку. Попробуйте ещё раз.");
@@ -1116,6 +1215,7 @@
     li.className = "card-white cabinet-card";
     if (item.blogger_slug) {
       li.addEventListener("click", function () {
+        hapticImpact("light");
         loadSubscriptionDetail(item.blogger_slug);
       });
     }
@@ -1364,6 +1464,7 @@
         return;
       }
 
+      hapticImpact("light");
       var previousValue = !!lastSubscriptionDetail.auto_renew;
       var nextValue = !previousValue;
 
@@ -1389,10 +1490,12 @@
           return response.json();
         })
         .then(function (data) {
+          hapticNotify("success");
           renderSubscriptionDetail(data);
         })
         .catch(function () {
           // Revert the optimistic toggle -- the server is authoritative.
+          hapticNotify("error");
           lastSubscriptionDetail.auto_renew = previousValue;
           subscriptionToggle.classList.toggle("toggle--on", previousValue);
           subscriptionToggle.setAttribute("aria-checked", String(previousValue));
@@ -1408,6 +1511,7 @@
       if (!lastSubscriptionDetail || !lastSubscriptionDetail.blogger_slug) {
         return;
       }
+      hapticImpact("light");
       var bloggerSlug = lastSubscriptionDetail.blogger_slug;
       var message =
         "Отменить подписку на канал «" + (lastSubscriptionDetail.blogger_name || "") +
@@ -1429,6 +1533,7 @@
           if (buttonId !== "confirm") {
             return;
           }
+          hapticImpact("medium");
           apiFetch(
             "/api/subscriber/subscription/" + encodeURIComponent(bloggerSlug) + "/cancel",
             { method: "POST" }
@@ -1440,9 +1545,11 @@
               return response.json();
             })
             .then(function (data) {
+              hapticNotify("success");
               renderSubscriptionDetail(data);
             })
             .catch(function () {
+              hapticNotify("error");
               if (tg && tg.showAlert) {
                 tg.showAlert("Не удалось изменить автопродление. Попробуйте ещё раз.");
               }
@@ -1458,11 +1565,13 @@
       if (action !== "renew" && action !== "resubscribe") {
         return;
       }
+      hapticImpact("medium");
       // CAB-02: reuses the existing subscriber payment/receipt flow for
       // this blogger (Phase 2 PAY-01) rather than a new renewal-payment
       // screen -- a renewal is the same receipt flow at the blogger's
       // current price.
       if (!lastSubscriptionDetail || !lastSubscriptionDetail.blogger_slug) {
+        hapticNotify("error");
         if (tg && tg.showAlert) {
           tg.showAlert("Не удалось начать продление. Попробуйте ещё раз.");
         }
@@ -1471,6 +1580,7 @@
       try {
         enterSubscriberFlow(lastSubscriptionDetail.blogger_slug);
       } catch (error) {
+        hapticNotify("error");
         if (tg && tg.showAlert) {
           tg.showAlert("Не удалось начать продление. Попробуйте ещё раз.");
         }
