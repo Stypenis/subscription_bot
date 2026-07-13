@@ -69,8 +69,8 @@ Requirements for initial release (MVP). Each maps to roadmap phases.
 
 ### Platform Billing (комиссия платформы)
 
-- [ ] **BILL-01**: Комиссия платформы за подтверждённого подписчика — настраиваемый параметр, не захардкоженное число
-- [ ] **BILL-02**: Раз в месяц бот считает подтверждённых подписчиков за период у каждого блогера и выставляет счёт той же схемой (платёжная ссылка платформы + чек)
+- [x] **BILL-01**: Комиссия платформы за подтверждённого подписчика — настраиваемый параметр, не захардкоженное число
+- [x] **BILL-02**: Раз в месяц бот считает подтверждённых подписчиков за период у каждого блогера и выставляет счёт той же схемой (платёжная ссылка платформы + чек)
 
 ## v2 Requirements
 
@@ -140,8 +140,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DASH-04 | Phase 4 | Complete |
 | SUPP-01 | Phase 4 | Complete |
 | SUPP-02 | Phase 4 | Complete |
-| BILL-01 | Phase 4 | Pending |
-| BILL-02 | Phase 4 | Pending |
+| BILL-01 | Phase 4 | Complete |
+| BILL-02 | Phase 4 | Complete |
 
 **Coverage:**
 
