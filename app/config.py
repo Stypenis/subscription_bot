@@ -14,6 +14,16 @@ class Settings(BaseSettings):
     webhook_secret: str
     database_url: str
     platform_commission: float = 10.0
+    # Phase 4 Plan 03 (BILL-02, D-02): the platform's own payment link (same
+    # scheme subscribers already use for a blogger -- a link + receipt, no
+    # payment-provider integration) and the platform admin's Telegram user
+    # id, which receives the retargeted commission-receipt review queue DM
+    # (D-02: same review machinery as Phase 2, only the reviewer changes).
+    # Both optional so the app still boots before these are configured; the
+    # monthly sweep DM simply carries an empty link and the commission
+    # review DM is skipped until platform_admin_telegram_id is set.
+    platform_payment_link: str | None = None
+    platform_admin_telegram_id: int | None = None
     # Optional: the app's own public HTTPS base URL (no trailing slash), e.g.
     # a Railway domain in production. When set, app.main registers the
     # Telegram webhook (with the explicit allowed_updates fix, 02-RESEARCH.md

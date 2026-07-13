@@ -287,9 +287,63 @@ class Payment(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
+    # Phase 4 Plan 03 (BILL-01/BILL-02, D-02): non-NULL marks this Payment as
+    # a blogger's COMMISSION receipt to the platform rather than a
+    # subscriber's receipt to a blogger -- the review-queue callback
+    # (app/bot/handlers.py::_handle_review_action) branches on this exact
+    # column to retarget both the reviewer authorization check and the
+    # confirm/reject copy. lazy="selectin" mirrors Payment.blogger's own
+    # relationship style so the callback never needs a second hand-rolled
+    # query to reach `payment.platform_invoice.period_start`/`.status`.
+    platform_invoice_id: Mapped[int | None] = mapped_column(
+        ForeignKey("platform_invoices.id"), nullable=True
+    )
+    platform_invoice: Mapped["PlatformInvoice | None"] = relationship(
+        "PlatformInvoice", lazy="selectin", viewonly=True
+    )
+
     __table_args__ = (
         UniqueConstraint("blogger_id", "chek_number", name="uq_payments_blogger_chek"),
         UniqueConstraint("blogger_id", "file_hash", name="uq_payments_blogger_filehash"),
+    )
+
+
+class PlatformInvoice(Base):
+    """One monthly commission invoice for one blogger (BILL-01, BILL-02) --
+    Phase 4 Plan 03. Created by app/services/billing_service.py's
+    sweep_monthly_commission() for the PRIOR calendar month, once per
+    (blogger, period_start) -- the UniqueConstraint below is BILL-02's
+    idempotency guard at the DB level: a re-run of the sweep for a period a
+    blogger was already invoiced for can never insert a second row, even
+    under a concurrent-race sweep run (mirrors Payment's own
+    dedup-constraint-as-race-backstop pattern, RESEARCH.md Pattern 4/8).
+
+    status: "unpaid" (just invoiced, no commission receipt yet) | "paid"
+    (the platform admin confirmed a linked commission Payment) | "rejected"
+    (the platform admin rejected the linked commission Payment -- no
+    automated penalty/suspension mechanism exists, per 04-UI-SPEC.md Open
+    Item #2, explicitly out of scope for this MVP).
+    """
+
+    __tablename__ = "platform_invoices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    blogger_id: Mapped[int] = mapped_column(
+        ForeignKey("bloggers.id"), nullable=False, index=True
+    )
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    confirmed_count: Mapped[int] = mapped_column(nullable=False)
+    commission_amount: Mapped[int] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="unpaid")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "blogger_id", "period_start", name="uq_platform_invoices_blogger_period_start"
+        ),
     )
 
 
