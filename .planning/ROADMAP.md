@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Blogger Onboarding & Subscription Page** - Blogger connects a channel, sets price/description, clears compliance, and gets a live subscription page (completed 2026-07-11)
 - [x] **Phase 2: Subscriber Payment & Access** - Subscriber accepts the offer, pays via the blogger's link, submits a receipt, and gets automatic (provisional + reviewed) channel access (completed 2026-07-11)
 - [x] **Phase 3: Subscription Lifecycle & Cabinet** - Subscriber self-manages their subscription; renewal reminders, grace period, and revocation run automatically (completed 2026-07-12)
-- [ ] **Phase 4: Blogger Operations & Platform Billing** - Blogger sees revenue/churn dashboard and gets support messages; platform bills its own commission monthly
+- [x] **Phase 4: Blogger Operations & Platform Billing** - Blogger sees revenue/churn dashboard and gets support messages; platform bills its own commission monthly (completed 2026-07-13)
 
 ## Phase Details
 
@@ -145,7 +145,7 @@ Plans:
   3. Subscriber support messages sent from the Mini App are forwarded directly to the blogger with the sender identified, rate-limited so one subscriber can't spam support.
   4. Once a month, the platform tallies each blogger's confirmed subscribers for the period and bills them a commission (a configurable parameter, never hardcoded) through the same payment-link-plus-receipt flow used for subscriber payments.
 
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans complete
 Plans:
 
 **Wave 1**
@@ -158,7 +158,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 04-03-PLAN.md — Platform commission billing: monthly sweep + configurable per-subscriber rate + receipt review retargeted to platform admin (BILL-01, BILL-02)
+- [x] 04-03-PLAN.md — Platform commission billing: monthly sweep + configurable per-subscriber rate + receipt review retargeted to platform admin (BILL-01, BILL-02)
 
 **UI hint**: yes
 
@@ -172,4 +172,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Blogger Onboarding & Subscription Page | 4/4 | Complete   | 2026-07-11 |
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
-| 4. Blogger Operations & Platform Billing | 2/3 | In Progress|  |
+| 4. Blogger Operations & Platform Billing | 3/3 | Complete   | 2026-07-13 |
