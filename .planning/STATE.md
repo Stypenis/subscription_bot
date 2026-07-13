@@ -5,8 +5,8 @@ milestone_name: milestone
 current_phase: 03
 current_phase_name: subscription-lifecycle-cabinet
 status: executing
-stopped_at: "Phase 3 VERIFICATION passed (16/16 must-haves, 74/74 tests) — 3 code-review findings fixed and re-verified in code. Human UAT (real Telegram Mini App walkthrough) still owed before Phase 3 is fully closed out. RESUME HERE: run human UAT for Phase 3, then start Phase 4 (Blogger Operations & Platform Billing) discuss-phase."
-last_updated: "2026-07-13T11:37:23.129Z"
+stopped_at: "Phase 3 fully closed (VERIFICATION passed). Phase 4 discuss-phase done (04-CONTEXT.md: dashboard month-switcher+custom range, platform billing reuses Phase 2 receipt flow with admin as reviewer, 115-FZ risk retired as already-mitigated, support = one-way relay via Telegram native reply, 10min rate limit). RESUME HERE: run /gsd-plan-phase 4. Human UAT for Phase 3 (real Telegram Mini App walkthrough) still owed, can happen anytime before final deploy."
+last_updated: "2026-07-13T11:49:28.177Z"
 last_activity: 2026-07-12
 last_activity_desc: Phase 03 execution started
 progress:
@@ -89,7 +89,6 @@ None yet.
 - Phase 2 planning: "Мой Налог" PDF receipt format is unverified against a real sample — get one before building extraction logic (research/SUMMARY.md gap)
 - Phase 2 planning: exact file-hash dedup alone is insufficient for screenshot fraud (defeated by re-save/re-compress) — decide during discuss-phase whether to add perceptual hashing now or ship as a documented gap
 - Phase 2 planning: decide blogger manual-review UI location — bot inline buttons (research recommendation, cheaper) vs. a Mini App review queue screen
-- Phase 4 planning: RU 115-FZ banking-pattern risk applies to the platform's own monthly commission collection, not just bloggers — needs an explicit decision/fallback before this ships broadly, not purely an engineering call
 - Standing practice from Phase 2 onward: use a throwaway test bot/channel to walk through payment→access→revoke→renew before any deploy touching that code (no separate staging environment planned)
 
 ## Deferred Items
@@ -102,6 +101,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-07-13T11:37:23.114Z
-Stopped at: Phase 3 VERIFICATION passed (16/16 must-haves, 74/74 tests) — 3 code-review findings fixed and re-verified in code. Human UAT (real Telegram Mini App walkthrough) still owed before Phase 3 is fully closed out. RESUME HERE: run human UAT for Phase 3, then start Phase 4 (Blogger Operations & Platform Billing) discuss-phase.
+Last session: 2026-07-13T11:49:28.166Z
+Stopped at: Phase 3 fully closed (VERIFICATION passed). Phase 4 discuss-phase done (04-CONTEXT.md: dashboard month-switcher+custom range, platform billing reuses Phase 2 receipt flow with admin as reviewer, 115-FZ risk retired as already-mitigated, support = one-way relay via Telegram native reply, 10min rate limit). RESUME HERE: run /gsd-plan-phase 4. Human UAT for Phase 3 (real Telegram Mini App walkthrough) still owed, can happen anytime before final deploy.
 Resume file: None
