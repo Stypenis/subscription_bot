@@ -343,7 +343,7 @@ async def on_support_reply(message: Message, bot) -> None:
     submit_support_message at all."""
     async with async_session_maker() as session:
         support_msg = await support_service.get_by_forwarded_message_id(
-            session, message.reply_to_message.message_id
+            session, message.reply_to_message.message_id, message.from_user.id
         )
         if support_msg is None or support_msg.blogger.telegram_user_id != message.from_user.id:
             return

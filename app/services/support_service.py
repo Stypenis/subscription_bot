@@ -142,15 +142,25 @@ async def submit_support_message(
 
 
 async def get_by_forwarded_message_id(
-    session: AsyncSession, forwarded_message_id: int
+    session: AsyncSession, forwarded_message_id: int, blogger_telegram_id: int
 ) -> SupportMessage | None:
     """Resolves a SupportMessage row with its owning Blogger/Subscriber
     already eager-loaded (relationship, lazy="selectin") -- so the reply
     handler's mandatory ownership re-check (mirrors T-02-03-01) never needs
-    a second hand-rolled query."""
+    a second hand-rolled query.
+
+    Telegram's message_id is only unique per-chat, not globally, so the
+    lookup is scoped to the replying blogger's own telegram_user_id
+    (CR-01) -- otherwise two different bloggers' forwarded support DMs can
+    share the same forwarded_message_id and either crash on
+    MultipleResultsFound or resolve to the wrong blogger's row."""
     result = await session.execute(
-        select(SupportMessage).where(
-            SupportMessage.forwarded_message_id == forwarded_message_id
+        select(SupportMessage)
+        .join(Blogger, Blogger.id == SupportMessage.blogger_id)
+        .where(
+            SupportMessage.forwarded_message_id == forwarded_message_id,
+            Blogger.telegram_user_id == blogger_telegram_id,
         )
+        .order_by(SupportMessage.created_at.desc())
     )
-    return result.scalar_one_or_none()
+    return result.scalars().first()
