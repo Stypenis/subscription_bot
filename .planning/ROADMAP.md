@@ -145,7 +145,21 @@ Plans:
   3. Subscriber support messages sent from the Mini App are forwarded directly to the blogger with the sender identified, rate-limited so one subscriber can't spam support.
   4. Once a month, the platform tallies each blogger's confirmed subscribers for the period and bills them a commission (a configurable parameter, never hardcoded) through the same payment-link-plus-receipt flow used for subscriber payments.
 
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+
+**Wave 1**
+
+- [ ] 04-01-PLAN.md — Blogger dashboard: revenue from confirmed payments + joined/left/expiring lists + month switcher & custom range + owner-only access (DASH-01, DASH-02, DASH-03, DASH-04)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 04-02-PLAN.md — Subscriber↔blogger support relay: Mini App form → bot forward → native-reply relay, server-side 10-min rate limit (SUPP-01, SUPP-02)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 04-03-PLAN.md — Platform commission billing: monthly sweep + configurable per-subscriber rate + receipt review retargeted to platform admin (BILL-01, BILL-02)
+
 **UI hint**: yes
 
 ## Progress
@@ -158,4 +172,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Blogger Onboarding & Subscription Page | 4/4 | Complete   | 2026-07-11 |
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
-| 4. Blogger Operations & Platform Billing | 0/TBD | Not started | - |
+| 4. Blogger Operations & Platform Billing | 0/3 | Not started | - |
