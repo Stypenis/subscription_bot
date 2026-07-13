@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 03
-current_phase_name: subscription-lifecycle-cabinet
+current_phase: 04
+current_phase_name: blogger-operations-platform-billing
 status: executing
 stopped_at: "Phase 3 fully closed (VERIFICATION passed). Phase 4 discuss-phase done (04-CONTEXT.md: dashboard month-switcher+custom range, platform billing reuses Phase 2 receipt flow with admin as reviewer, 115-FZ risk retired as already-mitigated, support = one-way relay via Telegram native reply, 10min rate limit). RESUME HERE: run /gsd-plan-phase 4. Human UAT for Phase 3 (real Telegram Mini App walkthrough) still owed, can happen anytime before final deploy."
 last_updated: "2026-07-13T11:49:28.177Z"
