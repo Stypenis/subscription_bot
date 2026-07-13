@@ -1,0 +1,383 @@
+"""Tests for the subscriber<->blogger support relay (SUPP-01, SUPP-02, D-04,
+D-05) -- Plan 04-02.
+
+Covers:
+- Test A (SUPP-01 forward): submit_support_message() persists a
+  SupportMessage row and forwards a DM to the blogger's telegram_user_id
+  identifying the sender (by subscriber id, never their raw Telegram
+  contact) and carrying the message text verbatim; the DM's message_id is
+  stored as forwarded_message_id.
+- Test B (SUPP-02/D-05 rate limit, server-side): a second
+  submit_support_message() for the same (subscriber, blogger) within 10
+  minutes raises SupportRateLimitedError and sends NO forward DM; after the
+  window passes a new message is accepted. POST /api/subscriber/support
+  returns 429 with the "подождите N минут" copy on the blocked call and 200
+  on the first.
+- Test C (D-04 reply relay): a stored SupportMessage's forwarded_message_id
+  matched by an incoming reply from the OWNING blogger relays "Ответ от
+  блогера {name}: {reply_text}" to the original subscriber and stamps
+  replied_at.
+- Test D (D-04 no-leak): a reply whose reply_to_message.message_id matches
+  no SupportMessage is a silent no-op; a reply to a tracked message from a
+  user who is NOT that message's owning blogger is also a silent no-op --
+  the reply never reaches any subscriber.
+- Test E (D-05 replies never rate-limited): the blogger's reply-relay path
+  never touches the subscriber rate limit -- two replies to the same
+  tracked message, seconds apart, both relay successfully.
+
+This is the RED step (TDD Task 1): SupportMessage, support_service, the
+POST route, and the reply-relay handler do not exist yet -- this file is
+expected to fail collection/execution with a ModuleNotFoundError/
+ImportError/AttributeError/404, not a test-internal error. Task 2 makes
+these tests pass.
+"""
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock
+
+import pytest
+from aiogram.types import Chat, Message, User
+
+from app.db.session import async_session_maker
+from app.services import blogger_service, subscriber_service
+
+
+def _bot():
+    from app.bot.bot import bot as bot_instance
+
+    return bot_instance
+
+
+def _mock_send_message(monkeypatch, message_id: int = 90001) -> AsyncMock:
+    """Mocks bot.send_message to return a Message-shaped object carrying a
+    message_id -- support_service captures this into forwarded_message_id
+    (mirrors _mock_create_invite_link's SimpleNamespace-return style in
+    tests/test_receipt_flow.py)."""
+    sent = Message(
+        message_id=message_id,
+        date=datetime.now(timezone.utc),
+        chat=Chat(id=1, type="private"),
+        text="forwarded",
+    )
+    mock = AsyncMock(return_value=sent)
+    monkeypatch.setattr(_bot(), "send_message", mock)
+    return mock
+
+
+async def _seed_blogger(*, telegram_user_id: int, slug: str) -> int:
+    async with async_session_maker() as session:
+        blogger = await blogger_service.get_or_create_blogger(session, telegram_user_id)
+        blogger.slug = slug
+        blogger.channel_title = "Канал " + slug
+        session.add(blogger)
+        await session.commit()
+        await session.refresh(blogger)
+        return blogger.id
+
+
+async def _seed_subscriber(telegram_user_id: int) -> int:
+    async with async_session_maker() as session:
+        subscriber = await subscriber_service.get_or_create_subscriber(session, telegram_user_id)
+        return subscriber.id
+
+
+def _reply_message(*, reply_to_message_id: int | None, from_user_id: int, text: str) -> Message:
+    """Constructs a minimal real aiogram Message carrying a
+    reply_to_message -- passed directly to on_support_reply(), which is
+    called here rather than routed through the Dispatcher (mirrors
+    tests/test_review_queue.py's direct-handler-call style for
+    on_review_confirm/on_review_reject)."""
+    reply_to = None
+    if reply_to_message_id is not None:
+        reply_to = Message(
+            message_id=reply_to_message_id,
+            date=datetime.now(timezone.utc),
+            chat=Chat(id=999, type="private"),
+        )
+    return Message(
+        message_id=99999,
+        date=datetime.now(timezone.utc),
+        chat=Chat(id=from_user_id, type="private"),
+        text=text,
+        from_user=User(id=from_user_id, is_bot=False, first_name="Blogger"),
+        reply_to_message=reply_to,
+    )
+
+
+@pytest.mark.asyncio
+async def test_submit_support_message_forwards_and_stores_message_id(monkeypatch):
+    """Test A (SUPP-01): submit_support_message persists a SupportMessage
+    row and forwards a DM to the blogger identifying the sender (by
+    subscriber id, never the subscriber's raw Telegram contact) + the
+    message text verbatim; forwarded_message_id stores the DM's message_id."""
+    from app.db.models import SupportMessage
+    from app.services import support_service
+    from sqlalchemy import select
+
+    blogger_telegram_id = 700000111
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="support-slug-a")
+    subscriber_telegram_id = 700000999
+    subscriber_id = await _seed_subscriber(subscriber_telegram_id)
+
+    send_mock = _mock_send_message(monkeypatch, message_id=90101)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_support_message(
+            session,
+            _bot(),
+            telegram_user_id=subscriber_telegram_id,
+            blogger_slug="support-slug-a",
+            message_text="У меня не работает ссылка",
+        )
+
+    send_mock.assert_awaited_once()
+    args, kwargs = send_mock.call_args
+    target = args[0] if args else kwargs.get("chat_id")
+    assert target == blogger_telegram_id
+    sent_text = args[1] if len(args) > 1 else kwargs.get("text")
+    assert "У меня не работает ссылка" in sent_text
+    assert f"№{subscriber_id}" in sent_text
+    # The subscriber's raw Telegram contact (their telegram_user_id) is
+    # never included in the forwarded copy (D-04).
+    assert str(subscriber_telegram_id) not in sent_text
+
+    assert support_msg.forwarded_message_id == 90101
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(SupportMessage).where(SupportMessage.id == support_msg.id)
+        )
+        row = result.scalar_one()
+        assert row.message_text == "У меня не работает ссылка"
+        assert row.forwarded_message_id == 90101
+
+
+@pytest.mark.asyncio
+async def test_second_support_message_within_window_is_rate_limited_server_side(monkeypatch):
+    """Test B (SUPP-02/D-05, unit level): a second submit_support_message
+    for the same (subscriber, blogger) within 10 minutes raises
+    SupportRateLimitedError and sends NO forward DM; after the window
+    passes a new message is accepted."""
+    from app.services import support_service
+
+    await _seed_blogger(telegram_user_id=700000222, slug="support-slug-b")
+    subscriber_telegram_id = 700000888
+    await _seed_subscriber(subscriber_telegram_id)
+
+    send_mock = _mock_send_message(monkeypatch, message_id=90201)
+    now = datetime.now(timezone.utc)
+
+    async with async_session_maker() as session:
+        await support_service.submit_support_message(
+            session,
+            _bot(),
+            telegram_user_id=subscriber_telegram_id,
+            blogger_slug="support-slug-b",
+            message_text="Первое сообщение",
+            now=now,
+        )
+    assert send_mock.await_count == 1
+
+    async with async_session_maker() as session:
+        with pytest.raises(support_service.SupportRateLimitedError) as exc_info:
+            await support_service.submit_support_message(
+                session,
+                _bot(),
+                telegram_user_id=subscriber_telegram_id,
+                blogger_slug="support-slug-b",
+                message_text="Второе сообщение сразу",
+                now=now + timedelta(minutes=2),
+            )
+    assert exc_info.value.minutes_remaining > 0
+    # No second forward DM was ever sent for the blocked message.
+    assert send_mock.await_count == 1
+
+    # After the window passes, a fresh message is accepted and forwarded.
+    async with async_session_maker() as session:
+        third = await support_service.submit_support_message(
+            session,
+            _bot(),
+            telegram_user_id=subscriber_telegram_id,
+            blogger_slug="support-slug-b",
+            message_text="Третье сообщение после окна",
+            now=now + timedelta(minutes=11),
+        )
+    assert third is not None
+    assert send_mock.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_post_support_route_returns_429_then_200(client, valid_init_data, monkeypatch):
+    """Test B (SUPP-02/D-05, HTTP level): POST /api/subscriber/support
+    returns 200 on the first message and 429 with the "подождите N минут"
+    copy on an immediate second call for the same blogger."""
+    _mock_send_message(monkeypatch, message_id=90301)
+
+    await _seed_blogger(telegram_user_id=700000333, slug="support-slug-c")
+    subscriber_telegram_id = 700000777
+    init_data = valid_init_data(user_id=subscriber_telegram_id)
+
+    first_response = await client.post(
+        "/api/subscriber/support?blogger_slug=support-slug-c",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={"message_text": "Первое сообщение"},
+    )
+    assert first_response.status_code == 200
+    assert first_response.json()["sent"] is True
+
+    second_response = await client.post(
+        "/api/subscriber/support?blogger_slug=support-slug-c",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={"message_text": "Второе сразу"},
+    )
+    assert second_response.status_code == 429
+    assert "минут" in second_response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_reply_to_forwarded_message_relays_to_correct_subscriber(monkeypatch):
+    """Test C (D-04): a reply from the OWNING blogger to a tracked forwarded
+    message relays "Ответ от блогера {name}: {reply_text}" to the original
+    subscriber and stamps replied_at."""
+    from app.db.models import SupportMessage
+    from app.bot.handlers import on_support_reply
+    from app.services import support_service
+    from sqlalchemy import select
+
+    blogger_telegram_id = 700000444
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="support-slug-d")
+    subscriber_telegram_id = 700000555
+    await _seed_subscriber(subscriber_telegram_id)
+
+    forward_mock = _mock_send_message(monkeypatch, message_id=90401)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_support_message(
+            session,
+            _bot(),
+            telegram_user_id=subscriber_telegram_id,
+            blogger_slug="support-slug-d",
+            message_text="Проблема с оплатой",
+        )
+    forwarded_message_id = support_msg.forwarded_message_id
+    assert forwarded_message_id == 90401
+    forward_mock.reset_mock()
+
+    reply = _reply_message(
+        reply_to_message_id=forwarded_message_id,
+        from_user_id=blogger_telegram_id,
+        text="Уже разбираемся, подождите чуть-чуть",
+    )
+    await on_support_reply(reply, _bot())
+
+    forward_mock.assert_awaited_once()
+    args, kwargs = forward_mock.call_args
+    target = args[0] if args else kwargs.get("chat_id")
+    assert target == subscriber_telegram_id
+    sent_text = args[1] if len(args) > 1 else kwargs.get("text")
+    assert sent_text == (
+        "Ответ от блогера Канал support-slug-d: "
+        "Уже разбираемся, подождите чуть-чуть"
+    )
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(SupportMessage).where(SupportMessage.id == support_msg.id)
+        )
+        row = result.scalar_one()
+        assert row.replied_at is not None
+
+
+@pytest.mark.asyncio
+async def test_reply_no_leak_untracked_and_wrong_owner(monkeypatch):
+    """Test D (D-04 no-leak): a reply to an untracked forwarded_message_id
+    is a silent no-op; a reply to a tracked message from a user who is NOT
+    that message's owning blogger is also a silent no-op -- the reply never
+    reaches any subscriber."""
+    from app.db.models import SupportMessage
+    from app.bot.handlers import on_support_reply
+    from app.services import support_service
+    from sqlalchemy import select
+
+    blogger_telegram_id = 700000666
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="support-slug-e")
+    subscriber_telegram_id = 700000777
+    await _seed_subscriber(subscriber_telegram_id)
+
+    forward_mock = _mock_send_message(monkeypatch, message_id=90501)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_support_message(
+            session,
+            _bot(),
+            telegram_user_id=subscriber_telegram_id,
+            blogger_slug="support-slug-e",
+            message_text="Проблема",
+        )
+    forwarded_message_id = support_msg.forwarded_message_id
+    forward_mock.reset_mock()
+
+    # Untracked message id -- no matching SupportMessage at all.
+    untracked_reply = _reply_message(
+        reply_to_message_id=999999, from_user_id=blogger_telegram_id, text="Кто это?"
+    )
+    await on_support_reply(untracked_reply, _bot())
+    forward_mock.assert_not_awaited()
+
+    # Tracked message, but the replier is NOT the owning blogger.
+    impostor_telegram_id = 700000000
+    wrong_owner_reply = _reply_message(
+        reply_to_message_id=forwarded_message_id,
+        from_user_id=impostor_telegram_id,
+        text="Не мой подписчик",
+    )
+    await on_support_reply(wrong_owner_reply, _bot())
+    forward_mock.assert_not_awaited()
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(SupportMessage).where(SupportMessage.id == support_msg.id)
+        )
+        row = result.scalar_one()
+        assert row.replied_at is None
+
+
+@pytest.mark.asyncio
+async def test_blogger_replies_are_never_rate_limited(monkeypatch):
+    """Test E (D-05): the blogger's reply-relay path never rate-limits --
+    two replies to the SAME tracked forwarded message, seconds apart, both
+    relay successfully. (The 10-minute rate limit only ever gates NEW
+    subscriber-initiated messages via submit_support_message, a completely
+    separate code path from on_support_reply.)"""
+    from app.bot.handlers import on_support_reply
+    from app.services import support_service
+
+    blogger_telegram_id = 700000888
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="support-slug-f")
+    subscriber_telegram_id = 700000999111
+    await _seed_subscriber(subscriber_telegram_id)
+
+    forward_mock = _mock_send_message(monkeypatch, message_id=90601)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_support_message(
+            session,
+            _bot(),
+            telegram_user_id=subscriber_telegram_id,
+            blogger_slug="support-slug-f",
+            message_text="Вопрос",
+        )
+    forward_mock.reset_mock()
+
+    for reply_text in ("Первый ответ", "Второй ответ сразу"):
+        reply = _reply_message(
+            reply_to_message_id=support_msg.forwarded_message_id,
+            from_user_id=blogger_telegram_id,
+            text=reply_text,
+        )
+        await on_support_reply(reply, _bot())
+
+    assert forward_mock.await_count == 2
+    for call in forward_mock.await_args_list:
+        args, kwargs = call
+        target = args[0] if args else kwargs.get("chat_id")
+        assert target == subscriber_telegram_id

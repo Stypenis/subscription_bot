@@ -39,6 +39,7 @@ from app.services import (
     receipt_service,
     subscriber_service,
     subscription_service,
+    support_service,
 )
 
 router = Router(name="channel_membership")
@@ -311,6 +312,49 @@ async def on_receipt_photo(message: Message, bot) -> None:
     await _handle_incoming_receipt(
         message, bot, telegram_file=largest, content_type="image/jpeg", kind="screenshot"
     )
+
+
+# --- Support relay reply intake (SUPP-01, D-04, Phase 4 Plan 02) -----------
+#
+# A blogger's native reply-to-message on the forwarded support DM is the
+# ONLY way a reply is relayed back to a subscriber -- one-way relay, no
+# Mini App inbox screen (D-04). Registered BEFORE receipt_router in
+# app/main.py so a blogger's reply-to-message is always claimed here first
+# and never mis-routed into receipt intake (a reply carries
+# reply_to_message; a fresh receipt never does) -- the F.reply_to_message
+# filter itself lets every non-reply message fall through unaffected to the
+# receipt-intake/other handlers below.
+
+support_reply_router = Router(name="support_reply")
+
+
+@support_reply_router.message(F.reply_to_message)
+async def on_support_reply(message: Message, bot) -> None:
+    """Own-session-per-event (matches _handle_incoming_receipt's
+    convention). Looks up the SupportMessage by the replied-to message's
+    id; if none is tracked OR the replying user is not that message's
+    owning blogger, this is a silent no-op (mirrors _handle_review_action's
+    mandatory ownership re-check, T-02-03-01 -- a reply can never leak to
+    the wrong subscriber). Otherwise relays the reply text to the original
+    subscriber and stamps replied_at. This path is never subject to
+    support_service's subscriber rate limit (D-05) -- it doesn't call
+    submit_support_message at all."""
+    async with async_session_maker() as session:
+        support_msg = await support_service.get_by_forwarded_message_id(
+            session, message.reply_to_message.message_id
+        )
+        if support_msg is None or support_msg.blogger.telegram_user_id != message.from_user.id:
+            return
+
+        blogger_name = _blogger_display_name(support_msg.blogger)
+        text = support_service.REPLY_RELAY_TEMPLATE.format(
+            blogger_name=blogger_name, reply_text=message.text
+        )
+        await bot.send_message(support_msg.subscriber.telegram_user_id, text)
+
+        support_msg.replied_at = datetime.now(timezone.utc)
+        session.add(support_msg)
+        await session.commit()
 
 
 # --- Blogger manual-review queue (D-01, PAY-05/PAY-06, RESEARCH.md Pattern 6) -

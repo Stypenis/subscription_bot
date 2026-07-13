@@ -1,0 +1,156 @@
+"""Subscriber<->blogger support relay orchestration (SUPP-01, SUPP-02, D-04,
+D-05) -- Phase 4 Plan 02.
+
+submit_support_message() mirrors receipt_service.submit_receipt()'s
+resolve -> validate (here: rate-limit, BEFORE any persist/forward) ->
+persist -> notify shape. The reply-relay side (matching a blogger's native
+reply back to the exact subscriber) is looked up via
+get_by_forwarded_message_id() and actually relayed by
+app/bot/handlers.py::on_support_reply, mirroring the review-queue's
+_handle_review_action mandatory-ownership-recheck convention.
+"""
+from datetime import datetime, timedelta, timezone
+
+from aiogram import Bot
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models import Blogger, SupportMessage
+from app.services import subscriber_service, subscription_service
+
+# D-05: at most one NEW subscriber-initiated support message per (subscriber,
+# blogger) pair every 10 minutes. This NEVER applies to the blogger's own
+# replies -- those relay through a completely separate code path
+# (app/bot/handlers.py::on_support_reply), which never calls this function.
+SUPPORT_RATE_LIMIT_WINDOW = timedelta(minutes=10)
+
+# 04-UI-SPEC.md Bot Message Components -- exact copy, do not paraphrase.
+# {subscriber_id} identifies the sender without ever revealing their raw
+# Telegram contact (D-04) -- this MVP's data model has no stored subscriber
+# display name (mirrors 04-01-SUMMARY.md's "Подписчик #{subscriber_id}"
+# decision for the dashboard's joined/left lists).
+FORWARDED_MESSAGE_TEMPLATE = (
+    "Сообщение от подписчика №{subscriber_id}:\n\n{message_text}\n\n"
+    "Ответьте на это сообщение (свайп или долгое нажатие → «Ответить»), и "
+    "ответ дойдёт до подписчика."
+)
+REPLY_RELAY_TEMPLATE = "Ответ от блогера {blogger_name}: {reply_text}"
+RATE_LIMIT_MESSAGE_TEMPLATE = (
+    "Подождите {minutes} минут, прежде чем отправить новое сообщение в "
+    "поддержку."
+)
+
+
+class SupportRateLimitedError(Exception):
+    """Raised when the subscriber's most recent SupportMessage to this
+    blogger is still inside SUPPORT_RATE_LIMIT_WINDOW (D-05, SUPP-02).
+    Carries the whole minutes remaining (rounded up) for the "подождите N
+    минут" copy. Enforced entirely server-side inside
+    submit_support_message -- a direct API call hits the same check."""
+
+    def __init__(self, minutes_remaining: int):
+        self.minutes_remaining = minutes_remaining
+        super().__init__(f"support rate limited, {minutes_remaining} minute(s) remaining")
+
+
+class NoTargetBloggerError(Exception):
+    """Raised when blogger_slug doesn't resolve to any Blogger row -- mirrors
+    receipt_service.NoTargetBloggerError's shape for the same failure mode."""
+
+
+async def _resolve_blogger_by_slug(session: AsyncSession, blogger_slug: str) -> Blogger:
+    result = await session.execute(select(Blogger).where(Blogger.slug == blogger_slug))
+    blogger = result.scalar_one_or_none()
+    if blogger is None:
+        raise NoTargetBloggerError()
+    return blogger
+
+
+async def _most_recent_support_message(
+    session: AsyncSession, *, subscriber_id: int, blogger_id: int
+) -> SupportMessage | None:
+    result = await session.execute(
+        select(SupportMessage)
+        .where(
+            SupportMessage.subscriber_id == subscriber_id,
+            SupportMessage.blogger_id == blogger_id,
+        )
+        .order_by(SupportMessage.created_at.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+def _minutes_remaining(elapsed: timedelta) -> int:
+    """Whole minutes remaining in the window, rounded UP (ceil) so "подождите
+    1 минуту" never underclaims how long is actually left."""
+    remaining_seconds = (SUPPORT_RATE_LIMIT_WINDOW - elapsed).total_seconds()
+    return max(1, -(-int(remaining_seconds) // 60))
+
+
+async def submit_support_message(
+    session: AsyncSession,
+    bot: Bot,
+    *,
+    telegram_user_id: int,
+    blogger_slug: str,
+    message_text: str,
+    now: datetime | None = None,
+) -> SupportMessage:
+    """SUPP-01/SUPP-02: resolve the target blogger, rate-limit check BEFORE
+    any persist/forward (D-05 -- server-side, so a direct API call can't
+    bypass it), persist the SupportMessage row, then forward a DM to the
+    blogger identifying the sender but never their raw contact (D-04).
+    Stores the forward DM's message_id as forwarded_message_id so
+    app/bot/handlers.py::on_support_reply can match a native reply back to
+    this exact row."""
+    now = now or datetime.now(timezone.utc)
+    blogger = await _resolve_blogger_by_slug(session, blogger_slug)
+    subscriber = await subscriber_service.get_or_create_subscriber(session, telegram_user_id)
+
+    last_message = await _most_recent_support_message(
+        session, subscriber_id=subscriber.id, blogger_id=blogger.id
+    )
+    if last_message is not None:
+        last_created_at = last_message.created_at
+        if last_created_at.tzinfo is None:
+            last_created_at = last_created_at.replace(tzinfo=timezone.utc)
+        elapsed = now - last_created_at
+        if elapsed < SUPPORT_RATE_LIMIT_WINDOW:
+            raise SupportRateLimitedError(_minutes_remaining(elapsed))
+
+    support_msg = SupportMessage(
+        subscriber_id=subscriber.id,
+        blogger_id=blogger.id,
+        message_text=message_text,
+    )
+    session.add(support_msg)
+    await session.commit()
+    await session.refresh(support_msg)
+
+    text = FORWARDED_MESSAGE_TEMPLATE.format(
+        subscriber_id=subscriber.id, message_text=message_text
+    )
+    sent = await subscription_service._send_with_retry_once(bot, blogger.telegram_user_id, text)
+    if sent is not None:
+        support_msg.forwarded_message_id = sent.message_id
+        session.add(support_msg)
+        await session.commit()
+        await session.refresh(support_msg)
+
+    return support_msg
+
+
+async def get_by_forwarded_message_id(
+    session: AsyncSession, forwarded_message_id: int
+) -> SupportMessage | None:
+    """Resolves a SupportMessage row with its owning Blogger/Subscriber
+    already eager-loaded (relationship, lazy="selectin") -- so the reply
+    handler's mandatory ownership re-check (mirrors T-02-03-01) never needs
+    a second hand-rolled query."""
+    result = await session.execute(
+        select(SupportMessage).where(
+            SupportMessage.forwarded_message_id == forwarded_message_id
+        )
+    )
+    return result.scalar_one_or_none()

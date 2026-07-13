@@ -272,6 +272,7 @@
         </ol>
 
         <button class="cta-button" id="payment-cta-button" type="button">Перейти к оплате</button>
+        <button class="secondary-link" id="payment-support-link" type="button">Написать в поддержку</button>
       </div>
     </section>
 
@@ -288,6 +289,7 @@
         <p class="status-body" id="status-body">Доступ уже открыт. Финальную проверку блогер завершит в течение 24 часов.</p>
       </div>
       <button class="cta-button" id="status-cta-button" type="button">Перейти в канал</button>
+      <button class="secondary-link" id="status-support-link" type="button">Написать в поддержку</button>
     </section>
 
     <!-- Subscriber cabinet — cross-blogger "Мои подписки" list (CAB-01,
@@ -338,6 +340,7 @@
         id="subscription-cancel-link"
         type="button"
       >Отменить подписку</button>
+      <button class="secondary-link" id="subscription-support-link" type="button">Написать в поддержку</button>
     </section>
 
     <!-- Blogger Dashboard (DASH-01..04, D-01, Phase 4 Plan 01). Reached from
@@ -386,6 +389,29 @@
       <div class="screen__label">Истекает скоро</div>
       <ul class="channel-list hidden" id="dashboard-expiring-list" role="list"></ul>
       <p class="dashboard-section-empty" id="dashboard-expiring-empty">Никто не истекает в ближайшие 3 дня.</p>
+    </section>
+
+    <!-- Subscriber Support screen (SUPP-01, SUPP-02, D-04, Phase 4 Plan 02).
+         One-way relay: the subscriber writes ONE message here; the bot
+         forwards it to the blogger's own chat. There is NO screen here (or
+         anywhere) to receive the blogger's reply -- it arrives as an
+         ordinary bot chat message (D-04). Reached only via the "Написать в
+         поддержку" secondary link on the Payment/Status/Subscription
+         screens (wherever a blogger_slug is already in context); back
+         returns to whichever of those screens opened it (goBack(), app.js). -->
+    <section id="support-section" class="hidden">
+      <div class="screen__label">Поддержка</div>
+      <div class="card-white">
+        <textarea
+          id="support-input"
+          class="about-textarea"
+          maxlength="500"
+          placeholder="Опишите проблему"
+        ></textarea>
+        <div class="char-counter"><span id="support-counter">0</span>/500</div>
+      </div>
+      <p id="support-error" class="field-error hidden"></p>
+      <button class="cta-button" id="support-submit-button" type="button" disabled>Отправить</button>
     </section>
   </main>
 
