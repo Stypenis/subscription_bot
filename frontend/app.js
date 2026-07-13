@@ -841,12 +841,16 @@
     }
     settingsChannelCard.classList.remove("hidden");
     settingsChannelTitle.textContent = data.channel_title || "Ваш канал";
-    // Skeleton shimmer instead of just staying hidden (design polish quick
-    // win #3) — the photo slot pulses while the authenticated fetch below
-    // is pending, matching loadChannelPreview()'s pattern.
+    // Skeleton shimmer only if the authenticated fetch below is genuinely
+    // slow (>~150ms) — deferred reveal avoids a gray flash for the common
+    // fast-resolve / no-photo case (Phase 4 UAT bug: skeleton flicker).
     settingsChannelPhoto.removeAttribute("src");
-    settingsChannelPhoto.classList.remove("hidden");
-    settingsChannelPhoto.classList.add("skeleton");
+    settingsChannelPhoto.classList.add("hidden");
+    settingsChannelPhoto.classList.remove("skeleton");
+    var skeletonTimer = setTimeout(function () {
+      settingsChannelPhoto.classList.remove("hidden");
+      settingsChannelPhoto.classList.add("skeleton");
+    }, 150);
 
     apiFetch("/media/channel/" + encodeURIComponent(data.channel_chat_id))
       .then(function (photoResponse) {
@@ -856,8 +860,10 @@
         return photoResponse.blob();
       })
       .then(function (blob) {
+        clearTimeout(skeletonTimer);
         settingsChannelPhoto.classList.remove("skeleton");
         if (blob) {
+          settingsChannelPhoto.classList.remove("hidden");
           settingsChannelPhoto.src = URL.createObjectURL(blob);
         } else {
           settingsChannelPhoto.classList.add("hidden");
@@ -865,6 +871,7 @@
       })
       .catch(function () {
         // Graceful fallback: title-only, matching onboarding preview.
+        clearTimeout(skeletonTimer);
         settingsChannelPhoto.classList.remove("skeleton");
         settingsChannelPhoto.classList.add("hidden");
       });
