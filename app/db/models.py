@@ -291,3 +291,46 @@ class Payment(Base):
         UniqueConstraint("blogger_id", "chek_number", name="uq_payments_blogger_chek"),
         UniqueConstraint("blogger_id", "file_hash", name="uq_payments_blogger_filehash"),
     )
+
+
+class SupportMessage(Base):
+    """Subscriber<->blogger support relay mapping (SUPP-01, SUPP-02, D-04,
+    D-05) -- Phase 4 Plan 02. Mirrors Payment's subscriber/blogger FK +
+    lazy="selectin" relationship style verbatim so the reply-relay handler's
+    mandatory ownership re-check (mirrors T-02-03-01) can read
+    `support_msg.blogger.telegram_user_id` /
+    `support_msg.subscriber.telegram_user_id` without a second hand-rolled
+    query.
+
+    forwarded_message_id is the Telegram message_id of the DM sent to the
+    blogger (app/services/support_service.py::submit_support_message) --
+    the blogger's native reply-to-message on that DM carries this same id
+    back as `message.reply_to_message.message_id`, which is how
+    app/bot/handlers.py::on_support_reply looks this row back up. NULL only
+    in the rare case the forward DM itself never went out (e.g. the blogger
+    has blocked the bot) -- such a row can never be replied to, by design.
+
+    replied_at is stamped the instant a matched, ownership-verified reply is
+    relayed (D-04) -- this is a one-way relay, not an inbox: nothing else
+    ever reads this column back for display.
+    """
+
+    __tablename__ = "support_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subscriber_id: Mapped[int] = mapped_column(
+        ForeignKey("subscribers.id"), nullable=False, index=True
+    )
+    blogger_id: Mapped[int] = mapped_column(
+        ForeignKey("bloggers.id"), nullable=False, index=True
+    )
+    blogger: Mapped["Blogger"] = relationship("Blogger", lazy="selectin", viewonly=True)
+    subscriber: Mapped["Subscriber"] = relationship("Subscriber", lazy="selectin", viewonly=True)
+    message_text: Mapped[str] = mapped_column(String, nullable=False)
+    forwarded_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    replied_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

@@ -213,6 +213,23 @@ class DashboardListItemOut(BaseModel):
     reason: str | None = None
 
 
+class SupportMessageIn(BaseModel):
+    """POST /api/subscriber/support body (SUPP-01, Phase 4 Plan 02).
+
+    max_length=500 is the server-side source of truth for D-04's 500-char
+    limit (ASVS V5) -- the frontend's char counter is UX only and mirrors
+    this bound, it never replaces it.
+    """
+
+    message_text: str = Field(max_length=500)
+
+
+class SupportMessageOut(BaseModel):
+    """POST /api/subscriber/support response (SUPP-01)."""
+
+    sent: bool
+
+
 class DashboardOut(BaseModel):
     """GET /api/blogger/dashboard response (DASH-01..04, D-01, Phase 4 Plan
     01). revenue/confirmed_count are computed from the caller's own

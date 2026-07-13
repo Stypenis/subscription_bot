@@ -22,11 +22,13 @@ from app.api.schemas import (
     PaymentInfoOut,
     SubscriberStateOut,
     SubscriptionDetailOut,
+    SupportMessageIn,
+    SupportMessageOut,
 )
 from app.bot.bot import bot
 from app.db.models import Blogger
 from app.db.session import get_session
-from app.services import blogger_service, subscriber_service, subscription_service
+from app.services import blogger_service, subscriber_service, subscription_service, support_service
 
 subscriber_router = APIRouter(prefix="/api/subscriber", tags=["subscriber"])
 
@@ -263,3 +265,37 @@ async def post_cancel_subscription(
     await subscription_service.cancel_subscription(session, subscription)
     detail = await subscription_service.get_subscription_detail(session, subscriber, blogger)
     return _subscription_detail_out(detail)
+
+
+@subscriber_router.post("/support", response_model=SupportMessageOut)
+async def post_support_message(
+    blogger_slug: str,
+    body: SupportMessageIn,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SupportMessageOut:
+    """SUPP-01/SUPP-02 (D-04/D-05): forwards one subscriber support message
+    to the blogger's own bot chat, rate-limited to one new message per 10
+    minutes -- both the 500-char cap (SupportMessageIn) and the rate limit
+    are enforced server-side (support_service.submit_support_message), so a
+    direct API call cannot bypass either."""
+    try:
+        await support_service.submit_support_message(
+            session,
+            bot,
+            telegram_user_id=auth.telegram_user_id,
+            blogger_slug=blogger_slug,
+            message_text=body.message_text,
+        )
+    except support_service.NoTargetBloggerError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Blogger not found"
+        ) from exc
+    except support_service.SupportRateLimitedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=support_service.RATE_LIMIT_MESSAGE_TEMPLATE.format(
+                minutes=exc.minutes_remaining
+            ),
+        ) from exc
+    return SupportMessageOut(sent=True)

@@ -37,6 +37,7 @@ import asyncio
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
+from aiogram.types import Message
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -298,21 +299,29 @@ async def sweep_expired_resubmissions(
     return revoked_subscription_ids
 
 
-async def _send_with_retry_once(bot: Bot, telegram_user_id: int, text: str) -> None:
+async def _send_with_retry_once(bot: Bot, telegram_user_id: int, text: str) -> Message | None:
     """The TelegramRetryAfter-retry-once-then-swallow block, reused verbatim
     (byte-for-byte behavior) from sweep_expired_resubmissions across every
     Plan 03 sweep notification -- a single failed notify never crashes the
-    sweep or blocks the next subscriber."""
+    sweep or blocks the next subscriber.
+
+    Phase 4 Plan 02 (D-04) deviation (Rule 2): returns the sent Message (or
+    None if the send was ultimately swallowed after the retry) so
+    support_service.submit_support_message can capture the forward DM's
+    message_id into SupportMessage.forwarded_message_id -- without it, the
+    blogger's native reply could never be matched back to the right
+    subscriber. Every pre-existing caller (the Plan 03 sweeps) already
+    ignores the return value, so this is backward compatible."""
     try:
-        await bot.send_message(telegram_user_id, text)
+        return await bot.send_message(telegram_user_id, text)
     except TelegramRetryAfter as exc:
         await asyncio.sleep(exc.retry_after)
         try:
-            await bot.send_message(telegram_user_id, text)
+            return await bot.send_message(telegram_user_id, text)
         except TelegramAPIError:
-            pass
+            return None
     except TelegramAPIError:
-        pass
+        return None
 
 
 async def sweep_three_day_reminders(
