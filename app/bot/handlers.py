@@ -348,9 +348,13 @@ async def on_support_reply(message: Message, bot) -> None:
         if support_msg is None or support_msg.blogger.telegram_user_id != message.from_user.id:
             return
 
+        reply_text = message.text or message.caption
+        if reply_text is None:
+            return
+
         blogger_name = _blogger_display_name(support_msg.blogger)
         text = support_service.REPLY_RELAY_TEMPLATE.format(
-            blogger_name=blogger_name, reply_text=message.text
+            blogger_name=blogger_name, reply_text=reply_text
         )
         await bot.send_message(support_msg.subscriber.telegram_user_id, text)
 
