@@ -136,6 +136,7 @@
   var settingsChannelCard = document.getElementById("settings-channel-card");
   var settingsChannelPhoto = document.getElementById("settings-channel-photo");
   var settingsChannelTitle = document.getElementById("settings-channel-title");
+  var lastSettingsChannelChatId = null;
   var complianceBanner = document.getElementById("compliance-banner");
   var settingsPriceRow = document.getElementById("settings-price-row");
   var settingsPriceValue = document.getElementById("settings-price-value");
@@ -848,13 +849,22 @@
     // Skeleton shimmer only if the authenticated fetch below is genuinely
     // slow (>~150ms) — deferred reveal avoids a gray flash for the common
     // fast-resolve / no-photo case (Phase 4 UAT bug: skeleton flicker).
-    settingsChannelPhoto.removeAttribute("src");
-    settingsChannelPhoto.classList.add("hidden");
-    settingsChannelPhoto.classList.remove("skeleton");
-    var skeletonTimer = setTimeout(function () {
-      settingsChannelPhoto.classList.remove("hidden");
-      settingsChannelPhoto.classList.add("skeleton");
-    }, 150);
+    var skeletonTimer = null;
+    var isSameChannel = data.channel_chat_id === lastSettingsChannelChatId;
+    if (!isSameChannel) {
+      // New/different channel (or first ever call): reset to the
+      // hide-then-deferred-skeleton state while we resolve the photo.
+      settingsChannelPhoto.removeAttribute("src");
+      settingsChannelPhoto.classList.add("hidden");
+      settingsChannelPhoto.classList.remove("skeleton");
+      skeletonTimer = setTimeout(function () {
+        settingsChannelPhoto.classList.remove("hidden");
+        settingsChannelPhoto.classList.add("skeleton");
+      }, 150);
+    }
+    // If isSameChannel, leave the photo element exactly as currently
+    // displayed — avoids the visible title jump on repeat Settings visits
+    // for a channel whose photo state is already known.
 
     apiFetch("/media/channel/" + encodeURIComponent(data.channel_chat_id))
       .then(function (photoResponse) {
@@ -872,12 +882,14 @@
         } else {
           settingsChannelPhoto.classList.add("hidden");
         }
+        lastSettingsChannelChatId = data.channel_chat_id;
       })
       .catch(function () {
         // Graceful fallback: title-only, matching onboarding preview.
         clearTimeout(skeletonTimer);
         settingsChannelPhoto.classList.remove("skeleton");
         settingsChannelPhoto.classList.add("hidden");
+        lastSettingsChannelChatId = data.channel_chat_id;
       });
   }
 
