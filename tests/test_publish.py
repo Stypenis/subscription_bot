@@ -11,11 +11,25 @@ signed-initData pattern as tests/test_channel_discovery.py and
 tests/test_onboarding_details.py.
 """
 import re
+from unittest.mock import AsyncMock
 
 import pytest
+from aiogram.exceptions import TelegramAPIError
 from sqlalchemy import select
 
 from app.db.session import async_session_maker
+
+
+def _bot():
+    from app.bot.bot import bot as bot_instance
+
+    return bot_instance
+
+
+def _mock_send_message(monkeypatch) -> AsyncMock:
+    mock = AsyncMock(return_value=None)
+    monkeypatch.setattr(_bot(), "send_message", mock)
+    return mock
 
 
 @pytest.mark.asyncio
@@ -249,3 +263,74 @@ async def test_republish_with_blank_compliance_fields_preserves_previously_set_v
         assert blogger.inn == "1234567890"
         assert blogger.self_employed_attested is True
         assert blogger.payment_link == "https://example.com/pay"
+
+
+@pytest.mark.asyncio
+async def test_publish_with_incomplete_compliance_sends_warning_dm(
+    client, valid_init_data, monkeypatch
+):
+    """New (quick-260715-lmk): a publish where compliance (ИНН + attestation)
+    is still incomplete sends exactly one bot DM to the publishing blogger,
+    warning that subscribers cannot pay yet."""
+    mock = _mock_send_message(monkeypatch)
+    user_id = 222000999
+    init_data = valid_init_data(user_id=user_id)
+    chat_id = -1005550009
+
+    response = await client.post(
+        "/api/blogger/publish",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={"chat_id": chat_id, "inn": "", "attested": False, "payment_link": ""},
+    )
+
+    assert response.status_code == 200
+    assert mock.await_count == 1
+    call = mock.call_args
+    assert call.args[0] == user_id
+    assert "самозанят" in call.args[1] or "ИНН" in call.args[1]
+
+
+@pytest.mark.asyncio
+async def test_publish_with_complete_compliance_sends_no_dm(
+    client, valid_init_data, monkeypatch
+):
+    """New (quick-260715-lmk): a publish where compliance is already complete
+    (valid ИНН + attested True) sends NO warning DM."""
+    mock = _mock_send_message(monkeypatch)
+    init_data = valid_init_data(user_id=222001000)
+    chat_id = -1005550010
+
+    response = await client.post(
+        "/api/blogger/publish",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={
+            "chat_id": chat_id,
+            "inn": "1234567890",
+            "attested": True,
+            "payment_link": "",
+        },
+    )
+
+    assert response.status_code == 200
+    assert mock.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_publish_dm_send_failure_is_swallowed_and_still_returns_200(
+    client, valid_init_data, monkeypatch
+):
+    """New (quick-260715-lmk): a DM send failure (TelegramAPIError) never
+    turns a successful, already-committed publish into an HTTP error."""
+    mock = AsyncMock(side_effect=TelegramAPIError(method=None, message="boom"))
+    monkeypatch.setattr(_bot(), "send_message", mock)
+    init_data = valid_init_data(user_id=222001001)
+    chat_id = -1005550011
+
+    response = await client.post(
+        "/api/blogger/publish",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={"chat_id": chat_id, "inn": "", "attested": False, "payment_link": ""},
+    )
+
+    assert response.status_code == 200
+    assert mock.await_count == 1
