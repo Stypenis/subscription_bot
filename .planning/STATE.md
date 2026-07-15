@@ -5,10 +5,10 @@ milestone_name: milestone
 current_phase: 04
 current_phase_name: blogger-operations-platform-billing
 status: executing
-stopped_at: "Phase 4 fully planned and checker-passed (8/8 req, 5/5 decisions) — RESUME HERE: run /gsd-execute-phase 4. Also done this session, in parallel: all 7 Mini App design gaps fixed (haptics, theme-color sync, press feedback, toggle spring easing, skeleton loaders, empty-state icons, badge color tokens) — only the deferred tg.MainButton refactor remains unaddressed by choice. Railway deploy fully prepped (railway.json, .env.example, docs/DEPLOYMENT.md) — needs user's `railway login` + the actual deploy, not automatable. Still outstanding: human UAT for Phase 3 on a real Telegram bot (not done), Phase 2 UAT test 5 (needs Railway deploy)."
-last_updated: "2026-07-13T16:30:48.516Z"
-last_activity: 2026-07-13
-last_activity_desc: Phase 04 execution started
+stopped_at: "Phase 4 (04-01/02/03) fully executed + code-reviewed (2 blockers + 5 warnings found and fixed) + auto-verified: 9/9 must-haves, 93/93 tests green. Status: human_needed — 04-VERIFICATION.md/04-UAT.md list 3 live-Telegram checks (dashboard, support relay, billing sweep) still pending. Started manual UAT via cloudflared tunnel: found + fixed 4 UI bugs along the way (all merged to main, tests green each time), 3 of them still have their own blocking human-verify checkpoint unresolved: quick-260713-tr4 (white-on-white inputs + avatar skeleton flash), quick-260713-u11 (Settings text fields flashing '…' on back-nav), quick-260713-u9x (Settings channel photo/title horizontal jump on repeat visits). RESUME HERE: re-open the Mini App (tunnel URL will have changed — re-run `cloudflared tunnel --url http://localhost:8000` and re-register the webhook per README step 7), verify the 3 quick-task checkpoints above, then continue 04-UAT.md's 3 remaining live tests. Uvicorn should still be running locally (was left up); .env still missing PLATFORM_PAYMENT_LINK/PLATFORM_ADMIN_TELEGRAM_ID needed for the billing-sweep UAT test. After all UAT passes, Phase 3's own deferred human-verify items (03-VERIFICATION.md) and Phase 2 UAT test 5 (needs real Railway deploy) are still outstanding before shipping."
+last_updated: "2026-07-14T00:15:00.000Z"
+last_activity: 2026-07-14
+last_activity_desc: Phase 04 executed + verified (human_needed); manual UAT in progress via tunnel, found/fixed 4 UI bugs (3 pending checkpoint approval)
 progress:
   total_phases: 4
   completed_phases: 2
