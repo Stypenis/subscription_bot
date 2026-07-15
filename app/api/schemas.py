@@ -88,6 +88,13 @@ class SettingsOut(BaseModel):
     the single server-side source of truth for COMP-01/D-03. The client
     receives only this boolean, never the raw compliance fields as an
     authority it could compute its own answer from.
+
+    channel_bot_is_admin is a Settings-only live re-check (Quick Task
+    260715-lgf) of whether the bot is still admin of the linked channel --
+    it defaults to True so PATCH /price and PATCH /compliance, which build
+    this response from blogger_service.get_settings()'s dict (which does NOT
+    include this key), keep working unchanged. GET /settings overrides it
+    with a live, fail-safe-to-true check when a channel is linked.
     """
 
     about: str | None
@@ -99,6 +106,7 @@ class SettingsOut(BaseModel):
     payments_ready: bool
     channel_title: str | None
     channel_chat_id: int | None
+    channel_bot_is_admin: bool = True
 
 
 class SubscriberStateOut(BaseModel):
