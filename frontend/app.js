@@ -138,6 +138,7 @@
   var settingsChannelTitle = document.getElementById("settings-channel-title");
   var lastSettingsChannelChatId = null;
   var complianceBanner = document.getElementById("compliance-banner");
+  var channelAdminBanner = document.getElementById("channel-admin-banner");
   var settingsPriceRow = document.getElementById("settings-price-row");
   var settingsPriceValue = document.getElementById("settings-price-value");
   var settingsAboutRow = document.getElementById("settings-about-row");
@@ -823,6 +824,9 @@
           ? data.page_url.replace(/^https:\/\//, "")
           : "—";
         complianceBanner.classList.toggle("hidden", !!data.payments_ready);
+        if (channelAdminBanner) {
+          channelAdminBanner.classList.toggle("hidden", data.channel_bot_is_admin !== false);
+        }
         loadSettingsChannel(data);
       })
       .catch(function () {

@@ -2,6 +2,7 @@
 onboarding-details + channel preview (ONBD-02/03/05, Plan 02), publish
 (ONBD-04, COMP-01 capture, Plan 03), and the operations dashboard
 (DASH-01..04, D-01, Phase 4 Plan 01)."""
+import asyncio
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -24,7 +25,7 @@ from app.api.schemas import (
 from app.bot.bot import bot
 from app.db.models import Blogger, BotChannelMembership
 from app.db.session import get_session
-from app.services import blogger_service, dashboard_service
+from app.services import blogger_service, channel_service, dashboard_service
 
 blogger_router = APIRouter(prefix="/api/blogger", tags=["blogger"])
 media_router = APIRouter(tags=["media"])
@@ -158,15 +159,36 @@ async def _resolve_owned_blogger(
         ) from exc
 
 
+async def _live_bot_is_admin(chat_id: int) -> bool:
+    """Fail-safe live re-check of bot-admin status for the Settings screen
+    (Quick Task 260715-lgf, T-lgf-01/T-lgf-03). A hung or erroring Telegram
+    API call must never stall or 500 the settings endpoint, and a transient
+    hiccup must never fabricate a false "bot removed" warning -- both resolve
+    to "still admin = true"."""
+    try:
+        return await asyncio.wait_for(
+            channel_service.is_still_admin(bot, chat_id), timeout=3.0
+        )
+    except Exception:
+        return True
+
+
 @blogger_router.get("/settings", response_model=SettingsOut)
 async def get_settings(
     auth: AuthenticatedBlogger = Depends(get_current_blogger),
     session: AsyncSession = Depends(get_session),
 ) -> SettingsOut:
     """Settings screen (Screen 5) payload: current price/about, compliance
-    state, page URL, and the server-computed payments_ready gate (D-03)."""
+    state, page URL, the server-computed payments_ready gate (D-03), and a
+    live, fail-safe bot-admin-status re-check (Quick Task 260715-lgf) run
+    only here (not on Dashboard) when a channel is linked."""
     blogger = await _resolve_owned_blogger(session, auth)
-    return SettingsOut(**blogger_service.get_settings(blogger))
+    payload = blogger_service.get_settings(blogger)
+    if blogger.channel_chat_id is not None:
+        payload["channel_bot_is_admin"] = await _live_bot_is_admin(
+            blogger.channel_chat_id
+        )
+    return SettingsOut(**payload)
 
 
 @blogger_router.patch("/price", response_model=SettingsOut)
