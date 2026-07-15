@@ -4,6 +4,7 @@ onboarding-details + channel preview (ONBD-02/03/05, Plan 02), publish
 (DASH-01..04, D-01, Phase 4 Plan 01)."""
 from datetime import datetime
 
+from aiogram.exceptions import TelegramAPIError
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +29,13 @@ from app.services import blogger_service, dashboard_service
 
 blogger_router = APIRouter(prefix="/api/blogger", tags=["blogger"])
 media_router = APIRouter(tags=["media"])
+
+_COMPLIANCE_INCOMPLETE_DM_MESSAGE = (
+    "Ваша страница опубликована ✅ Но подписчики пока не смогут оплатить "
+    "подписку: не заполнены данные самозанятости (ИНН и подтверждение). "
+    "Откройте Настройки в приложении и завершите этот шаг — после этого "
+    "приём оплат включится автоматически."
+)
 
 
 @blogger_router.get("/channels")
@@ -134,6 +142,18 @@ async def publish(
             status_code=status.HTTP_409_CONFLICT,
             detail="Этот канал уже подключён другим блогером. Если это ошибка, напишите в поддержку.",
         ) from exc
+
+    if not blogger_service.can_accept_payments(blogger):
+        # Non-blocking proactive DM (T-lmk-01): the publish is already
+        # committed, so a Telegram-side send failure must never turn this
+        # into an HTTP error for the caller.
+        try:
+            await bot.send_message(
+                auth.telegram_user_id, _COMPLIANCE_INCOMPLETE_DM_MESSAGE
+            )
+        except TelegramAPIError:
+            pass
+
     return PublishOut(page_url=page_url, slug=slug)
 
 
