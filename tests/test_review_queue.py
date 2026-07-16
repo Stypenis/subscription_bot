@@ -536,3 +536,21 @@ async def test_confirm_callback_twice_sends_subscriber_dm_only_once(monkeypatch)
     async with async_session_maker() as session:
         payment = await subscription_service.get_payment(session, payment_id)
         assert payment.status == "confirmed"
+
+
+# --- Quick task 260717-0ud: review-queue DM shows the receipt's Telegram --
+# message timestamp (Moscow local time) so a blogger has a concrete date/time
+# to search their bank statement by. Targeted unit test on the copy builder
+# itself -- no DB, no bot needed.
+
+
+def test_review_queue_text_includes_moscow_local_date_line():
+    from app.bot.handlers import _review_queue_text
+
+    text = _review_queue_text(
+        "vasya", 500, "screenshot", datetime(2026, 7, 16, 18, 15, tzinfo=timezone.utc)
+    )
+
+    assert "Дата: 16.07.2026 21:15" in text
+    assert "Сумма: 500 ₽" in text
+    assert "Сверьте с банком" in text
