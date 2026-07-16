@@ -255,37 +255,46 @@ async def refresh_channel_cache(
     """Settings-load refresh path (Quick Task 260716-r7d): the force-refresh
     sibling of fetch_and_cache_channel. Unlike fetch_and_cache_channel's
     cache-once first-connect behavior (which stays unchanged), this
-    deliberately does NOT short-circuit -- it always re-fetches from
-    Telegram so a blogger's title/photo change after first connect is
-    picked up on every Settings load.
+    deliberately does NOT short-circuit on title -- it always re-fetches
+    get_chat so a blogger's title change after first connect is picked up
+    on every Settings load.
 
-    All network I/O (get_chat, and get_file/download_file when a photo is
-    present) completes into locals BEFORE any DB write, so a mid-fetch
+    Quick Task 260716-rtl: the photo bytes themselves are gated on
+    Telegram's stable ChatPhoto.big_file_unique_id (persisted in
+    blogger.channel_photo_file_unique_id). get_file/download_file are only
+    called when the unique id differs from the stored one -- i.e. the photo
+    actually changed (including has-photo <-> no-photo transitions) -- so
+    an unchanged photo is never re-downloaded on every Settings load
+    (removes the r7d latency regression).
+
+    All network I/O (get_chat, and get_file/download_file when the photo
+    changed) completes into locals BEFORE any DB write, so a mid-fetch
     failure or cancellation (e.g. the caller's asyncio.wait_for timing out)
-    leaves the cached title/photo bytes intact rather than persisting a
+    leaves the cached title/photo/uid intact rather than persisting a
     partial/corrupt state (T-r7d-02)."""
     chat = await bot.get_chat(chat_id)
     title = chat.title or f"Канал {chat_id}"
 
+    new_uid = chat.photo.big_file_unique_id if chat.photo else None
+    photo_changed = new_uid != blogger.channel_photo_file_unique_id
+
     photo_bytes: bytes | None = None
     content_type: str | None = None
-    if chat.photo:
+    if photo_changed and chat.photo:
         file = await bot.get_file(chat.photo.big_file_id)
         file_bytes_io = await bot.download_file(file.file_path)
         photo_bytes = file_bytes_io.read()
         content_type = "image/jpeg"
 
-    changed = (
-        blogger.channel_title != title
-        or blogger.channel_photo != photo_bytes
-        or blogger.channel_photo_content_type != content_type
-    )
-    if not changed:
+    title_changed = blogger.channel_title != title
+    if not title_changed and not photo_changed:
         return
 
     blogger.channel_title = title
-    blogger.channel_photo = photo_bytes
-    blogger.channel_photo_content_type = content_type
+    if photo_changed:
+        blogger.channel_photo = photo_bytes
+        blogger.channel_photo_content_type = content_type
+        blogger.channel_photo_file_unique_id = new_uid
     session.add(blogger)
     await session.commit()
     await session.refresh(blogger)
