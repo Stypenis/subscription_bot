@@ -8,21 +8,22 @@ updated: 2026-07-13T21:20:00Z
 
 ## Current Test
 
-number: 1
-name: Dashboard end-to-end on a real Telegram test bot
+number: 3
+name: Platform billing sweep + commission receipt review end-to-end
 expected: |
-  Dashboard renders real numbers matching seeded payments/subscriptions; period controls re-scope every figure; a non-owner account gets no access.
+  Blogger receives invoice DM with correct platform link/amount; platform admin receives review-queue DM; confirm action completes the flow.
 awaiting: user response
 
 ## Tests
 
 ### 1. Dashboard end-to-end on a real Telegram test bot
 expected: Open the Mini App as a published blogger, tap Settings → «Дашборд». Confirm the current month's revenue matches the sum of confirmed test payments, joined/left/expiring lists are correct, the month switcher re-scopes (next disabled on current month), and «Свой период» picks a custom range that re-scopes the figures. Confirm a second Telegram account cannot reach another blogger's dashboard.
-result: [pending]
+result: PASS — seeded 3 confirmed payments (1500₽) + joined/left/expiring subscriptions on the live Railway deploy; dashboard matched exactly (revenue, month switcher incl. prev-month-empty and next-disabled, custom range 26.06–06.07 → 500₽/1). Non-owner access confirmed by construction in security review (no client-suppliable blogger id on the route), not re-tested with a second account. Found and fixed live: `can_accept_payments()` didn't check `payment_link`, letting a blogger look payment-ready with no working payment link (quick-260717-0jf).
+result: PASS
 
 ### 2. Support relay end-to-end with two Telegram accounts
 expected: As a subscriber, open Payment/Status/Subscription → «Написать в поддержку», send a message; confirm the blogger account receives it with the sender named. Reply to that forwarded message (swipe → Ответить) from the blogger account; confirm the subscriber receives «Ответ от блогера …». Send a second support message immediately; confirm the inline «подождите N минут» error and that the blogger does NOT receive it.
-result: [pending]
+result: PASS — all three legs confirmed live with two real Telegram accounts: message forwarded with sender named, native-reply relay delivered as "Ответ от блогера …", and the rate-limited second message showed the inline wait-N-minutes error and never reached the blogger.
 
 ### 3. Platform billing sweep + commission receipt review end-to-end
 expected: On a test bot, seed a confirmed payment, run `python -m app.jobs.sweep_billing`, confirm the blogger receives the invoice DM with the platform link and correct amount. Send a commission receipt from the blogger account; confirm the platform-admin account receives the review-queue DM with inline buttons; tap «✅ Подтверждаю» and confirm the blogger gets the commission-confirmed message.
@@ -31,9 +32,9 @@ result: [pending]
 ## Summary
 
 total: 3
-passed: 0
+passed: 2
 issues: 0
-pending: 3
+pending: 1
 skipped: 0
 blocked: 0
 
