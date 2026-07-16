@@ -5,7 +5,12 @@ onboarding-details + channel preview (ONBD-02/03/05, Plan 02), publish
 import asyncio
 from datetime import datetime
 
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import (
+    TelegramAPIError,
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -181,14 +186,26 @@ async def _resolve_owned_blogger(
 
 async def _live_bot_is_admin(chat_id: int) -> bool:
     """Fail-safe live re-check of bot-admin status for the Settings screen
-    (Quick Task 260715-lgf, T-lgf-01/T-lgf-03). A hung or erroring Telegram
-    API call must never stall or 500 the settings endpoint, and a transient
-    hiccup must never fabricate a false "bot removed" warning -- both resolve
-    to "still admin = true"."""
+    (Quick Task 260715-lgf, T-lgf-01/T-lgf-03; refined 260716-rgz). Two
+    buckets:
+
+    - Definitive: TelegramForbiddenError / TelegramNotFound /
+      TelegramBadRequest from is_still_admin's single well-formed
+      get_chat_member(chat_id, bot.id) call mean Telegram is authoritatively
+      reporting it cannot resolve the bot's own membership in this chat
+      (kicked/removed/not a member) -- not a false alarm, so return False
+      and let the #channel-admin-banner show.
+    - Transient/ambiguous: asyncio.wait_for's own TimeoutError,
+      TelegramNetworkError, TelegramServerError (5xx), TelegramRetryAfter
+      (flood), and anything else unexpected must never stall, 500, or
+      fabricate a false "bot removed" warning -- these fail safe to True.
+    """
     try:
         return await asyncio.wait_for(
             channel_service.is_still_admin(bot, chat_id), timeout=3.0
         )
+    except (TelegramForbiddenError, TelegramNotFound, TelegramBadRequest):
+        return False
     except Exception:
         return True
 
