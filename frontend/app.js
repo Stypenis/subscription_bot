@@ -819,9 +819,32 @@
 
   function loadSettings() {
     if (!lastSettings) {
-      settingsPriceValue.textContent = "…";
-      settingsAboutValue.textContent = "…";
-      settingsLinkValue.textContent = "…";
+      var paintedFromSnapshot = false;
+      try {
+        var rawSnapshot = localStorage.getItem("sb_settings_snapshot");
+        if (rawSnapshot) {
+          var snapshot = JSON.parse(rawSnapshot);
+          if (snapshot && typeof snapshot === "object") {
+            settingsPriceValue.textContent = snapshot.price != null ? snapshot.price + " ₽/мес" : "—";
+            settingsAboutValue.textContent = snapshot.about || "Не заполнено";
+            settingsLinkValue.textContent = snapshot.page_url
+              ? snapshot.page_url.replace(/^https:\/\//, "")
+              : "—";
+            complianceBanner.classList.toggle("hidden", !!snapshot.payments_ready);
+            if (channelAdminBanner) {
+              channelAdminBanner.classList.toggle("hidden", snapshot.channel_bot_is_admin !== false);
+            }
+            paintedFromSnapshot = true;
+          }
+        }
+      } catch (e) {
+        paintedFromSnapshot = false;
+      }
+      if (!paintedFromSnapshot) {
+        settingsPriceValue.textContent = "…";
+        settingsAboutValue.textContent = "…";
+        settingsLinkValue.textContent = "…";
+      }
     }
 
     apiFetch("/api/blogger/settings")
@@ -841,6 +864,20 @@
         complianceBanner.classList.toggle("hidden", !!data.payments_ready);
         if (channelAdminBanner) {
           channelAdminBanner.classList.toggle("hidden", data.channel_bot_is_admin !== false);
+        }
+        try {
+          localStorage.setItem(
+            "sb_settings_snapshot",
+            JSON.stringify({
+              price: data.price,
+              about: data.about,
+              page_url: data.page_url,
+              payments_ready: data.payments_ready,
+              channel_bot_is_admin: data.channel_bot_is_admin,
+            })
+          );
+        } catch (e) {
+          // Storage quota/private-mode/serialization failure — ignore silently.
         }
         loadSettingsChannel(data);
       })
