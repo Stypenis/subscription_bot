@@ -1769,21 +1769,10 @@
     var content = document.createElement("div");
     content.className = "cabinet-card__content";
 
-    var main = document.createElement("div");
-    main.className = "cabinet-card__main";
-
     var name = document.createElement("span");
     name.className = "list-row__name";
     name.textContent = item.blogger_name;
-    main.appendChild(name);
-
-    var variant = CABINET_BADGE_VARIANTS[item.state] || CABINET_BADGE_VARIANTS.active;
-    var badge = document.createElement("span");
-    badge.className = "status-badge " + variant.badgeClass;
-    badge.textContent = variant.badge;
-    main.appendChild(badge);
-
-    content.appendChild(main);
+    content.appendChild(name);
 
     var meta = document.createElement("span");
     meta.className = "cabinet-card__meta";
@@ -1792,11 +1781,25 @@
 
     li.appendChild(content);
 
+    // Trailing accessory group -- badge and chevron share one vertical
+    // anchor against the two-line name+expiry content block instead of the
+    // badge sitting inline on the name's first line (CAB-ALIGN-01).
+    var accessory = document.createElement("span");
+    accessory.className = "cabinet-card__accessory";
+
+    var variant = CABINET_BADGE_VARIANTS[item.state] || CABINET_BADGE_VARIANTS.active;
+    var badge = document.createElement("span");
+    badge.className = "status-badge " + variant.badgeClass;
+    badge.textContent = variant.badge;
+    accessory.appendChild(badge);
+
     var chev = document.createElement("span");
     chev.className = "list-row__chev";
     chev.setAttribute("aria-hidden", "true");
     chev.textContent = "›";
-    li.appendChild(chev);
+    accessory.appendChild(chev);
+
+    li.appendChild(accessory);
 
     return li;
   }
