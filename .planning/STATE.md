@@ -7,8 +7,8 @@ current_phase_name: blogger-operations-platform-billing
 status: executing
 stopped_at: "Phase 4 code complete + verified (human_needed, 9/9 must-haves, 04-UAT.md's 3 live tests still pending). Manual UAT via cloudflared tunnel surfaced 6 real product/UI issues, all fixed + merged to main (100/100 tests green), but ALL 6 still have their own unresolved blocking human-verify checkpoint (never actually confirmed live in Telegram): quick-260713-tr4 (white-on-white inputs + avatar skeleton flash), quick-260713-u11 (Settings text '…' flash on back-nav), quick-260713-u9x (Settings channel photo/title horizontal jump), quick-260715-lgf (live #channel-admin-banner when bot loses admin — needs uvicorn restart, done), quick-260715-lmk (proactive compliance-warning DM after non-compliant publish — needs uvicorn restart, done). Also flagged but NOT yet built: bot-admin-loss currently has no disconnect/relink flow by design (user decided: warn-only, correctly scoped to quick-260715-lgf). RESUME HERE: current live tunnel is https://socket-novels-riverside-ending.trycloudflare.com (webhook already registered against it) — BUT re-run `cloudflared tunnel --url http://localhost:8000` + re-register webhook (README step 7) if this session's tunnel died in the meantime (trycloudflare quick-tunnel URLs are ephemeral and can silently rotate). Update BotFather's Configure Mini App URL to whatever the live tunnel is. Uvicorn is running locally with both today's backend changes live (last restarted 2026-07-15 ~15:46). Verify all 6 checkpoints above, then continue 04-UAT.md's 3 remaining live tests (dashboard/support/billing — .env still missing PLATFORM_PAYMENT_LINK/PLATFORM_ADMIN_TELEGRAM_ID for the billing one). After all UAT passes: Phase 3's own deferred human-verify items (03-VERIFICATION.md) and Phase 2 UAT test 5 (needs real Railway deploy) are still outstanding before shipping."
 last_updated: "2026-07-15T12:50:00.000Z"
-last_activity: 2026-07-15
-last_activity_desc: Manual UAT continued via tunnel; found/fixed 2 more real bugs (bot-admin-loss warning, proactive compliance DM) — 6 quick-task checkpoints total now awaiting live verification
+last_activity: 2026-07-16
+last_activity_desc: Live UAT verification session — restarted tunnel/webhook, set PLATFORM_PAYMENT_LINK/PLATFORM_ADMIN_TELEGRAM_ID; found + fixed a 6th UI bug (onboarding Screen 3 photo-skeleton flash, quick-260716-r1d, merged); 5 prior checkpoints still awaiting live confirmation
 progress:
   total_phases: 4
   completed_phases: 2
@@ -90,6 +90,12 @@ None yet.
 - Phase 2 planning: exact file-hash dedup alone is insufficient for screenshot fraud (defeated by re-save/re-compress) — decide during discuss-phase whether to add perceptual hashing now or ship as a documented gap
 - Phase 2 planning: decide blogger manual-review UI location — bot inline buttons (research recommendation, cheaper) vs. a Mini App review queue screen
 - Standing practice from Phase 2 onward: use a throwaway test bot/channel to walk through payment→access→revoke→renew before any deploy touching that code (no separate staging environment planned)
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 260716-r1d | Onboarding Screen 3 channel preview photo-skeleton flash (mirrors quick-260713-tr4 for loadChannelPreview) | 2026-07-16 | 8984fa6 | [260716-r1d-onboarding-screen-3-channel-preview-show](./quick/260716-r1d-onboarding-screen-3-channel-preview-show/) |
 
 ## Deferred Items
 
