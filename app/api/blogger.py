@@ -193,16 +193,37 @@ async def _live_bot_is_admin(chat_id: int) -> bool:
         return True
 
 
+async def _refresh_channel_cache(
+    session: AsyncSession, blogger: Blogger, chat_id: int
+) -> None:
+    """Fail-safe wrapper around blogger_service.refresh_channel_cache for the
+    Settings screen (Quick Task 260716-r7d, T-r7d-01). A slow/failing/timing-
+    out Telegram call must never stall or 500 the settings endpoint -- on
+    timeout/error we silently keep serving the existing cached title/photo
+    (fall back to cache), mirroring _live_bot_is_admin's shape exactly."""
+    try:
+        await asyncio.wait_for(
+            blogger_service.refresh_channel_cache(session, bot, blogger, chat_id),
+            timeout=3.0,
+        )
+    except Exception:
+        pass
+
+
 @blogger_router.get("/settings", response_model=SettingsOut)
 async def get_settings(
     auth: AuthenticatedBlogger = Depends(get_current_blogger),
     session: AsyncSession = Depends(get_session),
 ) -> SettingsOut:
     """Settings screen (Screen 5) payload: current price/about, compliance
-    state, page URL, the server-computed payments_ready gate (D-03), and a
-    live, fail-safe bot-admin-status re-check (Quick Task 260715-lgf) run
-    only here (not on Dashboard) when a channel is linked."""
+    state, page URL, the server-computed payments_ready gate (D-03), a live
+    fail-safe refresh of the cached channel title/photo (Quick Task
+    260716-r7d) when a channel is linked, and a live, fail-safe bot-admin-
+    status re-check (Quick Task 260715-lgf) run only here (not on Dashboard)
+    when a channel is linked."""
     blogger = await _resolve_owned_blogger(session, auth)
+    if blogger.channel_chat_id is not None:
+        await _refresh_channel_cache(session, blogger, blogger.channel_chat_id)
     payload = blogger_service.get_settings(blogger)
     if blogger.channel_chat_id is not None:
         payload["channel_bot_is_admin"] = await _live_bot_is_admin(

@@ -249,6 +249,48 @@ async def fetch_and_cache_channel(
     return title, photo_url
 
 
+async def refresh_channel_cache(
+    session: AsyncSession, bot: Bot, blogger: Blogger, chat_id: int
+) -> None:
+    """Settings-load refresh path (Quick Task 260716-r7d): the force-refresh
+    sibling of fetch_and_cache_channel. Unlike fetch_and_cache_channel's
+    cache-once first-connect behavior (which stays unchanged), this
+    deliberately does NOT short-circuit -- it always re-fetches from
+    Telegram so a blogger's title/photo change after first connect is
+    picked up on every Settings load.
+
+    All network I/O (get_chat, and get_file/download_file when a photo is
+    present) completes into locals BEFORE any DB write, so a mid-fetch
+    failure or cancellation (e.g. the caller's asyncio.wait_for timing out)
+    leaves the cached title/photo bytes intact rather than persisting a
+    partial/corrupt state (T-r7d-02)."""
+    chat = await bot.get_chat(chat_id)
+    title = chat.title or f"Канал {chat_id}"
+
+    photo_bytes: bytes | None = None
+    content_type: str | None = None
+    if chat.photo:
+        file = await bot.get_file(chat.photo.big_file_id)
+        file_bytes_io = await bot.download_file(file.file_path)
+        photo_bytes = file_bytes_io.read()
+        content_type = "image/jpeg"
+
+    changed = (
+        blogger.channel_title != title
+        or blogger.channel_photo != photo_bytes
+        or blogger.channel_photo_content_type != content_type
+    )
+    if not changed:
+        return
+
+    blogger.channel_title = title
+    blogger.channel_photo = photo_bytes
+    blogger.channel_photo_content_type = content_type
+    session.add(blogger)
+    await session.commit()
+    await session.refresh(blogger)
+
+
 async def _link_channel(session: AsyncSession, blogger: Blogger, chat_id: int) -> None:
     """Atomically claim chat_id for this blogger, or confirm it's already
     theirs (idempotent republish). The UNIQUE constraint on

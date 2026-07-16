@@ -304,3 +304,116 @@ async def test_settings_no_channel_skips_admin_check(client, valid_init_data, mo
     assert response.status_code == 200
     assert response.json()["channel_bot_is_admin"] is True
     mock_is_still_admin.assert_not_awaited()
+
+
+async def _seed_channel_cache(telegram_user_id: int, chat_id: int, title: str) -> None:
+    """Direct-seed blogger.channel_chat_id AND channel_title -- mirrors
+    _seed_channel_chat_id, additionally seeding a cached title so the
+    refresh tests can assert a before/after change."""
+    from app.db.models import Blogger
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == telegram_user_id)
+        )
+        blogger = result.scalar_one()
+        blogger.channel_chat_id = chat_id
+        blogger.channel_title = title
+        session.add(blogger)
+        await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_settings_refreshes_channel_title_on_load(client, valid_init_data, monkeypatch):
+    """Quick Task 260716-r7d: GET /settings live-refreshes the cached
+    channel title from Telegram on every load and persists the new value."""
+    import types
+    from unittest.mock import AsyncMock
+
+    import app.services.channel_service as channel_service
+    from app.bot.bot import bot
+    from app.db.models import Blogger
+
+    telegram_user_id = 333001111
+    chat_id = -1005551111
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_channel_cache(telegram_user_id, chat_id, "Старое имя")
+
+    mock_get_chat = AsyncMock(return_value=types.SimpleNamespace(title="Новое имя", photo=None))
+    monkeypatch.setattr(bot, "get_chat", mock_get_chat)
+    monkeypatch.setattr(channel_service, "is_still_admin", AsyncMock(return_value=True))
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["channel_title"] == "Новое имя"
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == telegram_user_id)
+        )
+        refreshed = result.scalar_one()
+        assert refreshed.channel_title == "Новое имя"  # persisted
+
+
+@pytest.mark.asyncio
+async def test_settings_refresh_failsafe_serves_cached_on_error(
+    client, valid_init_data, monkeypatch
+):
+    """Quick Task 260716-r7d (T-r7d-01): a Telegram API error/timeout during
+    the live channel refresh never 500s the settings endpoint and falls back
+    to serving the existing cached title unchanged (both in the response and
+    in the DB row)."""
+    from unittest.mock import AsyncMock
+
+    import app.services.channel_service as channel_service
+    from app.bot.bot import bot
+    from app.db.models import Blogger
+
+    telegram_user_id = 333001222
+    chat_id = -1005551222
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_channel_cache(telegram_user_id, chat_id, "Старое имя")
+
+    mock_get_chat = AsyncMock(side_effect=Exception("telegram down"))
+    monkeypatch.setattr(bot, "get_chat", mock_get_chat)
+    monkeypatch.setattr(channel_service, "is_still_admin", AsyncMock(return_value=True))
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["channel_title"] == "Старое имя"
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == telegram_user_id)
+        )
+        unchanged = result.scalar_one()
+        assert unchanged.channel_title == "Старое имя"
+
+
+@pytest.mark.asyncio
+async def test_settings_no_channel_skips_refresh(client, valid_init_data, monkeypatch):
+    """Quick Task 260716-r7d: when no channel is linked (channel_chat_id is
+    None), no live channel-refresh Telegram call is made."""
+    from unittest.mock import AsyncMock
+
+    from app.bot.bot import bot
+
+    telegram_user_id = 333001333
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    # channel_chat_id intentionally left None -- no seeding.
+
+    mock_get_chat = AsyncMock()
+    monkeypatch.setattr(bot, "get_chat", mock_get_chat)
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    mock_get_chat.assert_not_awaited()
