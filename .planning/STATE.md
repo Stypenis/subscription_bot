@@ -101,6 +101,7 @@ None yet.
 | 260716-rgz | Fix channel-admin-banner fail-safe masking a full bot removal (distinguishes definitive TelegramForbiddenError/NotFound/BadRequest from transient errors) | 2026-07-16 | bb45845 | [260716-rgz-live-bot-is-admin-in-app-api-blogger-py-](./quick/260716-rgz-live-bot-is-admin-in-app-api-blogger-py-/) |
 | 260716-rtl | Skip redundant channel photo re-download on Settings load — gate on big_file_unique_id, only refetch when it actually changed (Alembic migration e15c7896161f, applied) | 2026-07-16 | 02c4201 | [260716-rtl-refresh-channel-cache-app-services-blogg](./quick/260716-rtl-refresh-channel-cache-app-services-blogg/) |
 | 260716-s4i | Onboarding Screen 3 channel title renders instantly from already-known client data, no more title-skeleton flash | 2026-07-16 | 4dbab66 | [260716-s4i-onboarding-screen-3-channel-preview-load](./quick/260716-s4i-onboarding-screen-3-channel-preview-load/) |
+| 260716-sbj | Settings screen paints last-known price/about/link/banners instantly from localStorage on fresh open (stale-while-revalidate), no more "…" flash on the first screen a returning blogger sees | 2026-07-16 | aa5102e | [260716-sbj-settings-screen-screen-5-loadsettings-in](./quick/260716-sbj-settings-screen-screen-5-loadsettings-in/) |
 
 ## Deferred Items
 
