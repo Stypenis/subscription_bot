@@ -166,11 +166,15 @@ def can_accept_payments(blogger: Blogger) -> bool:
     """COMP-01/D-03 server-side payment gate -- the single source of truth
     Phase 2 must consult before activating the "Оплатить" flow for
     subscribers. True only once the self-employment attestation is complete
-    (ИНН present AND the checkbox confirmed). Exposed to the client only as
-    a boolean (SettingsOut.payments_ready) -- never as the authority
-    itself (T-04-02); the client cannot flip this by hiding/showing a
-    button."""
-    return bool(blogger.inn) and bool(blogger.self_employed_attested)
+    (ИНН present AND the checkbox confirmed) AND a payment link has been
+    provided. Exposed to the client only as a boolean
+    (SettingsOut.payments_ready) -- never as the authority itself (T-04-02);
+    the client cannot flip this by hiding/showing a button."""
+    return (
+        bool(blogger.inn)
+        and bool(blogger.self_employed_attested)
+        and bool(blogger.payment_link)
+    )
 
 
 def get_settings(blogger: Blogger) -> dict:
