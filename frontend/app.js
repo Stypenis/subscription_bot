@@ -634,11 +634,13 @@
       return;
     }
 
-    // Skeleton shimmer instead of literal "Загрузка..." text (design polish
-    // quick win #3) — pulsing placeholder on the title while the preview
-    // fetch is pending.
-    previewTitle.textContent = "";
-    previewTitle.classList.add("skeleton");
+    // Title is already known client-side (set at channel-selection time),
+    // so render it immediately/synchronously instead of showing a
+    // skeleton and waiting on the preview fetch (quick-260716-s4i).
+    // Reconciled to the server value below if it ever differs (e.g.
+    // channel renamed on Telegram since the channels list was fetched).
+    previewTitle.textContent = selectedChannel.title || "Ваш канал";
+    previewTitle.classList.remove("skeleton");
 
     // Photo skeleton is deferred ~150ms and cancelled on a fast media fetch
     // or a photo-less channel — mirrors loadSettingsChannel's deferred
