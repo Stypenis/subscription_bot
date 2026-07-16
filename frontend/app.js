@@ -2206,20 +2206,41 @@
     var startParam = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
     if (!startParam) {
       // No start_param (e.g. opened via the bot's Menu Button). Blogger
-      // identity is resolved FIRST (published settings) — a returning
-      // blogger who already published shouldn't restart the channel-picker
-      // (01-UAT.md test 5) and keeps the existing Settings flow (D-05:
-      // blogger flow wins). Only when that check fails (403/404, not a
-      // published blogger) do we resolve subscriber-vs-still-onboarding
-      // via resolveNonBloggerEntry() instead of unconditionally showing
-      // the channel picker.
+      // identity is resolved FIRST (published settings) — a RETURNING,
+      // PUBLISHED blogger (slug set, published=true) shouldn't restart the
+      // channel-picker (01-UAT.md test 5) and keeps the existing Settings
+      // flow (D-05: blogger flow wins, but only for a real published
+      // blogger). A 200 response alone is NOT sufficient here: GET
+      // /api/blogger/settings auto-creates a blank Blogger row for any
+      // Telegram user on first touch (get_or_create_blogger), so it always
+      // returns 200 even for a brand-new subscriber — that was making
+      // response.ok always true and permanently misrouting every
+      // non-blogger to Settings (Quick Task 260717-0sr). Instead we parse
+      // the body and branch on the server-computed `published` flag
+      // (blogger.slug is not None). An established-but-unpublished blogger
+      // (blank auto-created row, mid-onboarding, or a pure subscriber)
+      // falls through to resolveNonBloggerEntry(), which then distinguishes
+      // has-bot-admin-channels (channel picker) from no-channels (subscriber
+      // cabinet). A non-ok response or a network/parse error also falls
+      // through to resolveNonBloggerEntry(), exactly as before.
       apiFetch("/api/blogger/settings")
         .then(function (response) {
-          if (response.ok) {
-            showScreen("settings");
-          } else {
+          if (!response.ok) {
             resolveNonBloggerEntry();
+            return;
           }
+          response
+            .json()
+            .then(function (data) {
+              if (data && data.published) {
+                showScreen("settings");
+              } else {
+                resolveNonBloggerEntry();
+              }
+            })
+            .catch(function () {
+              resolveNonBloggerEntry();
+            });
         })
         .catch(function () {
           resolveNonBloggerEntry();

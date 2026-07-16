@@ -95,6 +95,15 @@ class SettingsOut(BaseModel):
     this response from blogger_service.get_settings()'s dict (which does NOT
     include this key), keep working unchanged. GET /settings overrides it
     with a live, fail-safe-to-true check when a channel is linked.
+
+    published is a server-computed routing signal (Quick Task 260717-0sr)
+    derived from whether the blogger has ever published (blogger.slug is
+    not None -- the slug is minted only at publish() time, the same
+    slug-presence fact page_url already reflects). The client uses it only
+    to decide Mini App entry routing (no-start_param Menu Button open) and
+    can never set it itself -- it is always supplied by
+    blogger_service.get_settings()'s dict, no default that could mask
+    omission.
     """
 
     about: str | None
@@ -107,6 +116,7 @@ class SettingsOut(BaseModel):
     channel_title: str | None
     channel_chat_id: int | None
     channel_bot_is_admin: bool = True
+    published: bool
 
 
 class SubscriberStateOut(BaseModel):
