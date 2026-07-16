@@ -90,6 +90,7 @@ None yet.
 - Phase 2 planning: exact file-hash dedup alone is insufficient for screenshot fraud (defeated by re-save/re-compress) — decide during discuss-phase whether to add perceptual hashing now or ship as a documented gap
 - Phase 2 planning: decide blogger manual-review UI location — bot inline buttons (research recommendation, cheaper) vs. a Mini App review queue screen
 - Standing practice from Phase 2 onward: use a throwaway test bot/channel to walk through payment→access→revoke→renew before any deploy touching that code (no separate staging environment planned)
+- **Open question (found during 2026-07-16 live UAT session, undecided):** the data model assumes one channel per blogger permanently (`Blogger.channel_chat_id` is a single field, set once via onboarding's channel-preview step and never re-editable afterward — a returning/published blogger is always routed straight to Settings, with no UI path back to the channel picker). Confirmed live: connecting a different channel after first publish does not update Settings/Dashboard, which keep showing the original channel. Not listed in PROJECT.md's Out of Scope section — appears to be an unstated assumption, not a deliberate cut. Needs a decision (with Вова) on whether multi-channel-per-blogger belongs in this MVP or a later phase; if yes, it's a real schema change (channel becomes a one-to-many entity, not fields on Blogger), not a quick fix.
 
 ### Quick Tasks Completed
 
