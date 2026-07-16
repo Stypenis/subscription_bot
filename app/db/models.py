@@ -46,6 +46,11 @@ class Blogger(Base):
     channel_title: Mapped[str | None] = mapped_column(String, nullable=True)
     channel_photo: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     channel_photo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Last-seen Telegram ChatPhoto.big_file_unique_id (stable, changes only
+    # when the actual photo changes). refresh_channel_cache compares this
+    # before calling get_file/download_file, so unchanged photos are never
+    # re-downloaded on every Settings load (Quick Task 260716-rtl).
+    channel_photo_file_unique_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
     # Compliance self-attestation (COMP-01, D-01), payment link (D-06), and
     # publish slug (ONBD-04) — captured at publish() time (Plan 03). All
