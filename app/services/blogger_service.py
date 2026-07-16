@@ -198,6 +198,10 @@ def get_settings(blogger: Blogger) -> dict:
         "payments_ready": can_accept_payments(blogger),
         "channel_title": blogger.channel_title,
         "channel_chat_id": blogger.channel_chat_id,
+        # Quick Task 260717-0sr: explicit, self-documenting boolean form of
+        # the same slug-presence fact page_url already derives -- the
+        # frontend's Menu-Button entry routing signal.
+        "published": blogger.slug is not None,
     }
 
 

@@ -642,6 +642,48 @@ async def test_settings_refresh_failsafe_serves_cached_on_error(
 
 
 @pytest.mark.asyncio
+async def test_settings_published_false_for_channels_only_blogger(client, valid_init_data):
+    """Quick Task 260717-0sr: a blogger established only via GET
+    /api/blogger/channels (no publish -- slug is None) still gets 200 from
+    GET /api/blogger/settings (the 200 contract is unchanged), but the
+    response body's published flag is False. This is the exact scenario
+    that was silently misrouting subscribers to the Settings screen on
+    Menu Button entry (response.ok alone was treated as "published")."""
+    telegram_user_id = 333001555
+    init_data = valid_init_data(user_id=telegram_user_id)
+
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["published"] is False
+
+
+@pytest.mark.asyncio
+async def test_settings_published_true_after_publish(client, valid_init_data):
+    """Quick Task 260717-0sr: after a successful POST /api/blogger/publish
+    (slug minted), a subsequent GET /api/blogger/settings reports
+    published=True."""
+    telegram_user_id = 333001666
+    init_data = valid_init_data(user_id=telegram_user_id)
+
+    publish_response = await client.post(
+        "/api/blogger/publish",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={"chat_id": -1005551666},
+    )
+    assert publish_response.status_code == 200
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["published"] is True
+
+
+@pytest.mark.asyncio
 async def test_settings_no_channel_skips_refresh(client, valid_init_data, monkeypatch):
     """Quick Task 260716-r7d: when no channel is linked (channel_chat_id is
     None), no live channel-refresh Telegram call is made."""
