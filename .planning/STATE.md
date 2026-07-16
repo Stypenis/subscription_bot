@@ -103,6 +103,7 @@ None yet.
 | 260716-s4i | Onboarding Screen 3 channel title renders instantly from already-known client data, no more title-skeleton flash | 2026-07-16 | 4dbab66 | [260716-s4i-onboarding-screen-3-channel-preview-load](./quick/260716-s4i-onboarding-screen-3-channel-preview-load/) |
 | 260716-sbj | Settings screen paints last-known price/about/link/banners instantly from localStorage on fresh open (stale-while-revalidate), no more "…" flash on the first screen a returning blogger sees | 2026-07-16 | aa5102e | [260716-sbj-settings-screen-screen-5-loadsettings-in](./quick/260716-sbj-settings-screen-screen-5-loadsettings-in/) |
 | 260717-0jf | Fix payments_ready compliance gate to require payment_link (was inn+attested only — found live on Railway prod during Phase 04 dashboard UAT: a blogger could show "ready to accept payments" with no working payment link) | 2026-07-17 | 58e228b | [260717-0jf-fix-payments-ready-compliance-gate-to-in](./quick/260717-0jf-fix-payments-ready-compliance-gate-to-in/) |
+| 260717-0ud | Add "Дата: DD.MM.YYYY HH:MM" (Moscow local) line to the review-queue DM so the blogger has a timestamp to check against their bank statement — message_date was already stored but never shown | 2026-07-17 | 1cff8ed | [260717-0ud-add-receipt-message-date-to-review-queue](./quick/260717-0ud-add-receipt-message-date-to-review-queue/) |
 
 ## Deferred Items
 
