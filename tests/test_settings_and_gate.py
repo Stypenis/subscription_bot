@@ -145,8 +145,9 @@ async def test_non_owner_requests_are_rejected_and_mutate_nothing(client, valid_
 def test_payment_gate_is_false_until_self_attestation_complete_then_true():
     """Test D (COMP-01/D-03): can_accept_payments is a pure server-side
     function -- False while the self-employment attestation is incomplete,
-    True only once ИНН + attestation are both present. Never a
-    client-supplied flag."""
+    still False once ИНН + attestation are both present but no payment link
+    has been provided, and True only once all three (ИНН, attestation,
+    payment_link) are present. Never a client-supplied flag."""
     from app.db.models import Blogger
     from app.services.blogger_service import can_accept_payments
 
@@ -157,6 +158,9 @@ def test_payment_gate_is_false_until_self_attestation_complete_then_true():
     assert can_accept_payments(blogger) is False  # ИНН still missing
 
     blogger.inn = "1234567890"
+    assert can_accept_payments(blogger) is False  # payment_link still missing
+
+    blogger.payment_link = "https://example.com/pay"
     assert can_accept_payments(blogger) is True
 
 
