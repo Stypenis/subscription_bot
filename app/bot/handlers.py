@@ -9,6 +9,7 @@ create permanent, unrecoverable-without-a-manual-recheck gaps in D-04's list
 """
 from datetime import datetime, timezone
 from enum import Enum
+from zoneinfo import ZoneInfo
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
@@ -295,7 +296,9 @@ async def _handle_incoming_receipt(
                 blogger.telegram_user_id,
                 telegram_file.file_id,
                 kind,
-                _review_queue_text(message.from_user.username, outcome.price, kind),
+                _review_queue_text(
+                    message.from_user.username, outcome.price, kind, message.date
+                ),
                 build_review_keyboard(outcome.payment_id),
             )
 
@@ -468,6 +471,8 @@ review_router = Router(name="payment_review")
 
 _REVIEW_KIND_LABELS = {"pdf": "PDF из «Мой налог»", "screenshot": "скриншот"}
 
+_REVIEW_TZ = ZoneInfo("Europe/Moscow")
+
 _CONFIRM_OUTCOME_MESSAGE = (
     # UI-SPEC's copy carries a "{expiry_date}" placeholder, but Phase 2
     # tracks no renewal/expiry data at all (that's Phase 3 scope) -- per the
@@ -512,14 +517,18 @@ def build_review_keyboard(payment_id: int) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def _review_queue_text(username: str | None, price: int, kind: str) -> str:
+def _review_queue_text(username: str | None, price: int, kind: str, message_date: datetime) -> str:
     handle = f"@{username}" if username else "без username"
     kind_label = _REVIEW_KIND_LABELS.get(kind, kind)
+    if message_date.tzinfo is None:
+        message_date = message_date.replace(tzinfo=timezone.utc)
+    formatted = message_date.astimezone(_REVIEW_TZ).strftime("%d.%m.%Y %H:%M")
     return (
         "Новый чек на проверку\n"
         f"Подписчик: {handle}\n"
         f"Сумма: {price} ₽\n"
-        f"Способ: {kind_label}\n\n"
+        f"Способ: {kind_label}\n"
+        f"Дата: {formatted}\n\n"
         "Сверьте с банком и подтвердите."
     )
 
