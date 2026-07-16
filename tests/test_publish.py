@@ -294,11 +294,40 @@ async def test_publish_with_incomplete_compliance_sends_warning_dm(
 async def test_publish_with_complete_compliance_sends_no_dm(
     client, valid_init_data, monkeypatch
 ):
-    """New (quick-260715-lmk): a publish where compliance is already complete
-    (valid ИНН + attested True) sends NO warning DM."""
+    """New (quick-260715-lmk); updated (quick-260717-0jf): a publish where
+    compliance is already complete (valid ИНН + attested True + a payment
+    link) sends NO warning DM. ИНН + attestation alone, with no payment
+    link, is no longer "complete" -- see
+    test_publish_with_missing_payment_link_sends_warning_dm."""
     mock = _mock_send_message(monkeypatch)
     init_data = valid_init_data(user_id=222001000)
     chat_id = -1005550010
+
+    response = await client.post(
+        "/api/blogger/publish",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={
+            "chat_id": chat_id,
+            "inn": "1234567890",
+            "attested": True,
+            "payment_link": "https://example.com/pay",
+        },
+    )
+
+    assert response.status_code == 200
+    assert mock.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_publish_with_missing_payment_link_sends_warning_dm(
+    client, valid_init_data, monkeypatch
+):
+    """New (quick-260717-0jf): a publish where ИНН + attestation are
+    complete but payment_link is empty still sends the warning DM, since
+    can_accept_payments() now requires all three fields (COMP-01/D-03)."""
+    mock = _mock_send_message(monkeypatch)
+    init_data = valid_init_data(user_id=222001001)
+    chat_id = -1005550011
 
     response = await client.post(
         "/api/blogger/publish",
@@ -312,7 +341,10 @@ async def test_publish_with_complete_compliance_sends_no_dm(
     )
 
     assert response.status_code == 200
-    assert mock.await_count == 0
+    assert mock.await_count == 1
+    call = mock.call_args
+    assert call.args[0] == 222001001
+    assert "ссылк" in call.args[1]
 
 
 @pytest.mark.asyncio
