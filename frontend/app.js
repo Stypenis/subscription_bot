@@ -635,13 +635,22 @@
     }
 
     // Skeleton shimmer instead of literal "Загрузка..." text (design polish
-    // quick win #3) — pulsing placeholder on both the title and the photo
-    // slot while the preview fetch is pending.
+    // quick win #3) — pulsing placeholder on the title while the preview
+    // fetch is pending.
     previewTitle.textContent = "";
     previewTitle.classList.add("skeleton");
+
+    // Photo skeleton is deferred ~150ms and cancelled on a fast media fetch
+    // or a photo-less channel — mirrors loadSettingsChannel's deferred
+    // pattern (quick-260713-tr4) so a fast-resolving/no-photo channel never
+    // flashes a gray skeleton circle on entry.
     previewPhoto.removeAttribute("src");
-    previewPhoto.classList.remove("hidden");
-    previewPhoto.classList.add("skeleton");
+    previewPhoto.classList.add("hidden");
+    previewPhoto.classList.remove("skeleton");
+    var photoSkeletonTimer = setTimeout(function () {
+      previewPhoto.classList.remove("hidden");
+      previewPhoto.classList.add("skeleton");
+    }, 150);
 
     apiFetch(
       "/api/blogger/channel-preview?chat_id=" + encodeURIComponent(selectedChannel.chat_id)
@@ -664,18 +673,22 @@
               return photoResponse.blob();
             })
             .then(function (blob) {
+              clearTimeout(photoSkeletonTimer);
               previewPhoto.classList.remove("skeleton");
               if (blob) {
+                previewPhoto.classList.remove("hidden");
                 previewPhoto.src = URL.createObjectURL(blob);
               } else {
                 previewPhoto.classList.add("hidden");
               }
             });
         }
+        clearTimeout(photoSkeletonTimer);
         previewPhoto.classList.remove("skeleton");
         previewPhoto.classList.add("hidden");
       })
       .catch(function () {
+        clearTimeout(photoSkeletonTimer);
         previewTitle.classList.remove("skeleton");
         previewTitle.textContent = selectedChannel.title || "Ваш канал";
         previewPhoto.classList.remove("skeleton");
