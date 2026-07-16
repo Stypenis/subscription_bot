@@ -425,10 +425,21 @@ async def test_settings_no_channel_skips_admin_check(client, valid_init_data, mo
     mock_is_still_admin.assert_not_awaited()
 
 
-async def _seed_channel_cache(telegram_user_id: int, chat_id: int, title: str) -> None:
+async def _seed_channel_cache(
+    telegram_user_id: int,
+    chat_id: int,
+    title: str,
+    *,
+    photo_bytes: bytes | None = None,
+    content_type: str | None = None,
+    file_unique_id: str | None = None,
+) -> None:
     """Direct-seed blogger.channel_chat_id AND channel_title -- mirrors
     _seed_channel_chat_id, additionally seeding a cached title so the
-    refresh tests can assert a before/after change."""
+    refresh tests can assert a before/after change. Optional photo_bytes/
+    content_type/file_unique_id seed the cached photo fields (Quick Task
+    260716-rtl) for the download-gating tests; default to None so existing
+    callers keep their current title-only behavior."""
     from app.db.models import Blogger
 
     async with async_session_maker() as session:
@@ -438,6 +449,12 @@ async def _seed_channel_cache(telegram_user_id: int, chat_id: int, title: str) -
         blogger = result.scalar_one()
         blogger.channel_chat_id = chat_id
         blogger.channel_title = title
+        if photo_bytes is not None:
+            blogger.channel_photo = photo_bytes
+        if content_type is not None:
+            blogger.channel_photo_content_type = content_type
+        if file_unique_id is not None:
+            blogger.channel_photo_file_unique_id = file_unique_id
         session.add(blogger)
         await session.commit()
 
@@ -475,6 +492,111 @@ async def test_settings_refreshes_channel_title_on_load(client, valid_init_data,
         )
         refreshed = result.scalar_one()
         assert refreshed.channel_title == "Новое имя"  # persisted
+
+
+@pytest.mark.asyncio
+async def test_settings_skips_photo_download_when_unique_id_unchanged(
+    client, valid_init_data, monkeypatch
+):
+    """Quick Task 260716-rtl (T-rtl-01): when chat.photo.big_file_unique_id
+    matches the stored channel_photo_file_unique_id, GET /settings does NOT
+    call bot.get_file/bot.download_file -- regression guard for the r7d
+    per-load photo-download latency bug. Title still refreshes."""
+    import types
+    from unittest.mock import AsyncMock
+
+    import app.services.channel_service as channel_service
+    from app.bot.bot import bot
+
+    telegram_user_id = 333001444
+    chat_id = -1005551444
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_channel_cache(
+        telegram_user_id,
+        chat_id,
+        "Старое имя",
+        photo_bytes=b"OLDBYTES",
+        content_type="image/jpeg",
+        file_unique_id="UID_SAME",
+    )
+
+    mock_get_chat = AsyncMock(
+        return_value=types.SimpleNamespace(
+            title="Новое имя",
+            photo=types.SimpleNamespace(big_file_id="BIGID", big_file_unique_id="UID_SAME"),
+        )
+    )
+    mock_get_file = AsyncMock()
+    mock_download_file = AsyncMock()
+    monkeypatch.setattr(bot, "get_chat", mock_get_chat)
+    monkeypatch.setattr(bot, "get_file", mock_get_file)
+    monkeypatch.setattr(bot, "download_file", mock_download_file)
+    monkeypatch.setattr(channel_service, "is_still_admin", AsyncMock(return_value=True))
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["channel_title"] == "Новое имя"
+    mock_get_file.assert_not_awaited()
+    mock_download_file.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_settings_downloads_and_persists_when_unique_id_changed(
+    client, valid_init_data, monkeypatch
+):
+    """Quick Task 260716-rtl: when chat.photo.big_file_unique_id differs from
+    the stored channel_photo_file_unique_id, bot.get_file/bot.download_file
+    ARE awaited and the new photo bytes + content_type + unique id are
+    persisted to the Blogger row."""
+    import types
+    from unittest.mock import AsyncMock
+
+    import app.services.channel_service as channel_service
+    from app.bot.bot import bot
+    from app.db.models import Blogger
+
+    telegram_user_id = 333001555
+    chat_id = -1005551555
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_channel_cache(
+        telegram_user_id,
+        chat_id,
+        "Старое имя",
+        photo_bytes=b"OLDBYTES",
+        content_type="image/jpeg",
+        file_unique_id="UID_OLD",
+    )
+
+    mock_get_chat = AsyncMock(
+        return_value=types.SimpleNamespace(
+            title="Новое имя",
+            photo=types.SimpleNamespace(big_file_id="NEWBIGID", big_file_unique_id="UID_NEW"),
+        )
+    )
+    mock_get_file = AsyncMock(return_value=types.SimpleNamespace(file_path="new/path.jpg"))
+    mock_download_file = AsyncMock(return_value=types.SimpleNamespace(read=lambda: b"NEWBYTES"))
+    monkeypatch.setattr(bot, "get_chat", mock_get_chat)
+    monkeypatch.setattr(bot, "get_file", mock_get_file)
+    monkeypatch.setattr(bot, "download_file", mock_download_file)
+    monkeypatch.setattr(channel_service, "is_still_admin", AsyncMock(return_value=True))
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    mock_get_file.assert_awaited()
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == telegram_user_id)
+        )
+        refreshed = result.scalar_one()
+        assert refreshed.channel_photo == b"NEWBYTES"
+        assert refreshed.channel_photo_file_unique_id == "UID_NEW"
 
 
 @pytest.mark.asyncio
