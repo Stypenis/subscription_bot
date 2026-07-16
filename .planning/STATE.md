@@ -99,6 +99,8 @@ None yet.
 | 260716-r1d | Onboarding Screen 3 channel preview photo-skeleton flash (mirrors quick-260713-tr4 for loadChannelPreview) | 2026-07-16 | 8984fa6 | [260716-r1d-onboarding-screen-3-channel-preview-show](./quick/260716-r1d-onboarding-screen-3-channel-preview-show/) |
 | 260716-r7d | Live-refresh channel title/photo on every Settings load (was permanent cache-once; mirrors quick-260715-lgf's fail-safe pattern) | 2026-07-16 | ad50191 | [260716-r7d-currently-blogger-service-fetch-and-cach](./quick/260716-r7d-currently-blogger-service-fetch-and-cach/) |
 | 260716-rgz | Fix channel-admin-banner fail-safe masking a full bot removal (distinguishes definitive TelegramForbiddenError/NotFound/BadRequest from transient errors) | 2026-07-16 | bb45845 | [260716-rgz-live-bot-is-admin-in-app-api-blogger-py-](./quick/260716-rgz-live-bot-is-admin-in-app-api-blogger-py-/) |
+| 260716-rtl | Skip redundant channel photo re-download on Settings load — gate on big_file_unique_id, only refetch when it actually changed (Alembic migration e15c7896161f, applied) | 2026-07-16 | 02c4201 | [260716-rtl-refresh-channel-cache-app-services-blogg](./quick/260716-rtl-refresh-channel-cache-app-services-blogg/) |
+| 260716-s4i | Onboarding Screen 3 channel title renders instantly from already-known client data, no more title-skeleton flash | 2026-07-16 | 4dbab66 | [260716-s4i-onboarding-screen-3-channel-preview-load](./quick/260716-s4i-onboarding-screen-3-channel-preview-load/) |
 
 ## Deferred Items
 
