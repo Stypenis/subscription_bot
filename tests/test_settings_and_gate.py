@@ -282,6 +282,125 @@ async def test_settings_bot_admin_failsafe_true_on_api_error(
 
 
 @pytest.mark.asyncio
+async def test_settings_bot_admin_false_on_forbidden_error(
+    client, valid_init_data, monkeypatch
+):
+    """Quick Task 260716-rgz: is_still_admin raising TelegramForbiddenError
+    (bot kicked/not a member of the channel chat) is a definitive removal,
+    not a transient failure -- channel_bot_is_admin must be False so the
+    banner fires."""
+    from unittest.mock import AsyncMock
+
+    from aiogram.exceptions import TelegramForbiddenError
+
+    import app.services.channel_service as channel_service
+
+    telegram_user_id = 333001111
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_channel_chat_id(telegram_user_id, -1005551111)
+
+    error = TelegramForbiddenError(
+        method=object(), message="Forbidden: bot is not a member of the channel chat"
+    )
+    mock_is_still_admin = AsyncMock(side_effect=error)
+    monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["channel_bot_is_admin"] is False
+
+
+@pytest.mark.asyncio
+async def test_settings_bot_admin_false_on_bad_request_error(
+    client, valid_init_data, monkeypatch
+):
+    """Quick Task 260716-rgz: is_still_admin raising TelegramBadRequest
+    (e.g. member list inaccessible) is a definitive removal, not transient
+    -- channel_bot_is_admin must be False."""
+    from unittest.mock import AsyncMock
+
+    from aiogram.exceptions import TelegramBadRequest
+
+    import app.services.channel_service as channel_service
+
+    telegram_user_id = 333001222
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_channel_chat_id(telegram_user_id, -1005551222)
+
+    error = TelegramBadRequest(
+        method=object(), message="Bad Request: member list is inaccessible"
+    )
+    mock_is_still_admin = AsyncMock(side_effect=error)
+    monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["channel_bot_is_admin"] is False
+
+
+@pytest.mark.asyncio
+async def test_settings_bot_admin_false_on_not_found_error(
+    client, valid_init_data, monkeypatch
+):
+    """Quick Task 260716-rgz: is_still_admin raising TelegramNotFound (chat
+    not found) is a definitive removal, not transient -- channel_bot_is_admin
+    must be False."""
+    from unittest.mock import AsyncMock
+
+    from aiogram.exceptions import TelegramNotFound
+
+    import app.services.channel_service as channel_service
+
+    telegram_user_id = 333001333
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_channel_chat_id(telegram_user_id, -1005551333)
+
+    error = TelegramNotFound(method=object(), message="Not Found: chat not found")
+    mock_is_still_admin = AsyncMock(side_effect=error)
+    monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["channel_bot_is_admin"] is False
+
+
+@pytest.mark.asyncio
+async def test_settings_bot_admin_failsafe_true_on_timeout(
+    client, valid_init_data, monkeypatch
+):
+    """Quick Task 260716-rgz: asyncio.TimeoutError (the wrapper's own
+    wait_for timing out) is transient/ambiguous, not a definitive removal --
+    channel_bot_is_admin must stay True (fail-safe preserved)."""
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    import app.services.channel_service as channel_service
+
+    telegram_user_id = 333001444
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_channel_chat_id(telegram_user_id, -1005551444)
+
+    mock_is_still_admin = AsyncMock(side_effect=asyncio.TimeoutError())
+    monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["channel_bot_is_admin"] is True
+
+
+@pytest.mark.asyncio
 async def test_settings_no_channel_skips_admin_check(client, valid_init_data, monkeypatch):
     """Quick Task 260715-lgf: when no channel is linked (channel_chat_id is
     None), no live Telegram call is made and channel_bot_is_admin defaults
