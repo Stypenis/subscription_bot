@@ -28,8 +28,12 @@
   --color-badge-warning-text: #856404;
   --color-badge-success-bg: #D1FAE5;
   --color-badge-success-text: #065F46;
-  --color-badge-neutral-bg: rgba(60, 60, 67, 0.08);
-  --color-badge-neutral-text: var(--color-text-secondary);
+  /* Fixed, theme-independent pair (not rgba(60,60,67,.08) over --color-text-secondary) --
+     the old values assumed a light card: a near-invisible dark overlay + hint_color text
+     both washed out to unreadable on a dark Telegram theme card, unlike the other three
+     status-badge variants above which already use fixed light-pastel/dark-text pairs. */
+  --color-badge-neutral-bg: #E5E5EA;
+  --color-badge-neutral-text: #3C3C43;
   --color-badge-destructive-bg: #FDE8E7;
   --color-badge-destructive-text: #B42318;
 
@@ -425,6 +429,16 @@ html, body {
   border-radius: 50%;
   object-fit: cover;
   background: var(--color-bg);
+}
+
+/* .preview-card__photo's own background above wins over .skeleton's (same
+   specificity, later in source) whenever both classes are on the element at
+   once during the loading state -- silently undoing the skeleton-color fix
+   for this element specifically (146546b) and rendering var(--color-bg)
+   (near-black in dark theme) instead of the intended pulsing gray. Same root
+   cause applies to #settings-channel-photo, which shares this class. */
+.preview-card__photo.skeleton {
+  background: #8E8E93;
 }
 
 .preview-card__title {
