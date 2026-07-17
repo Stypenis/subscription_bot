@@ -449,8 +449,30 @@
       // if that was somehow never set.
       showScreen(supportReturnScreen || "payment");
     } else if (currentScreen === "settings" || currentScreen === "published") {
-      showScreen("channels");
-      loadChannels();
+      // Fetch-then-show (mirrors resolveNonBloggerEntry's pattern) rather
+      // than showScreen("channels") followed by loadChannels() -- the old
+      // order rendered whatever lastChannels held BEFORE the fetch resolved
+      // (still [] if this session reached Settings directly from initApp()
+      // without ever loading the channel list first, e.g. a returning
+      // published blogger), flashing "Каналов пока нет" for a moment before
+      // the real list popped in a beat later. Confirmed live/annoying to
+      // the user. Staying on the current screen a little longer while the
+      // fetch is in flight reads better than flashing a wrong empty state.
+      apiFetch("/api/blogger/channels")
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function (channels) {
+          renderChannels(channels);
+          showScreen("channels");
+        })
+        .catch(function () {
+          renderChannels([]);
+          showScreen("channels");
+        });
     } else if (currentScreen === "offerFulltext") {
       showScreen("offer");
     } else if (currentScreen === "subscription") {
