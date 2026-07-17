@@ -666,22 +666,19 @@
     previewTitle.textContent = selectedChannel.title || "Ваш канал";
     previewTitle.classList.remove("skeleton");
 
-    // Photo skeleton is deferred ~150ms and cancelled on a fast media fetch
-    // or a photo-less channel — mirrors loadSettingsChannel's deferred
-    // pattern (quick-260713-tr4) so a fast-resolving/no-photo channel never
-    // flashes a gray skeleton circle on entry. Uses .invisible (not .hidden)
-    // while the outcome is undecided so the circle's box stays reserved in
-    // the flex row -- .hidden collapses width to 0, which snapped the title
-    // text sideways the instant the circle appeared (confirmed live via a
-    // frame-by-frame screen recording). Only the genuinely-final "no photo"
-    // outcomes below still use .hidden, collapsing the row for good.
+    // Skeleton shows immediately, no deferral (reverts quick-260713-tr4's
+    // 150ms-delayed reveal, which traded a consistent loading state for
+    // avoiding a flicker on fast connections -- confirmed live that the
+    // inconsistency itself read as more jarring/"triggering" than a fast
+    // connection's brief skeleton blip does). Uses .invisible (not .hidden)
+    // as the pre-decision fallback only for the synchronous reset below --
+    // .hidden collapses width to 0, which snapped the title text sideways
+    // the instant the circle appeared (confirmed live via a frame-by-frame
+    // screen recording). Only the genuinely-final "no photo" outcomes below
+    // still use .hidden, collapsing the row for good.
     previewPhoto.removeAttribute("src");
-    previewPhoto.classList.add("invisible");
-    previewPhoto.classList.remove("hidden", "skeleton");
-    var photoSkeletonTimer = setTimeout(function () {
-      previewPhoto.classList.remove("invisible");
-      previewPhoto.classList.add("skeleton");
-    }, 150);
+    previewPhoto.classList.add("skeleton");
+    previewPhoto.classList.remove("hidden", "invisible");
 
     apiFetch(
       "/api/blogger/channel-preview?chat_id=" + encodeURIComponent(selectedChannel.chat_id)
@@ -704,7 +701,6 @@
               return photoResponse.blob();
             })
             .then(function (blob) {
-              clearTimeout(photoSkeletonTimer);
               previewPhoto.classList.remove("skeleton", "invisible");
               if (blob) {
                 previewPhoto.classList.remove("hidden");
@@ -714,12 +710,10 @@
               }
             });
         }
-        clearTimeout(photoSkeletonTimer);
         previewPhoto.classList.remove("skeleton", "invisible");
         previewPhoto.classList.add("hidden");
       })
       .catch(function () {
-        clearTimeout(photoSkeletonTimer);
         previewTitle.classList.remove("skeleton");
         previewTitle.textContent = selectedChannel.title || "Ваш канал";
         previewPhoto.classList.remove("skeleton", "invisible");
@@ -931,26 +925,19 @@
     }
     settingsChannelCard.classList.remove("hidden");
     settingsChannelTitle.textContent = data.channel_title || "Ваш канал";
-    // Skeleton shimmer only if the authenticated fetch below is genuinely
-    // slow (>~150ms) — deferred reveal avoids a gray flash for the common
-    // fast-resolve / no-photo case (Phase 4 UAT bug: skeleton flicker).
-    var skeletonTimer = null;
     var isSameChannel = data.channel_chat_id === lastSettingsChannelChatId;
     if (!isSameChannel) {
-      // New/different channel (or first ever call): reset to the
-      // invisible-then-deferred-skeleton state while we resolve the photo.
-      // .invisible (not .hidden) keeps the circle's box reserved in the flex
-      // row so the title text doesn't snap sideways the instant a skeleton
-      // or the loaded photo appears -- .hidden's display:none collapses the
-      // box to 0 width, which is exactly what caused that jump (confirmed
-      // live via a frame-by-frame screen recording).
+      // New/different channel (or first ever call): skeleton shows
+      // immediately, no deferral (reverts the old 150ms-delayed reveal --
+      // trading a fast-connection flicker avoidance for a consistent
+      // loading state, confirmed live that the inconsistency itself read
+      // as more jarring). .hidden's display:none collapses the box to 0
+      // width, which is what caused the title to snap sideways when a
+      // skeleton/photo appeared (confirmed live via a frame-by-frame screen
+      // recording) -- always keep the row's space reserved instead.
       settingsChannelPhoto.removeAttribute("src");
-      settingsChannelPhoto.classList.add("invisible");
-      settingsChannelPhoto.classList.remove("hidden", "skeleton");
-      skeletonTimer = setTimeout(function () {
-        settingsChannelPhoto.classList.remove("invisible");
-        settingsChannelPhoto.classList.add("skeleton");
-      }, 150);
+      settingsChannelPhoto.classList.add("skeleton");
+      settingsChannelPhoto.classList.remove("hidden", "invisible");
     }
     // If isSameChannel, leave the photo element exactly as currently
     // displayed — avoids the visible title jump on repeat Settings visits
@@ -964,7 +951,6 @@
         return photoResponse.blob();
       })
       .then(function (blob) {
-        clearTimeout(skeletonTimer);
         settingsChannelPhoto.classList.remove("skeleton", "invisible");
         if (blob) {
           settingsChannelPhoto.classList.remove("hidden");
@@ -976,7 +962,6 @@
       })
       .catch(function () {
         // Graceful fallback: title-only, matching onboarding preview.
-        clearTimeout(skeletonTimer);
         settingsChannelPhoto.classList.remove("skeleton", "invisible");
         settingsChannelPhoto.classList.add("hidden");
         lastSettingsChannelChatId = data.channel_chat_id;
