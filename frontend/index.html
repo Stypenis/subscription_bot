@@ -355,6 +355,29 @@
          mutually exclusive, toggled by the "Свой период"/"По месяцам" text
          links (04-UI-SPEC.md Screen A). -->
     <section id="dashboard-section" class="hidden">
+      <div class="dashboard-hero">
+        <div class="dashboard-hero__greet">Привет 👋</div>
+        <div class="dashboard-hero__title">Дашборд</div>
+      </div>
+
+      <!-- Пришли/Ушли counts are populated from data.joined.length /
+           data.left.length (renderDashboard, app.js) -- there is no
+           month-over-month baseline in the API response, so the up/down
+           arrow + label are semantic gain-vs-loss indicators, NOT a
+           computed numeric delta. -->
+      <div class="dashboard-metrics">
+        <div class="metric-card">
+          <div class="metric-card__label">Пришли</div>
+          <div class="metric-card__value" id="dashboard-metric-joined">0</div>
+          <div class="metric-card__delta metric-card__delta--up">за период</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card__label">Ушли</div>
+          <div class="metric-card__value" id="dashboard-metric-left">0</div>
+          <div class="metric-card__delta metric-card__delta--down">за период</div>
+        </div>
+      </div>
+
       <div class="card-white month-switcher-row" id="dashboard-month-row">
         <button class="month-switcher__nav" id="dashboard-month-prev" type="button" aria-label="Предыдущий месяц">&#8249;</button>
         <span class="month-switcher__label" id="dashboard-month-label">—</span>
@@ -377,22 +400,22 @@
         <button class="secondary-link" id="dashboard-range-back" type="button">По месяцам</button>
       </div>
 
-      <div class="card-white" id="dashboard-revenue-card">
+      <div class="card-white dashboard-revenue-card" id="dashboard-revenue-card">
         <div class="screen__label">Выручка за период</div>
         <div class="dashboard-revenue__figure" id="dashboard-revenue-value">— ₽</div>
         <div class="dashboard-revenue__caption" id="dashboard-revenue-caption">0 подтверждённых оплат</div>
       </div>
 
       <div class="screen__label">Новые подписчики</div>
-      <ul class="channel-list hidden" id="dashboard-joined-list" role="list"></ul>
+      <ul class="dashboard-sub-list hidden" id="dashboard-joined-list" role="list"></ul>
       <p class="dashboard-section-empty" id="dashboard-joined-empty">Никого не пришло за этот период.</p>
 
       <div class="screen__label">Отписавшиеся</div>
-      <ul class="channel-list hidden" id="dashboard-left-list" role="list"></ul>
+      <ul class="dashboard-sub-list hidden" id="dashboard-left-list" role="list"></ul>
       <p class="dashboard-section-empty" id="dashboard-left-empty">Никто не ушёл за этот период.</p>
 
       <div class="screen__label">Истекает скоро</div>
-      <ul class="channel-list hidden" id="dashboard-expiring-list" role="list"></ul>
+      <ul class="dashboard-sub-list hidden" id="dashboard-expiring-list" role="list"></ul>
       <p class="dashboard-section-empty" id="dashboard-expiring-empty">Никто не истекает в ближайшие 3 дня.</p>
     </section>
 
