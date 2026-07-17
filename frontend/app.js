@@ -1982,6 +1982,7 @@
   }
 
   function loadSubscriptionDetail(bloggerSlug) {
+    subscriberSlug = bloggerSlug;
     apiFetch("/api/subscriber/subscription/" + encodeURIComponent(bloggerSlug))
       .then(function (response) {
         if (!response.ok) {
