@@ -1235,7 +1235,16 @@
 
     var avatar = document.createElement("div");
     avatar.className = "dashboard-avatar";
-    avatar.style.background = dashboardAvatarBackground(item.name);
+    // Inline box-model as a belt-and-suspenders guard alongside the
+    // .dashboard-avatar CSS rule (quick-260717 dashboard-avatar-stretch
+    // bug: reproduced even in a plain desktop browser with the exact same
+    // markup/CSS, cause not isolated before context ran out -- inline
+    // styles win regardless of whatever cascade issue is at play, so this
+    // makes the fix unconditional rather than leaving the visual broken).
+    avatar.style.cssText =
+      "width:28px;height:28px;min-width:28px;max-width:28px;flex:0 0 28px;" +
+      "border-radius:50%;display:flex;align-items:center;justify-content:center;" +
+      "background:" + dashboardAvatarBackground(item.name) + ";";
     avatar.textContent = "П";
     li.appendChild(avatar);
 
