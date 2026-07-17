@@ -218,6 +218,8 @@
   var dashboardRangeTo = document.getElementById("dashboard-range-to");
   var dashboardRangeApply = document.getElementById("dashboard-range-apply");
   var dashboardRangeBack = document.getElementById("dashboard-range-back");
+  var dashboardMetricJoined = document.getElementById("dashboard-metric-joined");
+  var dashboardMetricLeft = document.getElementById("dashboard-metric-left");
   var dashboardRevenueValue = document.getElementById("dashboard-revenue-value");
   var dashboardRevenueCaption = document.getElementById("dashboard-revenue-caption");
   var dashboardJoinedList = document.getElementById("dashboard-joined-list");
@@ -1200,41 +1202,62 @@
     revoked: { text: "Доступ закрыт", badgeClass: "status-badge--destructive" },
   };
 
-  // Row shape mirrors renderCabinetCard's DOM (name + optional badge, then a
-  // meta line) -- same .card-white.cabinet-card component, different data
-  // source and no click-through (DASH-02/03: read-only, no drill-in).
+  // Fixed local palette of avatar gradients (mirrors prototype_bot.html's
+  // КАТЕГОРИЯ 5 sub-pic2 examples) -- NEVER interpolated from server data
+  // (T-1t8-01), only used to pick a deterministic index from item.name.
+  var DASHBOARD_AVATAR_GRADIENTS = [
+    "linear-gradient(135deg, #34d399, #059669)", // green
+    "linear-gradient(135deg, #60a5fa, #2563eb)", // blue
+    "linear-gradient(135deg, #a78bfa, #7c3aed)", // purple
+    "linear-gradient(135deg, #9ca3af, #6b7280)", // gray
+    "linear-gradient(135deg, #2dd4bf, #0d9488)", // teal
+    "linear-gradient(135deg, #fbbf24, #d97706)", // amber
+  ];
+
+  function dashboardAvatarBackground(name) {
+    var value = name || "";
+    var sum = 0;
+    for (var i = 0; i < value.length; i++) {
+      sum += value.charCodeAt(i);
+    }
+    var index = sum % DASHBOARD_AVATAR_GRADIENTS.length;
+    return DASHBOARD_AVATAR_GRADIENTS[index];
+  }
+
+  // Row shape: colored circular initial-avatar + name + optional date/badge,
+  // grouped inside a single .dashboard-sub-list card per section (DASH-02/03:
+  // read-only, no drill-in). item.name is always the literal "Подписчик
+  // #{id}" label (no stored username) -- the "П" initial is a documented
+  // stand-in, never derived from data that doesn't exist.
   function renderDashboardListRow(item, options) {
     var li = document.createElement("li");
-    li.className = "card-white cabinet-card";
+    li.className = "dashboard-sub-row";
 
-    var content = document.createElement("div");
-    content.className = "cabinet-card__content";
-
-    var main = document.createElement("div");
-    main.className = "cabinet-card__main";
+    var avatar = document.createElement("div");
+    avatar.className = "dashboard-avatar";
+    avatar.style.background = dashboardAvatarBackground(item.name);
+    avatar.textContent = "П";
+    li.appendChild(avatar);
 
     var name = document.createElement("span");
-    name.className = "list-row__name";
+    name.className = "dashboard-sub-row__name";
     name.textContent = item.name;
-    main.appendChild(name);
+    li.appendChild(name);
+
+    if (options && options.metaPrefix) {
+      var date = document.createElement("span");
+      date.className = "dashboard-sub-row__date";
+      date.textContent = options.metaPrefix + formatCabinetExpiryDate(item.date);
+      li.appendChild(date);
+    }
 
     if (options && options.badge) {
       var badge = document.createElement("span");
       badge.className = "status-badge " + options.badge.badgeClass;
       badge.textContent = options.badge.text;
-      main.appendChild(badge);
+      li.appendChild(badge);
     }
 
-    content.appendChild(main);
-
-    if (options && options.metaPrefix) {
-      var meta = document.createElement("span");
-      meta.className = "cabinet-card__meta";
-      meta.textContent = options.metaPrefix + formatCabinetExpiryDate(item.date);
-      content.appendChild(meta);
-    }
-
-    li.appendChild(content);
     return li;
   }
 
@@ -1255,6 +1278,13 @@
   function renderDashboard(data) {
     dashboardRevenueValue.textContent = data.revenue + " ₽";
     dashboardRevenueCaption.textContent = data.confirmed_count + " подтверждённых оплат";
+
+    if (dashboardMetricJoined) {
+      dashboardMetricJoined.textContent = String(data.joined.length);
+    }
+    if (dashboardMetricLeft) {
+      dashboardMetricLeft.textContent = String(data.left.length);
+    }
 
     renderDashboardSection(dashboardJoinedList, dashboardJoinedEmpty, data.joined, function () {
       return { metaPrefix: "с " };

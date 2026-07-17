@@ -33,6 +33,17 @@
   --color-badge-destructive-bg: #FDE8E7;
   --color-badge-destructive-text: #B42318;
 
+  /* Dashboard dark-surface tokens (quick-260717-1t8) -- the codebase had no
+     dark/gradient surface before this; these back the hero banner + revenue
+     card re-skin only. Not synced to tg.themeParams (same rationale as the
+     badge tokens above: theme-independent, decided separately). */
+  --color-dashboard-hero-gradient-start: #0C0C1D;
+  --color-dashboard-hero-gradient-end: #1A1A3E;
+  --color-dashboard-revenue-gradient-start: #1A1A3E;
+  --color-dashboard-revenue-gradient-end: #0F3460;
+  --color-on-dark: #FFFFFF;
+  --color-on-dark-secondary: rgba(255, 255, 255, 0.5);
+
   /* Spacing scale (8-point) */
   --space-xs: 4px;
   --space-sm: 8px;
@@ -880,4 +891,139 @@ html, body {
   text-align: center;
   padding: var(--space-md) 0;
   margin: 0 0 var(--space-xl) 0;
+}
+
+/* Dashboard visual re-skin (quick-260717-1t8) -- supersedes the plain
+   Dashboard look for this screen only, per prototype_bot.html's "Дашборд ·
+   /stats" КАТЕГОРИЯ 5 mockup. Pure presentation: no logic/id changes. */
+.dashboard-hero {
+  background: linear-gradient(160deg, var(--color-dashboard-hero-gradient-start), var(--color-dashboard-hero-gradient-end));
+  border-radius: 10px;
+  padding: var(--space-md) var(--space-md) var(--space-xl);
+}
+
+.dashboard-hero__greet {
+  font-size: var(--font-label-size);
+  font-weight: 400;
+  color: var(--color-on-dark-secondary);
+}
+
+.dashboard-hero__title {
+  font-size: var(--font-heading-size);
+  font-weight: 700;
+  color: var(--color-on-dark);
+  margin-top: var(--space-xs);
+}
+
+.dashboard-metrics {
+  display: flex;
+  gap: var(--space-sm);
+  margin: -12px var(--space-xs) 0;
+  position: relative;
+  z-index: 1;
+}
+
+.metric-card {
+  flex: 1;
+  min-width: 0;
+  background: var(--color-card);
+  border-radius: 10px;
+  padding: var(--space-sm);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.metric-card__label {
+  font-size: var(--font-label-size);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-xs);
+}
+
+.metric-card__value {
+  font-size: var(--font-heading-size);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.metric-card__delta {
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: var(--space-xs);
+}
+
+.metric-card__delta--up {
+  color: var(--color-success);
+}
+
+.metric-card__delta--down {
+  color: var(--color-destructive);
+}
+
+/* Dark gradient revenue card -- descendant selectors below override the
+   base .dashboard-revenue__figure/__caption rules ONLY inside this card;
+   the base rules stay unchanged for any other future use. */
+.dashboard-revenue-card {
+  background: linear-gradient(135deg, var(--color-dashboard-revenue-gradient-start), var(--color-dashboard-revenue-gradient-end));
+  border-radius: 10px;
+  padding: var(--space-md);
+}
+
+.dashboard-revenue-card .screen__label {
+  color: var(--color-on-dark-secondary);
+}
+
+.dashboard-revenue-card .dashboard-revenue__figure {
+  color: var(--color-on-dark);
+}
+
+.dashboard-revenue-card .dashboard-revenue__caption {
+  color: var(--color-on-dark-secondary);
+}
+
+.dashboard-sub-list {
+  background: var(--color-card);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.dashboard-sub-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 0.5px solid var(--color-hairline);
+}
+
+.dashboard-sub-row:last-child {
+  border-bottom: none;
+}
+
+.dashboard-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.dashboard-sub-row__name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-body-size);
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.dashboard-sub-row__date {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
 }
