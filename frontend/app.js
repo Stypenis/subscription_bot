@@ -647,12 +647,17 @@
     // Photo skeleton is deferred ~150ms and cancelled on a fast media fetch
     // or a photo-less channel — mirrors loadSettingsChannel's deferred
     // pattern (quick-260713-tr4) so a fast-resolving/no-photo channel never
-    // flashes a gray skeleton circle on entry.
+    // flashes a gray skeleton circle on entry. Uses .invisible (not .hidden)
+    // while the outcome is undecided so the circle's box stays reserved in
+    // the flex row -- .hidden collapses width to 0, which snapped the title
+    // text sideways the instant the circle appeared (confirmed live via a
+    // frame-by-frame screen recording). Only the genuinely-final "no photo"
+    // outcomes below still use .hidden, collapsing the row for good.
     previewPhoto.removeAttribute("src");
-    previewPhoto.classList.add("hidden");
-    previewPhoto.classList.remove("skeleton");
+    previewPhoto.classList.add("invisible");
+    previewPhoto.classList.remove("hidden", "skeleton");
     var photoSkeletonTimer = setTimeout(function () {
-      previewPhoto.classList.remove("hidden");
+      previewPhoto.classList.remove("invisible");
       previewPhoto.classList.add("skeleton");
     }, 150);
 
@@ -678,7 +683,7 @@
             })
             .then(function (blob) {
               clearTimeout(photoSkeletonTimer);
-              previewPhoto.classList.remove("skeleton");
+              previewPhoto.classList.remove("skeleton", "invisible");
               if (blob) {
                 previewPhoto.classList.remove("hidden");
                 previewPhoto.src = URL.createObjectURL(blob);
@@ -688,14 +693,14 @@
             });
         }
         clearTimeout(photoSkeletonTimer);
-        previewPhoto.classList.remove("skeleton");
+        previewPhoto.classList.remove("skeleton", "invisible");
         previewPhoto.classList.add("hidden");
       })
       .catch(function () {
         clearTimeout(photoSkeletonTimer);
         previewTitle.classList.remove("skeleton");
         previewTitle.textContent = selectedChannel.title || "Ваш канал";
-        previewPhoto.classList.remove("skeleton");
+        previewPhoto.classList.remove("skeleton", "invisible");
         previewPhoto.classList.add("hidden");
       });
   }
@@ -911,12 +916,17 @@
     var isSameChannel = data.channel_chat_id === lastSettingsChannelChatId;
     if (!isSameChannel) {
       // New/different channel (or first ever call): reset to the
-      // hide-then-deferred-skeleton state while we resolve the photo.
+      // invisible-then-deferred-skeleton state while we resolve the photo.
+      // .invisible (not .hidden) keeps the circle's box reserved in the flex
+      // row so the title text doesn't snap sideways the instant a skeleton
+      // or the loaded photo appears -- .hidden's display:none collapses the
+      // box to 0 width, which is exactly what caused that jump (confirmed
+      // live via a frame-by-frame screen recording).
       settingsChannelPhoto.removeAttribute("src");
-      settingsChannelPhoto.classList.add("hidden");
-      settingsChannelPhoto.classList.remove("skeleton");
+      settingsChannelPhoto.classList.add("invisible");
+      settingsChannelPhoto.classList.remove("hidden", "skeleton");
       skeletonTimer = setTimeout(function () {
-        settingsChannelPhoto.classList.remove("hidden");
+        settingsChannelPhoto.classList.remove("invisible");
         settingsChannelPhoto.classList.add("skeleton");
       }, 150);
     }
@@ -933,7 +943,7 @@
       })
       .then(function (blob) {
         clearTimeout(skeletonTimer);
-        settingsChannelPhoto.classList.remove("skeleton");
+        settingsChannelPhoto.classList.remove("skeleton", "invisible");
         if (blob) {
           settingsChannelPhoto.classList.remove("hidden");
           settingsChannelPhoto.src = URL.createObjectURL(blob);
@@ -945,7 +955,7 @@
       .catch(function () {
         // Graceful fallback: title-only, matching onboarding preview.
         clearTimeout(skeletonTimer);
-        settingsChannelPhoto.classList.remove("skeleton");
+        settingsChannelPhoto.classList.remove("skeleton", "invisible");
         settingsChannelPhoto.classList.add("hidden");
         lastSettingsChannelChatId = data.channel_chat_id;
       });

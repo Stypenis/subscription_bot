@@ -6,7 +6,7 @@
   <title>Подключение канала</title>
   <!-- Cache-busting: this ?v= literal must be bumped on every deploy that changes styles.css or app.js,
        otherwise Telegram's in-app browser keeps serving a stale cached bundle. -->
-  <link rel="stylesheet" href="/styles.css?v=20260717b" />
+  <link rel="stylesheet" href="/styles.css?v=20260717c" />
 </head>
 <body>
   <header class="miniapp-bar">
@@ -66,7 +66,7 @@
 
       <div class="screen__label">Предпросмотр страницы</div>
       <div class="card-white preview-card">
-        <img id="preview-photo" class="preview-card__photo hidden" alt="" />
+        <img id="preview-photo" class="preview-card__photo invisible" alt="" />
         <div class="preview-card__title" id="preview-title"></div>
       </div>
 
@@ -136,7 +136,7 @@
       </div>
 
       <div class="card-white preview-card" id="settings-channel-card">
-        <img id="settings-channel-photo" class="preview-card__photo hidden" alt="" />
+        <img id="settings-channel-photo" class="preview-card__photo invisible" alt="" />
         <div class="preview-card__title" id="settings-channel-title">—</div>
       </div>
 
@@ -446,6 +446,6 @@
   </main>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="/app.js?v=20260717a"></script>
+  <script src="/app.js?v=20260717c"></script>
 </body>
 </html>

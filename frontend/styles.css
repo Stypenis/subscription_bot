@@ -291,6 +291,18 @@ html, body {
   display: none !important;
 }
 
+/* Reserves the element's box (width/height stay in flow) while showing
+   nothing yet -- unlike .hidden (display:none), which collapses width to 0
+   and causes sibling text to jump sideways the instant the element becomes
+   visible again. Used for the channel-photo circle's pre-decision state
+   (before we know skeleton vs. loaded-photo vs. no-photo) on
+   #preview-photo/#settings-channel-photo, confirmed live: without this, the
+   "Старт Карьеры" title visibly snapped several pixels to the right the
+   moment the photo circle appeared. */
+.invisible {
+  visibility: hidden !important;
+}
+
 /* Skeleton loading placeholder (design polish quick win #3) — replaces the
    literal "Загрузка..." text with a pulsing background-opacity loop, not a
    diagonal shimmer-sweep gradient (matches TelegramUI's own Skeleton
