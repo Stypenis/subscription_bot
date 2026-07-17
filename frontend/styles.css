@@ -987,6 +987,9 @@ html, body {
   border-radius: 10px;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .dashboard-sub-row {
@@ -1002,10 +1005,13 @@ html, body {
 }
 
 .dashboard-avatar {
+  flex: 0 0 28px;
   width: 28px;
   height: 28px;
+  min-width: 28px;
+  max-width: 28px;
   border-radius: 50%;
-  flex-shrink: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
