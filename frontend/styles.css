@@ -816,6 +816,16 @@ html, body {
   transition: background-color 0.15s ease;
   cursor: pointer;
   flex-shrink: 0;
+  /* Pushes the switch to the row's far right edge -- .list-row__name (its
+     sibling here, #subscription-toggle-row) has no flex:1 of its own (unlike
+     .list-row__value, used by other .list-row instances), so without this
+     the toggle just sat a small gap after the label, leaving the row's
+     remaining width as dead empty space (confirmed live via a marked-up
+     screenshot). Scoped to .toggle directly, not .list-row__name, since
+     .toggle is only ever used in this one row -- adding flex:1 to
+     .list-row__name instead would have also resized the other 4 rows that
+     pair it with .list-row__value/a chevron. */
+  margin-left: auto;
 }
 
 .toggle.toggle--on {
