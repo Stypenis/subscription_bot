@@ -301,8 +301,12 @@ html, body {
   50% { opacity: .7; }
 }
 
+/* Fixed neutral gray, not var(--color-bg)/--color-card: both track live
+   Telegram theme params (bg_color/secondary_bg_color) and can be visually
+   identical in dark themes, which made the previous var(--color-bg)
+   background invisible against a --color-card surface. */
 .skeleton {
-  background: var(--color-bg);
+  background: #8E8E93;
   animation: skeleton-fade 1.8s linear infinite;
 }
 
