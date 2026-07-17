@@ -96,5 +96,26 @@ async def telegram_webhook(secret: str, request: Request) -> dict:
     return {"ok": True}
 
 
+@app.middleware("http")
+async def no_cache_shell(request: Request, call_next):
+    """Force revalidation on the Mini App's HTML shell.
+
+    Telegram's in-app WebView does not reliably re-fetch a Mini App's static
+    bundle across reopens (observed live: closing/reopening the app kept
+    serving a stale index.html/styles.css after a deploy, even with a
+    cache-busting `?v=` query string on the asset tags themselves, since a
+    stale shell just keeps referencing the old, still-cached asset URLs).
+    `no-cache` forces the browser to revalidate with the server (a cheap
+    304 via the existing ETag when unchanged) on every load of the shell
+    itself, so a fresh deploy's asset URLs are always picked up immediately
+    — versioned assets (styles.css?v=.., app.js?v=..) are left to their
+    default caching untouched.
+    """
+    response = await call_next(request)
+    if request.url.path in ("/", "/index.html"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
