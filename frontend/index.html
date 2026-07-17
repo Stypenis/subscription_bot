@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Подключение канала</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <!-- Cache-busting: this ?v= literal must be bumped on every deploy that changes styles.css or app.js,
+       otherwise Telegram's in-app browser keeps serving a stale cached bundle. -->
+  <link rel="stylesheet" href="/styles.css?v=20260717a" />
 </head>
 <body>
   <header class="miniapp-bar">
@@ -444,6 +446,6 @@
   </main>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=20260717a"></script>
 </body>
 </html>
