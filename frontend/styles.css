@@ -748,6 +748,19 @@ html, body {
   color: var(--color-text-secondary);
 }
 
+/* Trailing accessory group (badge + chevron) -- centered as a unit against
+   the two-line .cabinet-card__content block via .cabinet-card's existing
+   align-items: center, and centered against each other within the group.
+   Gives the badge and chevron one shared vertical anchor (CAB-ALIGN-01),
+   fixing the previous staircase offset where the badge sat on the name's
+   first line while the chevron centered against the whole two-line block. */
+.cabinet-card__accessory {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+
 /* Subscription detail — "Автопродление" toggle switch (new component this
    phase, first switch-style control in the codebase; 03-UI-SPEC.md Toggle
    component spec). Track 44x24, fully rounded; knob 20px circle sliding
