@@ -3,10 +3,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="app-build" content="20260717d" />
   <title>Подключение канала</title>
   <!-- Cache-busting: this ?v= literal must be bumped on every deploy that changes styles.css or app.js,
-       otherwise Telegram's in-app browser keeps serving a stale cached bundle. -->
-  <link rel="stylesheet" href="/styles.css?v=20260717c" />
+       otherwise Telegram's in-app browser keeps serving a stale cached bundle. Bump the app-build meta
+       tag above to the same value at the same time -- the self-heal check below reads it. -->
+  <link rel="stylesheet" href="/styles.css?v=20260717d" />
+  <script>
+    // Self-heal against Telegram's in-app WebView reusing a stale, already-loaded
+    // instance of this page across close/reopen cycles without ever re-fetching it
+    // (observed live: neither a Cache-Control: no-cache response header nor a plain
+    // close+reopen forced a refetch in every case; only Telegram's own "Обновить
+    // страницу" menu action reliably did). This runs on every load, fetches a FRESH
+    // copy of "/" with cache bypassed via {cache: "no-store"} (a stronger, explicit
+    // network-bypass signal than response headers alone), and force-reloads if the
+    // server's current app-build differs from what's already rendered on screen --
+    // catching the staleness a normal reopen was found not to catch.
+    (function () {
+      var currentBuild = document.querySelector('meta[name="app-build"]').content;
+      fetch("/", { cache: "no-store" })
+        .then(function (response) {
+          return response.text();
+        })
+        .then(function (html) {
+          var match = html.match(/<meta name="app-build" content="([^"]+)"/);
+          if (match && match[1] !== currentBuild) {
+            window.location.reload();
+          }
+        })
+        .catch(function () {
+          // Network hiccup or offline -- never block the app on this check.
+        });
+    })();
+  </script>
 </head>
 <body>
   <header class="miniapp-bar">
@@ -446,6 +475,6 @@
   </main>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="/app.js?v=20260717c"></script>
+  <script src="/app.js?v=20260717d"></script>
 </body>
 </html>

@@ -929,7 +929,7 @@ html, body {
 .dashboard-hero {
   background: linear-gradient(160deg, var(--color-dashboard-hero-gradient-start), var(--color-dashboard-hero-gradient-end));
   border-radius: 10px;
-  padding: var(--space-md) var(--space-md) var(--space-xl);
+  padding: var(--space-md);
 }
 
 .dashboard-hero__greet {
@@ -948,9 +948,7 @@ html, body {
 .dashboard-metrics {
   display: flex;
   gap: var(--space-sm);
-  margin: -12px var(--space-xs) 0;
-  position: relative;
-  z-index: 1;
+  margin-top: var(--space-sm);
 }
 
 .metric-card {
