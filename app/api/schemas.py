@@ -29,10 +29,16 @@ class OnboardingDetailsOut(BaseModel):
 class ChannelPreviewOut(BaseModel):
     """GET /api/blogger/channel-preview response — token-safe (Pitfall 3):
     photo_url is always an app-controlled /media path, never a raw Telegram
-    file-download URL."""
+    file-download URL. photo_data_uri embeds the photo bytes directly
+    (base64 data: URI) so the frontend can paint it without a second
+    round-trip to photo_url -- that extra fetch was the visible gap between
+    the row appearing and the photo showing (confirmed live/frustrating to
+    the user across many sessions). photo_url is kept for any caller that
+    still wants the separate endpoint; frontend now prefers photo_data_uri."""
 
     title: str
     photo_url: str | None
+    photo_data_uri: str | None = None
 
 
 class PublishIn(BaseModel):
@@ -116,6 +122,7 @@ class SettingsOut(BaseModel):
     channel_title: str | None
     channel_chat_id: int | None
     channel_bot_is_admin: bool = True
+    channel_photo_data_uri: str | None = None
     published: bool
 
 

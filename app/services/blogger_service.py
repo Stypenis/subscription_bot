@@ -9,6 +9,7 @@ token) to any caller.
 publish() (Plan 03) implements RESEARCH.md Pattern 3 (slug/deep-link
 generation) and Pitfall 2 (DB-level channel-claim uniqueness).
 """
+import base64
 import secrets
 
 from aiogram import Bot
@@ -177,6 +178,19 @@ def can_accept_payments(blogger: Blogger) -> bool:
     )
 
 
+def _photo_data_uri(blogger: Blogger) -> str | None:
+    """Embeds the cached channel photo as a base64 data: URI so the
+    frontend can paint it from the SAME response that carries the title,
+    with no second round-trip to /media/channel/{chat_id} -- that extra
+    fetch was the visible gap between a row appearing and its photo
+    showing (confirmed live/frustrating to the user across many sessions)."""
+    if not blogger.channel_photo:
+        return None
+    encoded = base64.b64encode(blogger.channel_photo).decode("ascii")
+    content_type = blogger.channel_photo_content_type or "image/jpeg"
+    return f"data:{content_type};base64,{encoded}"
+
+
 def get_settings(blogger: Blogger) -> dict:
     """Assemble the settings-screen payload (Screen 5): current price/about,
     compliance/payment-link state (for pre-filling the compliance edit
@@ -198,6 +212,7 @@ def get_settings(blogger: Blogger) -> dict:
         "payments_ready": can_accept_payments(blogger),
         "channel_title": blogger.channel_title,
         "channel_chat_id": blogger.channel_chat_id,
+        "channel_photo_data_uri": _photo_data_uri(blogger),
         # Quick Task 260717-0sr: explicit, self-documenting boolean form of
         # the same slug-presence fact page_url already derives -- the
         # frontend's Menu-Button entry routing signal.

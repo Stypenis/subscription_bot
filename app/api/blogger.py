@@ -103,7 +103,11 @@ async def channel_preview(
     title, photo_url = await blogger_service.fetch_and_cache_channel(
         session, bot, blogger, chat_id
     )
-    return ChannelPreviewOut(title=title, photo_url=photo_url)
+    return ChannelPreviewOut(
+        title=title,
+        photo_url=photo_url,
+        photo_data_uri=blogger_service._photo_data_uri(blogger),
+    )
 
 
 @blogger_router.post("/onboarding-details", response_model=OnboardingDetailsOut)

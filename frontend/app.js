@@ -692,26 +692,16 @@
       .then(function (preview) {
         previewTitle.classList.remove("skeleton");
         previewTitle.textContent = preview.title;
-        if (preview.photo_url) {
-          return apiFetch(preview.photo_url)
-            .then(function (photoResponse) {
-              if (!photoResponse.ok) {
-                return null;
-              }
-              return photoResponse.blob();
-            })
-            .then(function (blob) {
-              previewPhoto.classList.remove("skeleton", "invisible");
-              if (blob) {
-                previewPhoto.classList.remove("hidden");
-                previewPhoto.src = URL.createObjectURL(blob);
-              } else {
-                previewPhoto.classList.add("hidden");
-              }
-            });
-        }
+        // photo_data_uri is embedded directly in this same response (no
+        // second fetch to photo_url) -- that extra round-trip was the
+        // visible gap between the row appearing and its photo showing.
         previewPhoto.classList.remove("skeleton", "invisible");
-        previewPhoto.classList.add("hidden");
+        if (preview.photo_data_uri) {
+          previewPhoto.classList.remove("hidden");
+          previewPhoto.src = preview.photo_data_uri;
+        } else {
+          previewPhoto.classList.add("hidden");
+        }
       })
       .catch(function () {
         previewTitle.classList.remove("skeleton");
@@ -925,47 +915,18 @@
     }
     settingsChannelCard.classList.remove("hidden");
     settingsChannelTitle.textContent = data.channel_title || "Ваш канал";
-    var isSameChannel = data.channel_chat_id === lastSettingsChannelChatId;
-    if (!isSameChannel) {
-      // New/different channel (or first ever call): skeleton shows
-      // immediately, no deferral (reverts the old 150ms-delayed reveal --
-      // trading a fast-connection flicker avoidance for a consistent
-      // loading state, confirmed live that the inconsistency itself read
-      // as more jarring). .hidden's display:none collapses the box to 0
-      // width, which is what caused the title to snap sideways when a
-      // skeleton/photo appeared (confirmed live via a frame-by-frame screen
-      // recording) -- always keep the row's space reserved instead.
-      settingsChannelPhoto.removeAttribute("src");
-      settingsChannelPhoto.classList.add("skeleton");
-      settingsChannelPhoto.classList.remove("hidden", "invisible");
+    // channel_photo_data_uri is embedded directly in the /api/blogger/settings
+    // response (no second fetch to /media/channel/{chat_id}) -- that extra
+    // round-trip was the visible gap between the row appearing and its photo
+    // showing (confirmed live/frustrating to the user across many sessions).
+    settingsChannelPhoto.classList.remove("skeleton", "invisible");
+    if (data.channel_photo_data_uri) {
+      settingsChannelPhoto.classList.remove("hidden");
+      settingsChannelPhoto.src = data.channel_photo_data_uri;
+    } else {
+      settingsChannelPhoto.classList.add("hidden");
     }
-    // If isSameChannel, leave the photo element exactly as currently
-    // displayed — avoids the visible title jump on repeat Settings visits
-    // for a channel whose photo state is already known.
-
-    apiFetch("/media/channel/" + encodeURIComponent(data.channel_chat_id))
-      .then(function (photoResponse) {
-        if (!photoResponse.ok) {
-          return null;
-        }
-        return photoResponse.blob();
-      })
-      .then(function (blob) {
-        settingsChannelPhoto.classList.remove("skeleton", "invisible");
-        if (blob) {
-          settingsChannelPhoto.classList.remove("hidden");
-          settingsChannelPhoto.src = URL.createObjectURL(blob);
-        } else {
-          settingsChannelPhoto.classList.add("hidden");
-        }
-        lastSettingsChannelChatId = data.channel_chat_id;
-      })
-      .catch(function () {
-        // Graceful fallback: title-only, matching onboarding preview.
-        settingsChannelPhoto.classList.remove("skeleton", "invisible");
-        settingsChannelPhoto.classList.add("hidden");
-        lastSettingsChannelChatId = data.channel_chat_id;
-      });
+    lastSettingsChannelChatId = data.channel_chat_id;
   }
 
   if (settingsPriceRow) {
