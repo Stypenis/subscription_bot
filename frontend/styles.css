@@ -996,12 +996,17 @@ html, body {
   padding: 0;
 }
 
+/* list-style: none is redundant with .dashboard-sub-list's own rule above --
+   set directly on the <li> too so a bullet marker can't reappear if
+   inheritance from the parent <ul> is ever bypassed (belt-and-suspenders,
+   same reasoning as the .dashboard-avatar inline-style guard, e068191). */
 .dashboard-sub-row {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md);
   border-bottom: 0.5px solid var(--color-hairline);
+  list-style: none;
 }
 
 .dashboard-sub-row:last-child {
@@ -1032,8 +1037,21 @@ html, body {
   color: var(--color-text);
 }
 
+/* margin-left is a fallback alongside .dashboard-sub-row's flex gap, not a
+   replacement -- keeps the name/date spacing even if gap is ever not
+   honored by the rendering engine. */
 .dashboard-sub-row__date {
   font-size: 10px;
   font-weight: 400;
   color: var(--color-text-secondary);
+  margin-left: var(--space-sm);
+}
+
+/* Scoped (not global) fallback: if a status badge follows the date span in
+   a dashboard row, give it the same gap fallback. Deliberately scoped to
+   .dashboard-sub-row rather than added to the shared .status-badge base
+   rule, which is also used in unrelated contexts (subscriber Screen 3
+   hero, cabinet rows) where this spacing is not wanted. */
+.dashboard-sub-row .status-badge {
+  margin-left: var(--space-sm);
 }
