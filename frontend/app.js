@@ -847,6 +847,9 @@
             if (channelAdminBanner) {
               channelAdminBanner.classList.toggle("hidden", snapshot.channel_bot_is_admin !== false);
             }
+            if (snapshot.channel_chat_id) {
+              loadSettingsChannel(snapshot);
+            }
             paintedFromSnapshot = true;
           }
         }
@@ -887,6 +890,9 @@
               page_url: data.page_url,
               payments_ready: data.payments_ready,
               channel_bot_is_admin: data.channel_bot_is_admin,
+              channel_chat_id: data.channel_chat_id,
+              channel_title: data.channel_title,
+              channel_photo_data_uri: data.channel_photo_data_uri,
             })
           );
         } catch (e) {
