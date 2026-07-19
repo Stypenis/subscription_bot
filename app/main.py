@@ -16,7 +16,13 @@ from fastapi.staticfiles import StaticFiles
 from app.api.blogger import blogger_router, media_router
 from app.api.subscriber import subscriber_router
 from app.bot.bot import bot, dp
-from app.bot.handlers import commission_receipt_router, receipt_router, review_router, support_reply_router
+from app.bot.handlers import (
+    commission_receipt_router,
+    receipt_router,
+    review_router,
+    start_router,
+    support_reply_router,
+)
 from app.bot.handlers import router as channel_membership_router
 from app.config import settings
 from app.scheduler import build_scheduler, log_schedule
@@ -44,6 +50,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 dp.include_router(channel_membership_router)
+dp.include_router(start_router)
 # support_reply_router MUST be registered before receipt_router (Phase 4
 # Plan 02, D-04): a blogger's native reply-to-message on the forwarded
 # support DM must always be claimed here first, never mis-routed into

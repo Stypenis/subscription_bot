@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import CommandStart
 from aiogram.filters.callback_data import CallbackData
 from aiogram.filters.chat_member_updated import (
     ADMINISTRATOR,
@@ -28,6 +29,7 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
+    WebAppInfo,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
@@ -46,6 +48,39 @@ from app.services import (
 )
 
 router = Router(name="channel_membership")
+
+
+# --- First-touch greeting (QUICK-START-01) ----------------------------------
+#
+# A dedicated router for the /start entry point -- no blogger-vs-subscriber
+# detection here (server-driven Mini App routing already resolves the first
+# screen once the user taps the button), so this handler stays a pure,
+# identity-agnostic greeting.
+
+start_router = Router(name="start_command")
+
+_WELCOME_TEXT = (
+    "Добро пожаловать! \U0001f44b\n\n"
+    "Этот бот — доступ к закрытым Telegram-каналам по подписке: оплата, "
+    "доступ и продление в одном месте.\n\n"
+    "Нажмите «Открыть», чтобы продолжить."
+)
+
+
+@start_router.message(CommandStart())
+async def on_start(message: Message) -> None:
+    keyboard = None
+    if settings.public_base_url:
+        keyboard = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text="Открыть", web_app=WebAppInfo(url=settings.public_base_url)
+                    )
+                ]
+            ]
+        )
+    await message.answer(_WELCOME_TEXT, reply_markup=keyboard)
 
 
 @router.my_chat_member(
