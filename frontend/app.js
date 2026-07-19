@@ -1331,7 +1331,7 @@
     }
 
     renderDashboardSection(dashboardJoinedList, dashboardJoinedEmpty, data.joined, function () {
-      return { metaPrefix: "с " };
+      return { badge: { text: "Активен", badgeClass: "status-badge--neutral" }, metaPrefix: "с " };
     });
     renderDashboardSection(dashboardLeftList, dashboardLeftEmpty, data.left, function (item) {
       var variant = DASHBOARD_LEFT_BADGE_VARIANTS[item.reason] || DASHBOARD_LEFT_BADGE_VARIANTS.revoked;
