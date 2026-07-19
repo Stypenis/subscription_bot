@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="app-build" content="20260719c" />
+  <meta name="app-build" content="20260719d" />
   <title>Подключение канала</title>
   <!-- Cache-busting: this ?v= literal must be bumped on every deploy that changes styles.css or app.js,
        otherwise Telegram's in-app browser keeps serving a stale cached bundle. Bump the app-build meta
        tag above AND the #build-marker div's text at the bottom of <body> to the same value at the same
        time -- the self-heal check below reads the meta tag, and the user reads the on-screen marker. -->
-  <link rel="stylesheet" href="/styles.css?v=20260719c" />
+  <link rel="stylesheet" href="/styles.css?v=20260719d" />
   <script>
     // Self-heal against Telegram's in-app WebView reusing a stale, already-loaded
     // instance of this page across close/reopen cycles without ever re-fetching it
@@ -173,24 +173,24 @@
       <div class="screen__label">Подписка</div>
       <ul class="channel-list" id="settings-list" role="list">
         <li class="list-row" id="settings-price-row">
-          <span class="list-row__icon list-row__icon--price" aria-hidden="true">&#8381;</span>
+          <span class="list-row__icon list-row__icon--price" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 21V4h4.5a4 4 0 0 1 0 8H8"/><path d="M6 16h8"/></svg></span>
           <span class="list-row__name">Цена</span>
           <span class="list-row__value" id="settings-price-value">—</span>
           <span class="list-row__chev" aria-hidden="true">&#8250;</span>
         </li>
         <li class="list-row" id="settings-about-row">
-          <span class="list-row__icon list-row__icon--about" aria-hidden="true">&#9998;</span>
+          <span class="list-row__icon list-row__icon--about" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l4 4"/></svg></span>
           <span class="list-row__name">О себе</span>
           <span class="list-row__value" id="settings-about-value">—</span>
           <span class="list-row__chev" aria-hidden="true">&#8250;</span>
         </li>
         <li class="list-row" id="settings-link-row">
-          <span class="list-row__icon list-row__icon--link" aria-hidden="true">&#8599;&#65038;</span>
+          <span class="list-row__icon list-row__icon--link" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg></span>
           <span class="list-row__name">Ссылка на страницу</span>
           <span class="list-row__value" id="settings-link-value">—</span>
         </li>
         <li class="list-row" id="settings-dashboard-row">
-          <span class="list-row__icon list-row__icon--dashboard" aria-hidden="true">&#9638;</span>
+          <span class="list-row__icon list-row__icon--dashboard" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
           <span class="list-row__name">Дашборд</span>
           <span class="list-row__chev" aria-hidden="true">&#8250;</span>
         </li>
@@ -505,9 +505,9 @@
        resolved for good): a tiny, always-visible build marker so the user can just
        read it off-screen instead of sending a video/screenshot every time we need
        to know which build their client actually has loaded. -->
-  <div id="build-marker" style="position:fixed;bottom:2px;left:6px;font-size:11px;color:rgba(255,255,255,0.35);z-index:9999;pointer-events:none;white-space:nowrap;">build 20260719c</div>
+  <div id="build-marker" style="position:fixed;bottom:2px;left:6px;font-size:11px;color:rgba(255,255,255,0.35);z-index:9999;pointer-events:none;white-space:nowrap;">build 20260719d</div>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="/app.js?v=20260719c"></script>
+  <script src="/app.js?v=20260719d"></script>
 </body>
 </html>
