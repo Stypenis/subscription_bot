@@ -693,6 +693,12 @@ html, body {
   line-height: 1;
 }
 
+.list-row__icon svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
 .list-row__icon--price {
   background: var(--color-tile-price-bg);
 }
