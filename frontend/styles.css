@@ -48,6 +48,15 @@
   --color-on-dark: #FFFFFF;
   --color-on-dark-secondary: rgba(255, 255, 255, 0.5);
 
+  /* Settings row icon-tile tokens (quick-260719-mpb, Tribute-inspired colored
+     icon grid) -- fixed, theme-independent colors like the badge/dashboard
+     tokens above, deliberately NOT synced to tg.themeParams so each tile's
+     background + white glyph render identically in light and dark theme. */
+  --color-tile-price-bg: #007AFF;
+  --color-tile-about-bg: #34C759;
+  --color-tile-link-bg: #FF9500;
+  --color-tile-dashboard-bg: #5856D6;
+
   /* Spacing scale (8-point) */
   --space-xs: 4px;
   --space-sm: 8px;
@@ -622,6 +631,38 @@ html, body {
 .list-row__chev {
   color: var(--color-text-secondary);
   font-size: 18px;
+}
+
+/* Settings row icon tiles (quick-260719-mpb) -- fixed-width flex child so it
+   doesn't disturb the row's existing gap/alignment; background comes from
+   one of the --price/--about/--link/--dashboard modifiers below. */
+.list-row__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 29px;
+  height: 29px;
+  border-radius: 7px;
+  color: var(--color-on-dark);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.list-row__icon--price {
+  background: var(--color-tile-price-bg);
+}
+
+.list-row__icon--about {
+  background: var(--color-tile-about-bg);
+}
+
+.list-row__icon--link {
+  background: var(--color-tile-link-bg);
+}
+
+.list-row__icon--dashboard {
+  background: var(--color-tile-dashboard-bg);
 }
 
 /* Screen 5a — Price edit trust copy (PRICE-02) */
