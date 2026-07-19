@@ -285,6 +285,26 @@ html, body {
   line-height: 1;
 }
 
+/* Richer, bigger emoji-as-mascot treatment (Tribute-inspired design pass
+   part 2, quick-260719-nnq candidate c) -- upsizes the icon and sets it on
+   a soft colored circular halo, standing in for Tribute's custom mascot
+   illustrations. Uses a fixed rgba tint (NOT a theme-dependent token like
+   --color-accent) so the halo stays visible in both Telegram light and
+   dark theme instead of washing out. Additive modifier -- base
+   .empty-state__icon rule above is untouched. */
+.empty-state__icon--rich {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: rgba(0, 122, 255, 0.12);
+  font-size: 60px;
+  line-height: 1;
+}
+
 .empty-state__heading {
   font-size: var(--font-heading-size);
   font-weight: 600;
@@ -534,6 +554,30 @@ html, body {
   font-weight: 600;
 }
 
+/* Bold solid-color published banner (Tribute-inspired design pass part 2,
+   quick-260719-nnq candidate b) -- a scoped MODIFIER on .success-hero, so
+   the base rule above stays untouched and #status-section/#subscription-
+   section (which share .success-hero unmodified) are unaffected. Uses only
+   the fixed theme-independent tile token, never --color-accent/--color-bg/
+   --color-card (those are overwritten at runtime by applyTelegramTheme()). */
+.success-hero--publish {
+  background: var(--color-tile-about-bg);
+  border-radius: 10px;
+  padding: var(--space-lg) var(--space-md);
+}
+
+.success-hero--publish .success-hero__heading {
+  color: var(--color-on-dark);
+}
+
+/* Large expressive emoji replacing the small green check circle inside the
+   published banner -- new element/class, does not touch .success-hero__check
+   (still used unmodified by #status-section/#subscription-section). */
+.success-hero__emoji {
+  font-size: 52px;
+  line-height: 1;
+}
+
 .link-row {
   display: flex;
   align-items: center;
@@ -689,6 +733,41 @@ html, body {
   font-size: var(--font-body-size);
   font-weight: 400;
   text-decoration: none;
+}
+
+/* Bold solid-color welcome banner above the offer text (Tribute-inspired
+   design pass part 2, quick-260719-nnq candidate b) -- mirrors Tribute's
+   "Присоединяйтесь к закрытому клубу" solid-blue banner. Additive: sits
+   above the existing legal offer card/CTA, does not alter them. Uses only
+   the fixed theme-independent tile token, never --color-accent/--color-bg/
+   --color-card (those are overwritten at runtime by applyTelegramTheme()). */
+.offer-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-xs);
+  background: var(--color-tile-price-bg);
+  border-radius: 10px;
+  padding: var(--space-lg) var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.offer-hero__emoji {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.offer-hero__heading {
+  font-size: var(--font-heading-size);
+  font-weight: 700;
+  color: var(--color-on-dark);
+}
+
+.offer-hero__subtitle {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  color: var(--color-on-dark-secondary);
 }
 
 /* Subscriber Screen 2 — Payment instructions (PAY-01) */
