@@ -16,6 +16,8 @@ file's own convention of not exposing private test helpers across files).
 """
 import base64
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -205,6 +207,62 @@ async def test_active_within_renewal_window_still_accepts_receipt(monkeypatch):
         )
 
     assert outcome.outcome == "ok"
+
+
+@pytest.mark.asyncio
+async def test_handler_replies_with_already_active_message_and_skips_review_dm(monkeypatch):
+    """Handler-level (Task 2): when submit_receipt raises
+    SubscriptionAlreadyActiveError, _handle_incoming_receipt answers the
+    subscriber with _ALREADY_ACTIVE_MESSAGE and returns before
+    _send_review_dm is ever reached."""
+    from app.bot import handlers
+
+    blogger_id, _ = await _seed_blogger_with_channel(
+        telegram_user_id=600000111222, slug="gate-slug-handler", price=500,
+        inn="1234567890", chat_id=-1002111111199,
+    )
+    subscriber_telegram_id = 600000111333
+    async with async_session_maker() as session:
+        subscriber = await subscriber_service.get_or_create_subscriber(
+            session, subscriber_telegram_id
+        )
+        subscriber = await subscriber_service.set_active_blogger(
+            session, subscriber, blogger_id
+        )
+        assert subscriber.active_blogger_id is not None
+
+    submit_receipt_mock = AsyncMock(
+        side_effect=handlers.receipt_service.SubscriptionAlreadyActiveError()
+    )
+    monkeypatch.setattr(handlers.receipt_service, "submit_receipt", submit_receipt_mock)
+
+    review_dm_mock = AsyncMock()
+    monkeypatch.setattr(handlers, "_send_review_dm", review_dm_mock)
+
+    download_mock = AsyncMock(return_value=BytesIO(_VALID_PNG_BYTES))
+    monkeypatch.setattr(_bot(), "download", download_mock)
+
+    message = SimpleNamespace(
+        from_user=SimpleNamespace(
+            id=subscriber_telegram_id,
+            first_name="Test",
+            last_name=None,
+            username="test_subscriber",
+        ),
+        date=datetime.now(timezone.utc),
+        answer=AsyncMock(),
+    )
+
+    await handlers._handle_incoming_receipt(
+        message,
+        _bot(),
+        telegram_file=SimpleNamespace(file_id="FILEID123"),
+        content_type="image/jpeg",
+        kind="screenshot",
+    )
+
+    message.answer.assert_awaited_once_with(handlers._ALREADY_ACTIVE_MESSAGE)
+    review_dm_mock.assert_not_awaited()
 
 
 @pytest.mark.asyncio
