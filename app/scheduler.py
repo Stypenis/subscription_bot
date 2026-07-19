@@ -18,18 +18,18 @@ per replica") cannot occur with exactly one worker. If `web` is ever scaled
 to more than one worker/replica, this must be revisited (see PLAN.md's
 threat register, T-mt8-01).
 
-Does NOT schedule app.jobs.sweep_resubmissions.run_sweep (PAY-06, the
-rejected-subscriber 24h lapse sweep) -- that job is a third, currently also
-unscheduled production job, but no schedule for it was specified for this
-task. Left as an explicit open decision for the user (see this task's
-SUMMARY.md).
+All three production jobs are scheduled in-process here: sweep_renewals
+daily at 06:00 UTC, sweep_resubmissions daily at 06:30 UTC, and sweep_billing
+monthly on the 1st at 07:00 UTC. The 06:30 offset for sweep_resubmissions is
+chosen to run after the 06:00 renewals sweep completes rather than
+overlapping it.
 """
 import logging
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from app.jobs import sweep_billing, sweep_renewals
+from app.jobs import sweep_billing, sweep_renewals, sweep_resubmissions
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +56,18 @@ async def _run_billing() -> None:
         logger.info("Scheduled job sweep_billing completed: %s", result)
     except Exception:
         logger.exception("Scheduled job sweep_billing failed")
+
+
+async def _run_resubmissions() -> None:
+    """Fire sweep_resubmissions.run_sweep(), logging start/completion. Any
+    exception is caught and logged, never re-raised -- one failed run must
+    not tear down the scheduler; the next scheduled run should still fire."""
+    logger.info("Scheduled job sweep_resubmissions firing")
+    try:
+        result = await sweep_resubmissions.run_sweep()
+        logger.info("Scheduled job sweep_resubmissions completed: %s", result)
+    except Exception:
+        logger.exception("Scheduled job sweep_resubmissions failed")
 
 
 def build_scheduler() -> AsyncIOScheduler:
@@ -93,6 +105,14 @@ def build_scheduler() -> AsyncIOScheduler:
         _run_billing,
         trigger=CronTrigger(day=1, hour=7, minute=0, timezone="UTC"),
         id="sweep_billing",
+        coalesce=True,
+        max_instances=1,
+        misfire_grace_time=300,
+    )
+    scheduler.add_job(
+        _run_resubmissions,
+        trigger=CronTrigger(hour=6, minute=30, timezone="UTC"),
+        id="sweep_resubmissions",
         coalesce=True,
         max_instances=1,
         misfire_grace_time=300,
