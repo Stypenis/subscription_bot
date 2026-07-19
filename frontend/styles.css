@@ -285,6 +285,26 @@ html, body {
   line-height: 1;
 }
 
+/* Richer, bigger emoji-as-mascot treatment (Tribute-inspired design pass
+   part 2, quick-260719-nnq candidate c) -- upsizes the icon and sets it on
+   a soft colored circular halo, standing in for Tribute's custom mascot
+   illustrations. Uses a fixed rgba tint (NOT a theme-dependent token like
+   --color-accent) so the halo stays visible in both Telegram light and
+   dark theme instead of washing out. Additive modifier -- base
+   .empty-state__icon rule above is untouched. */
+.empty-state__icon--rich {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: rgba(0, 122, 255, 0.12);
+  font-size: 60px;
+  line-height: 1;
+}
+
 .empty-state__heading {
   font-size: var(--font-heading-size);
   font-weight: 600;
