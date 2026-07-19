@@ -75,9 +75,15 @@ def build_scheduler() -> AsyncIOScheduler:
     # regularly scheduled occurrence -- this matches ordinary cron semantics
     # (a cron daemon that was down at the scheduled minute also just misses
     # that run), so it is an accepted, not a bug.
+    # CronTrigger's own `timezone` defaults to the host machine's local
+    # timezone if not explicitly passed here -- it does NOT inherit the
+    # scheduler's timezone="UTC" set above. Passing timezone="UTC" on each
+    # trigger explicitly is required so the schedule is correct regardless
+    # of what timezone the Railway container (or a dev machine) happens to
+    # be running in.
     scheduler.add_job(
         _run_renewals,
-        trigger=CronTrigger(hour=6, minute=0),
+        trigger=CronTrigger(hour=6, minute=0, timezone="UTC"),
         id="sweep_renewals",
         coalesce=True,
         max_instances=1,
@@ -85,7 +91,7 @@ def build_scheduler() -> AsyncIOScheduler:
     )
     scheduler.add_job(
         _run_billing,
-        trigger=CronTrigger(day=1, hour=7, minute=0),
+        trigger=CronTrigger(day=1, hour=7, minute=0, timezone="UTC"),
         id="sweep_billing",
         coalesce=True,
         max_instances=1,
