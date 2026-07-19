@@ -332,6 +332,46 @@ html, body {
   visibility: hidden !important;
 }
 
+/* Screen-enter animation (quick-260720-02s) — showScreen() toggles .hidden
+   (display:none!important) on exactly one <section> at a time; display
+   cannot be CSS-transitioned, so without this every navigation was a
+   genuinely instant hard-cut. `.screen > section` deliberately matches only
+   the direct <section> children of <main class="screen"> — exactly the set
+   showScreen() un-hides — and nothing nested (e.g. #dashboard-section's
+   inner .hidden-toggled rows like #dashboard-month-row stay un-animated,
+   since those aren't direct children of .screen). A CSS @keyframes
+   animation re-plays every time an element goes from display:none to
+   displayed, which is why this needs zero changes to showScreen()/
+   hideAllSections() — the animation is purely a side effect of the section
+   becoming visible. Reuses this file's existing ease-out convention (see
+   press-feedback rules above) rather than inventing a new curve; 200ms is
+   slightly longer than the 150ms press-feedback duration since this is a
+   full-screen content entrance, not a tap. No first-load guard is added:
+   on app boot showScreen() runs once and this fades the very first screen
+   in over 200ms too, which reads as a gentle entrance rather than a hard
+   pop-in — a JS guard to skip it would violate the zero-JS-change goal for
+   no real benefit. */
+@keyframes screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.screen > section {
+  animation: screen-enter 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen > section {
+    animation: none;
+  }
+}
+
 /* Skeleton loading placeholder (design polish quick win #3) — replaces the
    literal "Загрузка..." text with a pulsing background-opacity loop, not a
    diagonal shimmer-sweep gradient (matches TelegramUI's own Skeleton
