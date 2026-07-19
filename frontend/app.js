@@ -228,6 +228,11 @@
   var dashboardLeftEmpty = document.getElementById("dashboard-left-empty");
   var dashboardExpiringList = document.getElementById("dashboard-expiring-list");
   var dashboardExpiringEmpty = document.getElementById("dashboard-expiring-empty");
+  var dashboardSubscribersLink = document.getElementById("dashboard-subscribers-link");
+
+  var subscribersSection = document.getElementById("subscribers-section");
+  var subscribersList = document.getElementById("subscribers-list");
+  var subscribersEmpty = document.getElementById("subscribers-empty");
 
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
@@ -289,6 +294,11 @@
     // showScreen() applies this default -- reflects whichever period
     // (month label or custom range) is currently active (D-01).
     dashboard: { title: "Дашборд", subtitle: "" },
+    // "Подписчики" (NJ1-SUBSCRIBERS-SCREEN, Quick Task 260719-nj1) -- a NEW
+    // screen, reached from the Dashboard's "Все подписчики →" link; NOT in
+    // NO_BACK_SCREENS below, so the standard back button returns to
+    // "dashboard" (see goBack()).
+    subscribers: { title: "Подписчики", subtitle: "" },
     // title is overwritten by openSupportScreen() when the blogger's name
     // is already known client-side (e.g. opened from the Subscription
     // detail screen); "Поддержка" is the fallback otherwise (Payment/Status
@@ -330,6 +340,7 @@
     cabinetEmptySection.classList.add("hidden");
     subscriptionSection.classList.add("hidden");
     dashboardSection.classList.add("hidden");
+    subscribersSection.classList.add("hidden");
     supportSection.classList.add("hidden");
   }
 
@@ -419,6 +430,9 @@
       if (dashboardMode !== "range" || (dashboardRangeFromValue && dashboardRangeToValue)) {
         loadDashboard();
       }
+    } else if (name === "subscribers") {
+      subscribersSection.classList.remove("hidden");
+      loadSubscribers();
     } else if (name === "support") {
       // openSupportScreen() already reset the textarea/counter/error and
       // the disabled CTA state before calling showScreen() -- no fetch
@@ -443,6 +457,8 @@
       showScreen("settings");
     } else if (currentScreen === "dashboard") {
       showScreen("settings");
+    } else if (currentScreen === "subscribers") {
+      showScreen("dashboard");
     } else if (currentScreen === "support") {
       // Returns to whichever subscriber screen opened Support (Payment,
       // Status, or Subscription -- 04-UI-SPEC.md); falls back to "payment"
@@ -1309,6 +1325,141 @@
           tg.showAlert("Не удалось загрузить дашборд. Попробуйте ещё раз.");
         }
       });
+  }
+
+  // --- "Подписчики" screen (NJ1-SUBSCRIBERS-SCREEN, Quick Task 260719-nj1) --
+  // a NEW screen listing ALL currently-active subscribers with a real
+  // name/username fallback chain and a human join duration. Deliberately
+  // separate from the Dashboard's own joined/left/expiring_soon lists.
+
+  // Russian pluralization helper (день/дня/дней, месяц/месяца/месяцев) --
+  // standard "1/few/many" rule: 11-14 always "many"; else last digit 1 ->
+  // "one", 2-4 -> "few", else -> "many".
+  function ruPlural(n, forms) {
+    var mod100 = Math.abs(n) % 100;
+    var mod10 = mod100 % 10;
+    if (mod100 > 10 && mod100 < 20) {
+      return forms[2];
+    }
+    if (mod10 === 1) {
+      return forms[0];
+    }
+    if (mod10 >= 2 && mod10 <= 4) {
+      return forms[1];
+    }
+    return forms[2];
+  }
+
+  // Human Russian duration from joined_at to now -- days if < ~30 days,
+  // otherwise whole months.
+  function computeSubscriptionDuration(joinedIso) {
+    if (!joinedIso) {
+      return "";
+    }
+    var joined = new Date(joinedIso);
+    if (isNaN(joined.getTime())) {
+      return "";
+    }
+    var diffMs = Date.now() - joined.getTime();
+    var diffDays = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+    if (diffDays < 30) {
+      return diffDays + " " + ruPlural(diffDays, ["день", "дня", "дней"]);
+    }
+    var months = Math.max(1, Math.floor(diffDays / 30));
+    return months + " " + ruPlural(months, ["месяц", "месяца", "месяцев"]);
+  }
+
+  // Display-name fallback chain (T-nj1 UI spec): full name -> "@username"
+  // -> "Подписчик #{id}" placeholder (the same shape DashboardListItemOut
+  // uses for a subscriber whose name was never captured).
+  function subscriberDisplayName(item) {
+    var full = ((item.first_name || "") + " " + (item.last_name || "")).trim();
+    if (full) {
+      return full;
+    }
+    if (item.username) {
+      return "@" + item.username;
+    }
+    return "Подписчик #" + item.subscriber_id;
+  }
+
+  // Dedicated row renderer (reuses .dashboard-sub-row/.dashboard-avatar/
+  // .dashboard-sub-row__name/.dashboard-sub-row__date classes verbatim,
+  // rather than renderDashboardListRow, which hardcodes the "П" initial
+  // for the Dashboard's own name-less "Подписчик #{id}" rows -- this
+  // screen's avatar initial must reflect the real computed display name).
+  function renderSubscriberRow(item) {
+    var li = document.createElement("li");
+    li.className = "dashboard-sub-row";
+
+    var displayName = subscriberDisplayName(item);
+
+    var avatar = document.createElement("div");
+    avatar.className = "dashboard-avatar";
+    // Inline box-model guard, same belt-and-suspenders reasoning as
+    // renderDashboardListRow's own avatar (quick-260717 dashboard-avatar
+    // bug).
+    avatar.style.cssText =
+      "width:28px;height:28px;min-width:28px;max-width:28px;flex:0 0 28px;" +
+      "border-radius:50%;display:flex;align-items:center;justify-content:center;" +
+      "background:" + dashboardAvatarBackground(displayName) + ";";
+    avatar.textContent = displayName.charAt(0) || "П";
+    li.appendChild(avatar);
+
+    var name = document.createElement("span");
+    name.className = "dashboard-sub-row__name";
+    name.textContent = displayName;
+    li.appendChild(name);
+
+    var date = document.createElement("span");
+    date.className = "dashboard-sub-row__date";
+    var dateText = "с " + formatCabinetExpiryDate(item.joined_at);
+    var duration = computeSubscriptionDuration(item.joined_at);
+    if (duration) {
+      dateText += " (" + duration + ")";
+    }
+    date.textContent = dateText;
+    li.appendChild(date);
+
+    return li;
+  }
+
+  function renderSubscribers(data) {
+    var items = data.subscribers;
+    subscribersList.innerHTML = "";
+    if (!items || !items.length) {
+      subscribersList.classList.add("hidden");
+      subscribersEmpty.classList.remove("hidden");
+      return;
+    }
+    items.forEach(function (item) {
+      subscribersList.appendChild(renderSubscriberRow(item));
+    });
+    subscribersList.classList.remove("hidden");
+    subscribersEmpty.classList.add("hidden");
+  }
+
+  function loadSubscribers() {
+    apiFetch("/api/blogger/subscribers")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(renderSubscribers)
+      .catch(function () {
+        if (tg && tg.showAlert) {
+          tg.showAlert("Не удалось загрузить список подписчиков. Попробуйте ещё раз.");
+        }
+      });
+  }
+
+  if (dashboardSubscribersLink) {
+    dashboardSubscribersLink.addEventListener("click", function () {
+      hapticImpact("light");
+      showScreen("subscribers");
+    });
   }
 
   if (settingsDashboardRow) {
