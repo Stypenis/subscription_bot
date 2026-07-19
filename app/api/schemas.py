@@ -238,6 +238,29 @@ class DashboardListItemOut(BaseModel):
     reason: str | None = None
 
 
+class SubscriberRowOut(BaseModel):
+    """One row of GET /api/blogger/subscribers (NJ1-SUBSCRIBERS-SCREEN, Quick
+    Task 260719-nj1). Raw name parts and joined_at only -- the client
+    composes the display-name fallback chain (full name -> @username ->
+    "Подписчик #{id}") and the human duration, keeping the server free of
+    display-formatting concerns (consistent with DashboardListItemOut
+    carrying a raw date)."""
+
+    subscriber_id: int
+    first_name: str | None
+    last_name: str | None
+    username: str | None
+    joined_at: datetime | None
+
+
+class SubscribersOut(BaseModel):
+    """GET /api/blogger/subscribers response. An empty `subscribers` list is
+    the normal shape for a blogger with no active subscribers, not an
+    error (mirrors CabinetOut's empty-is-normal precedent)."""
+
+    subscribers: list[SubscriberRowOut]
+
+
 class SupportMessageIn(BaseModel):
     """POST /api/subscriber/support body (SUPP-01, Phase 4 Plan 02).
 

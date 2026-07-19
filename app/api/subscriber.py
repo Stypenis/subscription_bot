@@ -59,7 +59,11 @@ async def get_state(
     itself."""
     blogger = await _resolve_blogger_by_slug(session, blogger_slug)
     subscriber = await subscriber_service.get_or_create_subscriber(
-        session, auth.telegram_user_id
+        session,
+        auth.telegram_user_id,
+        first_name=auth.first_name,
+        last_name=auth.last_name,
+        username=auth.username,
     )
     state = await subscriber_service.get_subscriber_state(session, subscriber, blogger)
     return SubscriberStateOut(
@@ -75,7 +79,11 @@ async def accept_offer(
     """OFFER-01/02: record acceptance once. Idempotent -- calling this again
     after acceptance is a no-op and never re-prompts the subscriber."""
     subscriber = await subscriber_service.get_or_create_subscriber(
-        session, auth.telegram_user_id
+        session,
+        auth.telegram_user_id,
+        first_name=auth.first_name,
+        last_name=auth.last_name,
+        username=auth.username,
     )
     await subscriber_service.accept_offer(session, subscriber)
     return OfferStatusOut(accepted=True)
@@ -94,7 +102,11 @@ async def payment_info(
     non-compliant blogger's real payment link is never leaked)."""
     blogger = await _resolve_blogger_by_slug(session, blogger_slug)
     subscriber = await subscriber_service.get_or_create_subscriber(
-        session, auth.telegram_user_id
+        session,
+        auth.telegram_user_id,
+        first_name=auth.first_name,
+        last_name=auth.last_name,
+        username=auth.username,
     )
     if subscriber.offer_accepted_at is None:
         raise HTTPException(
@@ -128,7 +140,11 @@ async def get_invite_link(
     the Mini App status screen can actually get into the channel"."""
     blogger = await _resolve_blogger_by_slug(session, blogger_slug)
     subscriber = await subscriber_service.get_or_create_subscriber(
-        session, auth.telegram_user_id
+        session,
+        auth.telegram_user_id,
+        first_name=auth.first_name,
+        last_name=auth.last_name,
+        username=auth.username,
     )
     try:
         result = await subscriber_service.mint_invite_link(session, bot, subscriber, blogger)
@@ -156,7 +172,11 @@ async def get_cabinet(
     Phase 2 mint_invite_link IDOR fix. An empty list is CAB-05's normal
     shape, not an error."""
     subscriber = await subscriber_service.get_or_create_subscriber(
-        session, auth.telegram_user_id
+        session,
+        auth.telegram_user_id,
+        first_name=auth.first_name,
+        last_name=auth.last_name,
+        username=auth.username,
     )
     rows = await subscription_service.get_cabinet_subscriptions(session, subscriber)
     return CabinetOut(
@@ -199,7 +219,11 @@ async def get_subscription(
     a 404, indistinguishable from a non-owned one."""
     blogger = await _resolve_blogger_by_slug(session, blogger_slug)
     subscriber = await subscriber_service.get_or_create_subscriber(
-        session, auth.telegram_user_id
+        session,
+        auth.telegram_user_id,
+        first_name=auth.first_name,
+        last_name=auth.last_name,
+        username=auth.username,
     )
     try:
         detail = await subscription_service.get_subscription_detail(
@@ -226,7 +250,11 @@ async def patch_auto_renew(
     mutation is attempted (T-03-02-01, IDOR-safe)."""
     blogger = await _resolve_blogger_by_slug(session, blogger_slug)
     subscriber = await subscriber_service.get_or_create_subscriber(
-        session, auth.telegram_user_id
+        session,
+        auth.telegram_user_id,
+        first_name=auth.first_name,
+        last_name=auth.last_name,
+        username=auth.username,
     )
     try:
         subscription = await subscription_service.get_owned_subscription(
@@ -252,7 +280,11 @@ async def post_cancel_subscription(
     IDOR-safe -- same ownership gate as patch_auto_renew)."""
     blogger = await _resolve_blogger_by_slug(session, blogger_slug)
     subscriber = await subscriber_service.get_or_create_subscriber(
-        session, auth.telegram_user_id
+        session,
+        auth.telegram_user_id,
+        first_name=auth.first_name,
+        last_name=auth.last_name,
+        username=auth.username,
     )
     try:
         subscription = await subscription_service.get_owned_subscription(

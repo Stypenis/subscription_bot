@@ -24,6 +24,16 @@ MAX_INIT_DATA_AGE = timedelta(hours=24)
 class AuthenticatedBlogger:
     telegram_user_id: int
     start_param: str | None = None
+    # Quick Task 260719-nj1 (NJ1-SUBSCRIBERS-SCREEN): Telegram's WebAppUser
+    # carries these on every initData payload; populated here so BOTH the
+    # blogger and subscriber auth paths (subscriber routes already depend on
+    # get_current_blogger, see app/api/subscriber.py module docstring) can
+    # pass real name/username through to subscriber_service's capture-on-
+    # touch without a second, identity-specific auth dependency. last_name
+    # and username are optional Telegram fields and may be None.
+    first_name: str | None = None
+    last_name: str | None = None
+    username: str | None = None
 
 
 async def get_current_blogger(
@@ -51,5 +61,9 @@ async def get_current_blogger(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="initData expired")
 
     return AuthenticatedBlogger(
-        telegram_user_id=init_data.user.id, start_param=init_data.start_param
+        telegram_user_id=init_data.user.id,
+        start_param=init_data.start_param,
+        first_name=init_data.user.first_name,
+        last_name=init_data.user.last_name,
+        username=init_data.user.username,
     )
