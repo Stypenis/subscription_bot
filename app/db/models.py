@@ -181,6 +181,15 @@ class Subscriber(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     telegram_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    # Best-effort cached Telegram identity (Quick Task 260719-nj1,
+    # NJ1-SUBSCRIBERS-SCREEN) -- refreshed on every authenticated touch
+    # (Mini App initData or a bot DM), mirroring Blogger.channel_title/
+    # channel_photo's refresh-on-read cache pattern. NULL for a subscriber
+    # who has only ever DM'd the bot before a name was ever captured, or for
+    # username specifically, any Telegram user with no @username set.
+    first_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    last_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    username: Mapped[str | None] = mapped_column(String, nullable=True)
     offer_accepted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
