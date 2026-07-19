@@ -19,6 +19,7 @@ from app.bot.bot import bot, dp
 from app.bot.handlers import commission_receipt_router, receipt_router, review_router, support_reply_router
 from app.bot.handlers import router as channel_membership_router
 from app.config import settings
+from app.scheduler import build_scheduler, log_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +69,20 @@ async def _register_webhook() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     await _register_webhook()
+
+    # In-process replacement for the stuck Railway Cron Job services
+    # (renewals-cron/billing-cron) -- see app/scheduler.py's module
+    # docstring for why this is safe (web is pinned to --workers 1).
+    scheduler = build_scheduler()
+    scheduler.start()
+    log_schedule(scheduler)
+
     yield
+
+    try:
+        scheduler.shutdown(wait=False)
+    except Exception:
+        logger.exception("Error shutting down scheduler")
 
 
 app = FastAPI(title="Subscription Bot", lifespan=lifespan)
