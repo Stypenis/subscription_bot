@@ -21,6 +21,26 @@ from app.bot.handlers import router as channel_membership_router
 from app.config import settings
 from app.scheduler import build_scheduler, log_schedule
 
+# Configure ONLY the root logger, once, at import time -- so the app's own
+# getLogger(__name__) loggers (e.g. app.scheduler's liveness lines) actually
+# reach stdout/stderr instead of being silently dropped at the default
+# WARNING root level with no handler. uvicorn's own uvicorn/uvicorn.error/
+# uvicorn.access loggers are deliberately left untouched (they have
+# propagate=False, so they never double-emit through root); this fix is
+# additive, not a logging rewrite.
+#
+# Placement/ordering rationale: app.main is imported by uvicorn
+# (`app.main:app`) before uvicorn applies its own dictConfig. Because
+# uvicorn's config does not define the root logger and uses
+# disable_existing_loggers=False, the handler installed here survives.
+# No force=True: at this point in app.main's import, no root handler exists
+# yet, so basicConfig installs ours cleanly; force would risk stomping any
+# legitimately pre-installed handler.
+logging.basicConfig(
+    level=settings.log_level,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+
 logger = logging.getLogger(__name__)
 
 dp.include_router(channel_membership_router)

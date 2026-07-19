@@ -31,6 +31,13 @@ class Settings(BaseSettings):
     # (e.g. local dev behind a tunnel whose URL changes every run), webhook
     # registration stays the manual README curl step.
     public_base_url: str | None = None
+    # Controls the app's own root-logger threshold (see app/main.py's
+    # logging.basicConfig call). Default INFO so existing logger.info(...)
+    # call sites (e.g. app/scheduler.py's liveness lines) are actually
+    # visible in railway logs. Raise via env var LOG_LEVEL (e.g. "DEBUG")
+    # for troubleshooting, or lower verbosity (e.g. "WARNING") if volume
+    # ever becomes a concern.
+    log_level: str = "INFO"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
