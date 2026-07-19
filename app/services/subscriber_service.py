@@ -19,9 +19,27 @@ from app.db.models import Blogger, ChannelLink, Payment, Subscriber, Subscriptio
 from app.services import channel_access
 
 
-async def get_or_create_subscriber(session: AsyncSession, telegram_user_id: int) -> Subscriber:
+async def get_or_create_subscriber(
+    session: AsyncSession,
+    telegram_user_id: int,
+    *,
+    first_name: str | None = None,
+    last_name: str | None = None,
+    username: str | None = None,
+) -> Subscriber:
     """Idempotently ensure a Subscriber row exists for this authenticated
-    Telegram user (identical shape to blogger_service.get_or_create_blogger)."""
+    Telegram user (identical shape to blogger_service.get_or_create_blogger),
+    then refresh cached name/username on every touch (Quick Task 260719-nj1,
+    NJ1-SUBSCRIBERS-SCREEN) -- mirrors Blogger.channel_title/channel_photo's
+    refresh-on-read cache pattern.
+
+    CRITICAL never-clobber-with-null guard (same principle as the channel-
+    photo file_unique_id gate, Quick 260716-rtl): a caller with no initData
+    user in scope (e.g. receipt_service's internal second call, or
+    billing_service resolving the blogger's own row) passes all three kwargs
+    as None, which must NEVER overwrite a previously captured real name --
+    only a genuinely non-None, changed value is ever written.
+    """
     await session.execute(
         insert(Subscriber)
         .values(telegram_user_id=telegram_user_id)
@@ -32,7 +50,24 @@ async def get_or_create_subscriber(session: AsyncSession, telegram_user_id: int)
     result = await session.execute(
         select(Subscriber).where(Subscriber.telegram_user_id == telegram_user_id)
     )
-    return result.scalar_one()
+    subscriber = result.scalar_one()
+
+    updates = {}
+    if first_name is not None and first_name != subscriber.first_name:
+        updates["first_name"] = first_name
+    if last_name is not None and last_name != subscriber.last_name:
+        updates["last_name"] = last_name
+    if username is not None and username != subscriber.username:
+        updates["username"] = username
+
+    if updates:
+        for field, value in updates.items():
+            setattr(subscriber, field, value)
+        session.add(subscriber)
+        await session.commit()
+        await session.refresh(subscriber)
+
+    return subscriber
 
 
 async def accept_offer(session: AsyncSession, subscriber: Subscriber) -> Subscriber:

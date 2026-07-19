@@ -248,7 +248,11 @@ async def _handle_incoming_receipt(
     """Own-session-per-event (matches bot_promoted's convention above)."""
     async with async_session_maker() as session:
         subscriber = await subscriber_service.get_or_create_subscriber(
-            session, message.from_user.id
+            session,
+            message.from_user.id,
+            first_name=message.from_user.first_name,
+            last_name=message.from_user.last_name,
+            username=message.from_user.username,
         )
         if subscriber.active_blogger_id is None:
             await message.answer(_NO_TARGET_MESSAGE)

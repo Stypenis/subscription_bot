@@ -27,11 +27,13 @@ from app.api.schemas import (
     PublishIn,
     PublishOut,
     SettingsOut,
+    SubscriberRowOut,
+    SubscribersOut,
 )
 from app.bot.bot import bot
 from app.db.models import Blogger, BotChannelMembership
 from app.db.session import get_session
-from app.services import blogger_service, channel_service, dashboard_service
+from app.services import blogger_service, channel_service, dashboard_service, subscribers_service
 
 blogger_router = APIRouter(prefix="/api/blogger", tags=["blogger"])
 media_router = APIRouter(tags=["media"])
@@ -333,6 +335,33 @@ async def get_dashboard(
             DashboardListItemOut(name=item.name, date=item.date, reason=item.reason)
             for item in summary.expiring_soon
         ],
+    )
+
+
+@blogger_router.get("/subscribers", response_model=SubscribersOut)
+async def get_subscribers(
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SubscribersOut:
+    """"Подписчики" screen (NJ1-SUBSCRIBERS-SCREEN, Quick Task 260719-nj1) --
+    a NEW screen separate from the operations Dashboard. Resolves ownership
+    via _resolve_owned_blogger FIRST (T-nj1-01, mirrors get_dashboard's
+    IDOR-safe shape), then returns only the resolved blogger's own
+    currently-active subscribers. An empty list is the normal shape for a
+    blogger with no active subscribers, not an error."""
+    blogger = await _resolve_owned_blogger(session, auth)
+    rows = await subscribers_service.list_active_subscribers(session, blogger)
+    return SubscribersOut(
+        subscribers=[
+            SubscriberRowOut(
+                subscriber_id=row.subscriber_id,
+                first_name=row.first_name,
+                last_name=row.last_name,
+                username=row.username,
+                joined_at=row.joined_at,
+            )
+            for row in rows
+        ]
     )
 
 

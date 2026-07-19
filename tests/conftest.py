@@ -41,6 +41,8 @@ def sign_init_data(
     user_id: int,
     *,
     first_name: str = "Blogger",
+    last_name: str | None = None,
+    username: str | None = None,
     start_param: str | None = None,
     auth_date: datetime | None = None,
 ) -> str:
@@ -54,8 +56,16 @@ def sign_init_data(
 
     `auth_date` defaults to now; pass an explicit (possibly stale) datetime to
     test the initData freshness check in app.api.deps.
+
+    `last_name`/`username` default to omitted (None) -- backward-compatible
+    with every existing call site that only ever passed `first_name`
+    (NJ1-SUBSCRIBERS-SCREEN, Quick Task 260719-nj1).
     """
     user_payload = {"id": user_id, "is_bot": False, "first_name": first_name}
+    if last_name is not None:
+        user_payload["last_name"] = last_name
+    if username is not None:
+        user_payload["username"] = username
     data = {
         "user": json.dumps(user_payload, separators=(",", ":")),
         "auth_date": str(int((auth_date or datetime.now(timezone.utc)).timestamp())),
