@@ -91,7 +91,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 Phase: 04 (blogger-operations-platform-billing) — EXECUTING
 Plan: 1 of 3
 Status: Executing Phase 04
-Last activity: 2026-07-19 — Completed quick task 260719-n67: sweep_resubmissions (PAY-06) scheduled alongside renewals/billing — all 3 background jobs now wired in-process
+Last activity: 2026-07-19 — Completed quick task 260719-ngg: fixed missing INFO log output (root logger had no handler, scheduler liveness logs were invisible in railway logs)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -178,6 +178,7 @@ None yet.
 | 260719-mpb | Colored icon tiles before each Settings row (Цена/О себе/Ссылка/Дашборд), Tribute-style — fixed theme-independent `--color-tile-*-bg` tokens (blue/green/orange/indigo) + `.list-row__icon`, frontend-only | 2026-07-19 | eea51ae | [260719-mpb-colored-icon-tiles-before-each-settings-](./quick/260719-mpb-colored-icon-tiles-before-each-settings-/) |
 | 260719-mt8 | Replace stuck Railway Cron Jobs (renewals-cron/billing-cron — created as plain services, no editable Cron Schedule field) with an in-process APScheduler inside the `web` FastAPI service (`web` already pinned to `--workers 1`, so no duplicate-firing risk). Schedules `sweep_renewals` daily 06:00 UTC and `sweep_billing` monthly 1st 07:00 UTC via `app/scheduler.py`, wired into `lifespan()`. Caught and fixed a real bug during testing: `CronTrigger` doesn't inherit the scheduler's UTC timezone by default — fixed explicitly. 118/118 tests pass. Old Railway cron services left untouched (separate manual cleanup decision) | 2026-07-19 | 549a3a8 | [260719-mt8-replace-railway-cron-jobs-with-in-proces](./quick/260719-mt8-replace-railway-cron-jobs-with-in-proces/) |
 | 260719-n67 | Add the third previously-unscheduled production job, `sweep_resubmissions` (PAY-06 — a rejected subscriber whose 24h resubmission window lapses with no valid resubmission keeps channel access until this runs), to the same in-process APScheduler from 260719-mt8. Daily 06:30 UTC (30 min after the 06:00 renewals sweep), explicit `timezone="UTC"` on CronTrigger (does not reintroduce the tz bug fixed in mt8). All three jobs (`sweep_renewals`/`sweep_billing`/`sweep_resubmissions`) now scheduled in `app/scheduler.py`. 120/120 tests pass | 2026-07-19 | e684d39 | [260719-n67-add-sweep-resubmissions-pay-06-to-the-ex](./quick/260719-n67-add-sweep-resubmissions-pay-06-to-the-ex/) |
+| 260719-ngg | Fix missing INFO-level log output in production — found live via `railway logs` after deploying 260719-mt8/n67: uvicorn's default logging config only touches its own `uvicorn`/`uvicorn.error`/`uvicorn.access` loggers, never the root logger, and nothing in the app called `logging.basicConfig()`. Root logger stayed at default WARNING with no handler, so every `logger.info(...)` app-wide (including the scheduler's `log_schedule()` liveness lines — its entire purpose) was silently dropped before ever reaching a handler; only `logger.exception` (ERROR) calls surfaced. Fixed with a new `Settings.log_level` (env `LOG_LEVEL`, default INFO) + one `logging.basicConfig(...)` call early in `app/main.py`. Additive only — uvicorn's own verbosity and all existing call sites untouched. 121/121 tests pass | 2026-07-19 | f1ae067 | [260719-ngg-fix-missing-info-level-log-output-in-pro](./quick/260719-ngg-fix-missing-info-level-log-output-in-pro/) |
 
 ## Deferred Items
 
