@@ -49,6 +49,15 @@ class InvalidReceiptFileError(Exception):
     ever reaching pdfplumber/Pillow (T-02-02-01, DoS mitigation)."""
 
 
+class SubscriptionAlreadyActiveError(Exception):
+    """Raised when the sender's existing Subscription to the target blogger
+    is already "active" and its expires_at is further out than
+    subscription_service.RENEWAL_REQUEST_WINDOW -- no payment is currently
+    expected from this subscriber, so the message is not treated as a
+    receipt at all. The bot handler (Task 2) turns this into the "no
+    payment currently needed" subscriber reply. Carries no attributes."""
+
+
 @dataclass(frozen=True)
 class SubmitOutcome:
     """Result of a single submit_receipt() call.
@@ -201,6 +210,30 @@ async def submit_receipt(
     validate_file(file_bytes, content_type, kind)
 
     subscriber = await subscriber_service.get_or_create_subscriber(session, telegram_user_id)
+
+    # Gate: only treat this message as a genuine receipt when a payment is
+    # legitimately expected (no existing row; provisional/grace/revoked; or
+    # active but within RENEWAL_REQUEST_WINDOW of expires_at -- the same
+    # constant sweep_renewal_requests() uses to prompt for one). An active
+    # subscription far from expiry gets no Payment, no Subscription
+    # mutation, and no grant -- see the "Confirmed gate condition" note in
+    # the plan context for the derivation.
+    existing_subscription_result = await session.execute(
+        select(Subscription).where(
+            Subscription.blogger_id == blogger.id,
+            Subscription.subscriber_id == subscriber.id,
+        )
+    )
+    existing_subscription = existing_subscription_result.scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+    if (
+        existing_subscription is not None
+        and existing_subscription.status == "active"
+        and existing_subscription.expires_at is not None
+        and (existing_subscription.expires_at - now) > subscription_service.RENEWAL_REQUEST_WINDOW
+    ):
+        raise SubscriptionAlreadyActiveError()
+
     price = blogger.price or 0
 
     if kind == "pdf":
