@@ -56,6 +56,7 @@
   --color-tile-about-bg: #34C759;
   --color-tile-link-bg: #FF9500;
   --color-tile-dashboard-bg: #5856D6;
+  --color-tile-payment-bg: #30B0C7;
 
   /* Spacing scale (8-point) */
   --space-xs: 4px;
@@ -753,6 +754,10 @@ html, body {
 
 .list-row__icon--dashboard {
   background: var(--color-tile-dashboard-bg);
+}
+
+.list-row__icon--payment {
+  background: var(--color-tile-payment-bg);
 }
 
 /* Screen 5a — Price edit trust copy (PRICE-02) */
