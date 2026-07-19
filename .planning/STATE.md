@@ -91,7 +91,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 Phase: 04 (blogger-operations-platform-billing) — EXECUTING
 Plan: 1 of 3
 Status: Executing Phase 04
-Last activity: 2026-07-19 — Completed quick task 260719-mpb: colored icon tiles before each Settings row (Tribute-style)
+Last activity: 2026-07-19 — Completed quick task 260719-mt8: in-process APScheduler replaces stuck Railway Cron Jobs
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -176,6 +176,7 @@ None yet.
 | 260717-k2p | Defensive hardening on blogger Dashboard subscriber-row CSS — added redundant `list-style: none` directly on `.dashboard-sub-row` (the `<li>`, alongside the existing `.dashboard-sub-list` rule) and `margin-left` fallbacks on `.dashboard-sub-row__date`/dashboard-scoped `.status-badge` alongside the existing flex `gap`, guarding against a phone-reported bullet marker + glued name/date text that a byte-for-byte repro could not reproduce in Chrome/Safari (suspected stale cache, not a live bug) | 2026-07-17 | b27b9c1 | [260717-k2p-harden-dashboard-row-bullet-and-date-gap](./quick/260717-k2p-harden-dashboard-row-bullet-and-date-gap/) |
 | 260717-7ui | Cache-bust `frontend/index.html`'s `/styles.css` and `/app.js` references with a hardcoded `?v=20260717a` query string (plus a bump-reminder comment) — no Cache-Control header exists on these static assets, and Telegram iOS WKWebView's in-app browser can keep serving an indefinitely-stale cached bundle after a deploy unless the URL itself changes; no templating/build step introduced, matches project's vanilla-JS-no-build-step convention | 2026-07-17 | 35974e2 | [260717-7ui-add-cache-busting-query-strings-to-front](./quick/260717-7ui-add-cache-busting-query-strings-to-front/) |
 | 260719-mpb | Colored icon tiles before each Settings row (Цена/О себе/Ссылка/Дашборд), Tribute-style — fixed theme-independent `--color-tile-*-bg` tokens (blue/green/orange/indigo) + `.list-row__icon`, frontend-only | 2026-07-19 | eea51ae | [260719-mpb-colored-icon-tiles-before-each-settings-](./quick/260719-mpb-colored-icon-tiles-before-each-settings-/) |
+| 260719-mt8 | Replace stuck Railway Cron Jobs (renewals-cron/billing-cron — created as plain services, no editable Cron Schedule field) with an in-process APScheduler inside the `web` FastAPI service (`web` already pinned to `--workers 1`, so no duplicate-firing risk). Schedules `sweep_renewals` daily 06:00 UTC and `sweep_billing` monthly 1st 07:00 UTC via `app/scheduler.py`, wired into `lifespan()`. Caught and fixed a real bug during testing: `CronTrigger` doesn't inherit the scheduler's UTC timezone by default — fixed explicitly. 118/118 tests pass. Old Railway cron services left untouched (separate manual cleanup decision) | 2026-07-19 | 549a3a8 | [260719-mt8-replace-railway-cron-jobs-with-in-proces](./quick/260719-mt8-replace-railway-cron-jobs-with-in-proces/) |
 
 ## Deferred Items
 
