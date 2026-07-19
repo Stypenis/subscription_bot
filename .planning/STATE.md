@@ -91,7 +91,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 Phase: 04 (blogger-operations-platform-billing) — EXECUTING
 Plan: 1 of 3
 Status: Executing Phase 04
-Last activity: 2026-07-13 — Phase 04 execution started
+Last activity: 2026-07-19 — Completed quick task 260719-mpb: colored icon tiles before each Settings row (Tribute-style)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -175,6 +175,7 @@ None yet.
 | 260717-7c0 | Fix invisible skeleton placeholder in Telegram dark theme — onboarding Screen 3's `.skeleton` background switched from theme-tracked `var(--color-bg)` (could collide with `--color-card`) to a fixed neutral gray `#8E8E93`. Code merged; live Telegram dark+light theme confirmation still needed from user | 2026-07-17 | 146546b | [260717-7c0-subscription-bot-skeleton-telegram-scree](./quick/260717-7c0-subscription-bot-skeleton-telegram-scree/) |
 | 260717-k2p | Defensive hardening on blogger Dashboard subscriber-row CSS — added redundant `list-style: none` directly on `.dashboard-sub-row` (the `<li>`, alongside the existing `.dashboard-sub-list` rule) and `margin-left` fallbacks on `.dashboard-sub-row__date`/dashboard-scoped `.status-badge` alongside the existing flex `gap`, guarding against a phone-reported bullet marker + glued name/date text that a byte-for-byte repro could not reproduce in Chrome/Safari (suspected stale cache, not a live bug) | 2026-07-17 | b27b9c1 | [260717-k2p-harden-dashboard-row-bullet-and-date-gap](./quick/260717-k2p-harden-dashboard-row-bullet-and-date-gap/) |
 | 260717-7ui | Cache-bust `frontend/index.html`'s `/styles.css` and `/app.js` references with a hardcoded `?v=20260717a` query string (plus a bump-reminder comment) — no Cache-Control header exists on these static assets, and Telegram iOS WKWebView's in-app browser can keep serving an indefinitely-stale cached bundle after a deploy unless the URL itself changes; no templating/build step introduced, matches project's vanilla-JS-no-build-step convention | 2026-07-17 | 35974e2 | [260717-7ui-add-cache-busting-query-strings-to-front](./quick/260717-7ui-add-cache-busting-query-strings-to-front/) |
+| 260719-mpb | Colored icon tiles before each Settings row (Цена/О себе/Ссылка/Дашборд), Tribute-style — fixed theme-independent `--color-tile-*-bg` tokens (blue/green/orange/indigo) + `.list-row__icon`, frontend-only | 2026-07-19 | eea51ae | [260719-mpb-colored-icon-tiles-before-each-settings-](./quick/260719-mpb-colored-icon-tiles-before-each-settings-/) |
 
 ## Deferred Items
 
