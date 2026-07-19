@@ -162,7 +162,9 @@
   var settingsInnError = document.getElementById("settings-inn-error");
   var settingsAttestedCheckbox = document.getElementById("settings-attested-checkbox");
   var settingsPaymentLinkInput = document.getElementById("settings-payment-link-input");
+  var settingsPaymentLinkWarning = document.getElementById("settings-payment-link-warning");
   var settingsComplianceSave = document.getElementById("settings-compliance-save");
+  var settingsPaymentRow = document.getElementById("settings-payment-row");
 
   var offerSection = document.getElementById("offer-section");
   var offerFulltextLink = document.getElementById("offer-fulltext-link");
@@ -394,6 +396,7 @@
         settingsInnInput.value = lastSettings.inn || "";
         settingsAttestedCheckbox.checked = !!lastSettings.attested;
         settingsPaymentLinkInput.value = lastSettings.payment_link || "";
+        updatePaymentLinkWarning();
       }
     } else if (name === "offer") {
       offerSection.classList.remove("hidden");
@@ -991,6 +994,17 @@
     });
   }
 
+  // Persistent Settings row -- unlike complianceBanner (hides once
+  // payments_ready is true), this row always navigates to settingsCompliance
+  // regardless of setup state, so a blogger can re-open/fix payment info
+  // any time (quick-260720-0sb).
+  if (settingsPaymentRow) {
+    settingsPaymentRow.addEventListener("click", function () {
+      hapticImpact("light");
+      showScreen("settingsCompliance");
+    });
+  }
+
   // --- Screen 5a: price edit sub-screen (PRICE-01, PRICE-02) --------------
 
   if (settingsPriceSave) {
@@ -1080,6 +1094,27 @@
       var isValidFormat = /^(\d{10}|\d{12})$/.test(value);
       settingsInnError.classList.toggle("hidden", isValidFormat);
     });
+  }
+
+  // Soft, non-blocking plausibility hint for the payment-link field
+  // (quick-260720-0sb). Purely client-side display; never blocks Save and
+  // never touches normalize_payment_link()/backend validation.
+  function updatePaymentLinkWarning() {
+    if (!settingsPaymentLinkInput || !settingsPaymentLinkWarning) {
+      return;
+    }
+    var value = settingsPaymentLinkInput.value.trim();
+    if (!value) {
+      settingsPaymentLinkWarning.classList.add("hidden");
+      return;
+    }
+    var withoutScheme = value.replace(/^https?:\/\//i, "");
+    var looksImplausible = withoutScheme.length > 0 && withoutScheme.indexOf(".") === -1;
+    settingsPaymentLinkWarning.classList.toggle("hidden", !looksImplausible);
+  }
+
+  if (settingsPaymentLinkInput) {
+    settingsPaymentLinkInput.addEventListener("input", updatePaymentLinkWarning);
   }
 
   if (settingsComplianceSave) {
