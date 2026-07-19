@@ -141,8 +141,8 @@
 
     <!-- Screen 4 — Published confirmation (ONBD-04) -->
     <section id="published-section" class="hidden">
-      <div class="success-hero">
-        <div class="success-hero__check" aria-hidden="true">&#10003;</div>
+      <div class="success-hero success-hero--publish">
+        <div class="success-hero__emoji" aria-hidden="true">&#127881;</div>
         <div class="success-hero__heading">Страница опубликована</div>
       </div>
       <div class="card-white link-row">
@@ -267,6 +267,11 @@
     <!-- Subscriber Screen 1 — Offer (OFFER-01, OFFER-02). Server-driven:
          shown only when GET /api/subscriber/state returns screen=offer. -->
     <section id="offer-section" class="hidden">
+      <div class="offer-hero">
+        <div class="offer-hero__emoji" aria-hidden="true">&#128142;</div>
+        <div class="offer-hero__heading">Присоединяйтесь к закрытому каналу</div>
+        <div class="offer-hero__subtitle">Оплатите подписку и получите доступ сразу после проверки</div>
+      </div>
       <div class="screen__label">Оферта</div>
       <div class="card-white">
         <p class="offer-body">Оформляя подписку, вы соглашаетесь с условиями доступа к закрытому каналу блогера, порядком оплаты и автоматического продления. Оплата производится напрямую по ссылке блогера; доступ к каналу открывается автоматически после проверки чека.</p>
