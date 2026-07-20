@@ -716,6 +716,7 @@ html, body {
 .list-row__chev {
   color: var(--color-text-secondary);
   font-size: 18px;
+  margin-left: auto;
 }
 
 /* Settings row icon tiles (quick-260719-mpb) -- fixed-width flex child so it
