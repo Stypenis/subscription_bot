@@ -899,6 +899,7 @@ html, body {
   letter-spacing: 0.5px;
   padding: 4px 10px;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .status-badge--warning {
@@ -1281,4 +1282,18 @@ html, body {
   font-size: 10px;
   font-weight: 400;
   color: var(--color-text-secondary);
+}
+
+/* Fixed min-width for the badge inside the dashboard accessory group so
+   .dashboard-sub-row__accessory's total width is consistent regardless of
+   which status-badge variant is showing -- otherwise the widest label
+   ("ДОСТУП ЗАКРЫТ") leaves the least remaining space for
+   .dashboard-sub-row__name (flex:1; min-width:0), causing identical-length
+   names to wrap on some rows but not others. Deliberately scoped to
+   .dashboard-sub-row only, not the base .status-badge rule -- the
+   subscriber cabinet screen uses .status-badge too and has its own layout
+   that hasn't reported this problem. */
+.dashboard-sub-row .status-badge {
+  min-width: 108px;
+  text-align: center;
 }
