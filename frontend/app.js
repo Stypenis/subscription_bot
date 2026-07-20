@@ -2462,14 +2462,15 @@
         return response.json();
       })
       .then(function (data) {
-        if (!data.slug) {
+        var slugMatch = data.page_url ? data.page_url.match(/[?&]startapp=([^&]+)/) : null;
+        if (!data.published || !slugMatch) {
           if (tg && tg.showAlert) {
             tg.showAlert("Сначала опубликуйте страницу — тогда появится, что видят подписчики.");
           }
           return;
         }
         previewMode = true;
-        subscriberSlug = data.slug;
+        subscriberSlug = decodeURIComponent(slugMatch[1]);
         loadSubscriberState();
       })
       .catch(function () {
