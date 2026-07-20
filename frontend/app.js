@@ -1288,19 +1288,24 @@
     name.textContent = item.name;
     li.appendChild(name);
 
+    var accessory = document.createElement("div");
+    accessory.className = "dashboard-sub-row__accessory";
+
     if (options && options.metaPrefix) {
       var date = document.createElement("span");
       date.className = "dashboard-sub-row__date";
       date.textContent = options.metaPrefix + formatCabinetExpiryDate(item.date);
-      li.appendChild(date);
+      accessory.appendChild(date);
     }
 
     if (options && options.badge) {
       var badge = document.createElement("span");
       badge.className = "status-badge " + options.badge.badgeClass;
       badge.textContent = options.badge.text;
-      li.appendChild(badge);
+      accessory.appendChild(badge);
     }
+
+    if (accessory.childNodes.length) li.appendChild(accessory);
 
     return li;
   }
@@ -1446,6 +1451,9 @@
     name.textContent = displayName;
     li.appendChild(name);
 
+    var accessory = document.createElement("div");
+    accessory.className = "dashboard-sub-row__accessory";
+
     var date = document.createElement("span");
     date.className = "dashboard-sub-row__date";
     var dateText = "с " + formatCabinetExpiryDate(item.joined_at);
@@ -1454,7 +1462,8 @@
       dateText += " (" + duration + ")";
     }
     date.textContent = dateText;
-    li.appendChild(date);
+    accessory.appendChild(date);
+    li.appendChild(accessory);
 
     return li;
   }
