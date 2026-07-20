@@ -373,6 +373,17 @@
       }
     }
 
+    if (backButton) {
+      // Custom in-header back button follows the SAME NO_BACK_SCREENS gate as
+      // the native Telegram button above (fixes 260721-3ow: it was always
+      // visible, so tapping it on an entry-point screen fell through goBack()
+      // to tg.close() and silently closed the whole Mini App). Kept visible
+      // while previewMode is true — it is the ONLY control that exits "Мой
+      // профиль" preview (the preview banner has no exit button), so hiding it
+      // there would break preview-exit (see goBack()'s previewMode branch).
+      backButton.classList.toggle("hidden", !!NO_BACK_SCREENS[name] && !previewMode);
+    }
+
     if (name === "channels") {
       renderChannels(lastChannels);
     } else if (name === "about") {
