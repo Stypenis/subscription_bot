@@ -1082,6 +1082,7 @@ html, body {
    existing .cta-button:disabled opacity, and the Display/Body/Label type
    roles already declared. */
 .month-switcher-row {
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1160,6 +1161,7 @@ html, body {
   background: linear-gradient(160deg, var(--color-dashboard-revenue-gradient-start), var(--color-dashboard-revenue-gradient-end) 65%, #0d2a4d);
   border-radius: 14px;
   padding: var(--space-lg) var(--space-md);
+  margin-bottom: var(--space-md);
   position: relative;
   overflow: hidden;
 }
