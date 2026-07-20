@@ -280,7 +280,9 @@ html, body {
    matches TelegramUI's Placeholder component's optional children slot
    before the header text (research: MINIAPP-DESIGN-REFERENCES.md §2/§7.4).
    A plain Unicode glyph, same convention as this project's other icons
-   (channel-row__check's "✓", list-row__chev's "›") — no new asset files. */
+   (channel-row__check's "✓") — list-row__chev itself moved to an inline
+   SVG (quick-260720-chv) for tight glyph-bearing control — no new asset
+   files. */
 .empty-state__icon {
   font-size: 40px;
   line-height: 1;
@@ -721,9 +723,16 @@ html, body {
 }
 
 .list-row__chev {
+  display: inline-flex;
+  align-items: center;
   color: var(--color-text-secondary);
-  font-size: 18px;
   margin-left: auto;
+}
+
+.list-row__chev svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 
 /* Settings row icon tiles (quick-260719-mpb) -- fixed-width flex child so it
