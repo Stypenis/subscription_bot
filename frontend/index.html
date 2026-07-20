@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="app-build" content="20260720u" />
+  <meta name="app-build" content="20260720v" />
   <title>Подключение канала</title>
   <!-- Cache-busting: this ?v= literal must be bumped on every deploy that changes styles.css or app.js,
        otherwise Telegram's in-app browser keeps serving a stale cached bundle. Bump the app-build meta
        tag above AND the #build-marker div's text at the bottom of <body> to the same value at the same
        time -- the self-heal check below reads the meta tag, and the user reads the on-screen marker. -->
-  <link rel="stylesheet" href="/styles.css?v=20260720u" />
+  <link rel="stylesheet" href="/styles.css?v=20260720v" />
   <script>
     // Self-heal against Telegram's in-app WebView reusing a stale, already-loaded
     // instance of this page across close/reopen cycles without ever re-fetching it
@@ -543,9 +543,9 @@
        resolved for good): a tiny, always-visible build marker so the user can just
        read it off-screen instead of sending a video/screenshot every time we need
        to know which build their client actually has loaded. -->
-  <div id="build-marker" style="position:fixed;bottom:2px;left:6px;font-size:11px;color:rgba(255,255,255,0.35);z-index:9999;pointer-events:none;white-space:nowrap;">build 20260720u</div>
+  <div id="build-marker" style="position:fixed;bottom:2px;left:6px;font-size:11px;color:rgba(255,255,255,0.35);z-index:9999;pointer-events:none;white-space:nowrap;">build 20260720v</div>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="/app.js?v=20260720u"></script>
+  <script src="/app.js?v=20260720v"></script>
 </body>
 </html>
