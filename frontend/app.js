@@ -2630,7 +2630,26 @@
     apiFetch("/api/blogger/settings")
       .then(function (response) {
         if (response.ok) {
-          loadChannels();
+          // 260721-3ow: route through showScreen("channels") instead of a bare
+          // loadChannels() (which skipped hideAllSections/header/back-button
+          // management and only rendered correctly by coincidence). Mirrors the
+          // established flash-free fetch→render→show order in goBack()'s
+          // settings/published branch and resolveNonBloggerEntry().
+          apiFetch("/api/blogger/channels")
+            .then(function (channelsResponse) {
+              if (!channelsResponse.ok) {
+                throw new Error("Request failed: " + channelsResponse.status);
+              }
+              return channelsResponse.json();
+            })
+            .then(function (channels) {
+              renderChannels(channels);
+              showScreen("channels");
+            })
+            .catch(function () {
+              renderChannels([]);
+              showScreen("channels");
+            });
         } else {
           enterSubscriberFlow(startParam);
         }
