@@ -168,6 +168,9 @@
   var settingsProfilePreviewRow = document.getElementById("settings-profile-preview-row");
 
   var offerSection = document.getElementById("offer-section");
+  var offerChannelPhoto = document.getElementById("offer-channel-photo");
+  var offerChannelTitle = document.getElementById("offer-channel-title");
+  var offerAbout = document.getElementById("offer-about");
   var offerFulltextLink = document.getElementById("offer-fulltext-link");
   var offerAcceptButton = document.getElementById("offer-accept-button");
   var offerPreviewBanner = document.getElementById("offer-preview-banner");
@@ -2406,6 +2409,34 @@
     }
   }
 
+  // quick-260720-off: paints the offer screen's channel-identity block
+  // (photo/title/about) from the same /api/subscriber/state response that
+  // drives screen routing -- mirrors loadSettingsChannel's .invisible/
+  // .hidden convention (Task 04-quick-260716-s4i/tr4) so this doesn't
+  // reintroduce the sideways-text-jump layout-shift bug: .invisible keeps
+  // the photo's box in layout while loaded/not-loaded is undecided, .hidden
+  // (display:none) is reserved for the genuinely-final "no photo" outcome.
+  function paintOfferIdentity(data) {
+    if (!offerChannelTitle) {
+      return;
+    }
+    offerChannelTitle.textContent = data.channel_title || "Канал";
+    offerChannelPhoto.classList.remove("skeleton", "invisible");
+    if (data.channel_photo_data_uri) {
+      offerChannelPhoto.classList.remove("hidden");
+      offerChannelPhoto.src = data.channel_photo_data_uri;
+    } else {
+      offerChannelPhoto.classList.add("hidden");
+    }
+    if (data.about) {
+      offerAbout.textContent = data.about;
+      offerAbout.classList.remove("hidden");
+    } else {
+      offerAbout.textContent = "";
+      offerAbout.classList.add("hidden");
+    }
+  }
+
   function loadSubscriberState() {
     apiFetch("/api/subscriber/state?blogger_slug=" + encodeURIComponent(subscriberSlug))
       .then(function (response) {
@@ -2418,6 +2449,7 @@
         // The client never decides the gated screen itself — it only
         // renders whichever screen the server names.
         lastSubscriberState = data;
+        paintOfferIdentity(data);
         var screenName;
         if (data.screen === "status") {
           screenName = "status";
