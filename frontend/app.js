@@ -512,7 +512,7 @@
           renderChannels([]);
           showScreen("channels");
         });
-    } else if (previewMode && (currentScreen === "offer" || currentScreen === "payment")) {
+    } else if (previewMode && (currentScreen === "offer" || currentScreen === "payment" || currentScreen === "status")) {
       // Quick Task 260720-prv: exits the "Мой профиль" preview cleanly back
       // to Settings. Must be checked BEFORE the offerFulltext branch below --
       // offerFulltext itself still always routes back to "offer" (reached
