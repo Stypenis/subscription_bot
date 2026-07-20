@@ -219,6 +219,33 @@ def test_normalize_payment_link_unit_cases():
     assert normalize_payment_link("http://pay.me/x") == "http://pay.me/x"
     assert normalize_payment_link("pay.me/blogger") == "https://pay.me/blogger"
     assert normalize_payment_link("  pay.me/blogger  ") == "https://pay.me/blogger"
+    assert normalize_payment_link("https://") is None
+    assert normalize_payment_link("http://") is None
+    assert normalize_payment_link("HTTPS://") is None
+    assert normalize_payment_link("https://   ") is None
+    assert normalize_payment_link("https:// ") is None
+
+
+def test_can_accept_payments_stays_false_when_payment_link_was_bare_scheme():
+    """New (quick-260720-pln): a bare-scheme payment_link input (e.g.
+    "https://" with nothing after it) normalizes to None at save time (see
+    test_normalize_payment_link_unit_cases above) -- confirm that a blogger
+    whose payment_link ended up None this way still fails
+    can_accept_payments(), even with ИНН + attestation otherwise complete.
+    Mirrors test_settings_and_gate.py's
+    test_payment_gate_is_false_until_self_attestation_complete_then_true
+    unit-test style (direct Blogger construction, no DB/HTTP round-trip)."""
+    from app.db.models import Blogger
+    from app.services.blogger_service import can_accept_payments, normalize_payment_link
+
+    blogger = Blogger(
+        telegram_user_id=1,
+        inn="1234567890",
+        self_employed_attested=True,
+        payment_link=normalize_payment_link("https://"),
+    )
+    assert blogger.payment_link is None
+    assert can_accept_payments(blogger) is False
 
 
 @pytest.mark.asyncio
