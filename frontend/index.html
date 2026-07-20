@@ -425,26 +425,36 @@
          mutually exclusive, toggled by the "Свой период"/"По месяцам" text
          links (04-UI-SPEC.md Screen A). -->
     <section id="dashboard-section" class="hidden">
+      <!-- Unified hero card (quick-260720-dsh) -- merges the old separate
+           greeting hero + Пришли/Ушли metric-cards + dark revenue card into
+           ONE dominant card: revenue is the headline figure directly under
+           the greeting, Пришли/Ушли become compact inline stat pills with
+           directional arrow icons. Пришли/Ушли counts are populated from
+           data.joined.length / data.left.length (renderDashboard, app.js) --
+           there is no month-over-month baseline in the API response, so the
+           up/down arrow + label are semantic gain-vs-loss indicators, NOT a
+           computed numeric delta. -->
       <div class="dashboard-hero">
         <div class="dashboard-hero__greet">Привет 👋</div>
-        <div class="dashboard-hero__title">Дашборд</div>
-      </div>
+        <div class="dashboard-hero__label">Выручка за период</div>
+        <div class="dashboard-hero__figure" id="dashboard-revenue-value">— ₽</div>
+        <div class="dashboard-hero__caption" id="dashboard-revenue-caption">0 подтверждённых оплат</div>
 
-      <!-- Пришли/Ушли counts are populated from data.joined.length /
-           data.left.length (renderDashboard, app.js) -- there is no
-           month-over-month baseline in the API response, so the up/down
-           arrow + label are semantic gain-vs-loss indicators, NOT a
-           computed numeric delta. -->
-      <div class="dashboard-metrics">
-        <div class="metric-card">
-          <div class="metric-card__label">Пришли</div>
-          <div class="metric-card__value" id="dashboard-metric-joined">0</div>
-          <div class="metric-card__delta metric-card__delta--up">за период</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-card__label">Ушли</div>
-          <div class="metric-card__value" id="dashboard-metric-left">0</div>
-          <div class="metric-card__delta metric-card__delta--down">за период</div>
+        <div class="dashboard-hero__stats">
+          <div class="dashboard-stat-pill dashboard-stat-pill--up">
+            <span class="dashboard-stat-pill__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></span>
+            <span class="dashboard-stat-pill__text">
+              <span class="dashboard-stat-pill__value" id="dashboard-metric-joined">0</span>
+              <span class="dashboard-stat-pill__label">Пришли</span>
+            </span>
+          </div>
+          <div class="dashboard-stat-pill dashboard-stat-pill--down">
+            <span class="dashboard-stat-pill__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg></span>
+            <span class="dashboard-stat-pill__text">
+              <span class="dashboard-stat-pill__value" id="dashboard-metric-left">0</span>
+              <span class="dashboard-stat-pill__label">Ушли</span>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -468,12 +478,6 @@
         </div>
         <button class="cta-button" id="dashboard-range-apply" type="button" disabled>Применить</button>
         <button class="secondary-link" id="dashboard-range-back" type="button">По месяцам</button>
-      </div>
-
-      <div class="card-white dashboard-revenue-card" id="dashboard-revenue-card">
-        <div class="screen__label">Выручка за период</div>
-        <div class="dashboard-revenue__figure" id="dashboard-revenue-value">— ₽</div>
-        <div class="dashboard-revenue__caption" id="dashboard-revenue-caption">0 подтверждённых оплат</div>
       </div>
 
       <button class="secondary-link" id="dashboard-subscribers-link" type="button">Все подписчики →</button>
