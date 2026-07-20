@@ -133,12 +133,19 @@ class SubscriberStateOut(BaseModel):
     own. status/invite_link are only ever populated when screen == "status"
     -- status is one of "provisional" (PAY-04), "confirmed" (PAY-05), or
     "rejected" (PAY-06 manual reject or an auto-check violation, Plan 03).
-    Plan 04 adds the terminal "revoked" state.
+    Plan 04 adds the terminal "revoked" state. channel_title/
+    channel_photo_data_uri/about (quick-260720-off) give the offer screen
+    the blogger's real channel identity instead of a generic hero --
+    populated from the already-resolved blogger row on every call so the
+    client can paint them whenever the offer screen itself is shown.
     """
 
     screen: str
     status: str | None = None
     invite_link: str | None = None
+    channel_title: str | None = None
+    channel_photo_data_uri: str | None = None
+    about: str | None = None
 
 
 class OfferStatusOut(BaseModel):
