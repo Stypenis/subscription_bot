@@ -286,6 +286,11 @@ class Payment(Base):
     chek_number: Mapped[str | None] = mapped_column(String, nullable=True)
     file_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     amount_extracted: Mapped[int | None] = mapped_column(nullable=True)
+    # 260720-rdt: purely informational, best-effort receipt-own date/time as
+    # a raw display string (see receipt_verification._extract_receipt_date)
+    # -- shown to the blogger in the review-queue DM for manual comparison
+    # against message_date; never gates the automatic check_pdf() outcome.
+    receipt_date_extracted: Mapped[str | None] = mapped_column(String, nullable=True)
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending_review")
     # PAY-06: set when a blogger rejects or an auto-check finds a violation
     # -- the resubmission-window state machine itself (the sweep that acts
