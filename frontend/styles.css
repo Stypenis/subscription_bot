@@ -1241,26 +1241,28 @@ html, body {
   font-size: var(--font-body-size);
   font-weight: 500;
   color: var(--color-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-/* margin-left is a fallback alongside .dashboard-sub-row's flex gap, not a
-   replacement -- keeps the name/date spacing even if gap is ever not
-   honored by the rendering engine. */
+/* Dashboard-scoped accessory group, mirroring .cabinet-card__accessory
+   (CAB-ALIGN-01, quick-260717-1tb) -- groups the trailing date + optional
+   status-badge into a single flex child so the group centers as a unit
+   against the row's full height, whether .dashboard-sub-row__name wraps to
+   1 or 2 lines. A dashboard-scoped class (not the shared
+   .cabinet-card__accessory) to match this codebase's deliberate-scoping
+   convention for dashboard-only spacing rules. */
+.dashboard-sub-row__accessory {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+
+/* Spacing between the date and an optional status-badge is now governed by
+   .dashboard-sub-row__accessory's own flex gap (both live inside that
+   wrapper); spacing between the name and the accessory group is governed
+   by .dashboard-sub-row's flex gap. No margin-left fallback needed. */
 .dashboard-sub-row__date {
   font-size: 10px;
   font-weight: 400;
   color: var(--color-text-secondary);
-  margin-left: var(--space-sm);
-}
-
-/* Scoped (not global) fallback: if a status badge follows the date span in
-   a dashboard row, give it the same gap fallback. Deliberately scoped to
-   .dashboard-sub-row rather than added to the shared .status-badge base
-   rule, which is also used in unrelated contexts (subscriber Screen 3
-   hero, cabinet rows) where this spacing is not wanted. */
-.dashboard-sub-row .status-badge {
-  margin-left: var(--space-sm);
 }
