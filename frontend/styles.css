@@ -534,6 +534,45 @@ html, body {
   font-weight: 600;
 }
 
+/* Offer screen hero channel card (Tribute-style) -- additive modifiers layered
+   on top of the retained shared .preview-card__photo / .preview-card__title
+   classes. Scoped to the Offer screen instance only; the shared rules above
+   (used verbatim by onboarding Screen 3 and Settings) are untouched. */
+.offer-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: center;
+}
+
+.offer-hero__halo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  /* Fixed accent-blue rgba (NOT var(--color-accent)/--color-bg/--color-card,
+     which applyTelegramTheme() overwrites at runtime) so the halo survives
+     dark theme, same approach as .empty-state__icon--rich (quick-260719-nnq). */
+  background: radial-gradient(circle, rgba(0, 122, 255, 0.18) 0%, rgba(0, 122, 255, 0) 70%);
+}
+
+.offer-hero__photo {
+  /* Additive override -- size + thin ring only; the shared .preview-card__photo
+     rule still supplies border-radius/object-fit, and .preview-card__photo.skeleton
+     still supplies the loading gray-fill. */
+  width: 104px;
+  height: 104px;
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
+}
+
+.offer-hero__name {
+  font-size: var(--font-heading-size);
+  font-weight: 700;
+}
+
 /* Screen 3.5 — Payment link + compliance self-attestation (COMP-01, D-06/D-09) */
 .field-label {
   display: block;
