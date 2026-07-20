@@ -1241,6 +1241,9 @@ html, body {
   font-size: var(--font-body-size);
   font-weight: 500;
   color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* margin-left is a fallback alongside .dashboard-sub-row's flex gap, not a
