@@ -1147,90 +1147,128 @@ html, body {
   margin: 0 0 var(--space-xl) 0;
 }
 
-/* Dashboard visual re-skin (quick-260717-1t8) -- supersedes the plain
-   Dashboard look for this screen only, per prototype_bot.html's "Дашборд ·
-   /stats" КАТЕГОРИЯ 5 mockup. Pure presentation: no logic/id changes. */
+/* Unified Dashboard hero card (quick-260720-dsh) -- merges the old separate
+   greeting hero + Пришли/Ушли metric-cards + dark revenue card into ONE
+   dominant card, superseding the quick-260717-1t8 re-skin. Reuses the
+   revenue-card's own gradient tokens (deep navy->blue) as the hero's
+   background instead of the flatter hero-gradient tokens, and the
+   app-wide success/destructive tokens for the stat-pill icons. Pure
+   presentation: no logic/id changes.
+   --color-dashboard-hero-gradient-start/-end are now unused by this card
+   but intentionally left in :root -- see SUMMARY.md for this quick task. */
 .dashboard-hero {
-  background: linear-gradient(160deg, var(--color-dashboard-hero-gradient-start), var(--color-dashboard-hero-gradient-end));
-  border-radius: 10px;
-  padding: var(--space-md);
+  background: linear-gradient(160deg, var(--color-dashboard-revenue-gradient-start), var(--color-dashboard-revenue-gradient-end) 65%, #0d2a4d);
+  border-radius: 14px;
+  padding: var(--space-lg) var(--space-md);
+  position: relative;
+  overflow: hidden;
+}
+
+.dashboard-hero::before {
+  content: "";
+  position: absolute;
+  top: -60px;
+  right: -60px;
+  width: 180px;
+  height: 180px;
+  background: radial-gradient(circle, rgba(52, 199, 89, 0.18), transparent 70%);
+  pointer-events: none;
 }
 
 .dashboard-hero__greet {
   font-size: var(--font-label-size);
   font-weight: 400;
   color: var(--color-on-dark-secondary);
+  position: relative;
 }
 
-.dashboard-hero__title {
-  font-size: var(--font-heading-size);
-  font-weight: 700;
-  color: var(--color-on-dark);
-  margin-top: var(--space-xs);
-}
-
-.dashboard-metrics {
-  display: flex;
-  gap: var(--space-sm);
-  margin: var(--space-sm) 0;
-}
-
-.metric-card {
-  flex: 1;
-  min-width: 0;
-  background: var(--color-card);
-  border-radius: 10px;
-  padding: var(--space-sm);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-}
-
-.metric-card__label {
-  font-size: var(--font-label-size);
+.dashboard-hero__label {
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: var(--color-text-secondary);
-  margin-bottom: var(--space-xs);
+  color: var(--color-on-dark-secondary);
+  margin-top: var(--space-md);
+  position: relative;
 }
 
-.metric-card__value {
-  font-size: var(--font-heading-size);
+.dashboard-hero__figure {
+  font-size: 36px;
   font-weight: 700;
-  color: var(--color-text);
+  color: var(--color-on-dark);
+  letter-spacing: -0.5px;
+  margin-top: 2px;
+  position: relative;
 }
 
-.metric-card__delta {
-  font-size: 11px;
-  font-weight: 600;
-  margin-top: var(--space-xs);
+.dashboard-hero__caption {
+  font-size: var(--font-body-size);
+  font-weight: 400;
+  color: var(--color-on-dark-secondary);
+  margin-top: 2px;
+  position: relative;
 }
 
-.metric-card__delta--up {
+.dashboard-hero__stats {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+  position: relative;
+}
+
+.dashboard-stat-pill {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: var(--space-sm) var(--space-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.dashboard-stat-pill__icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.dashboard-stat-pill__icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.dashboard-stat-pill--up .dashboard-stat-pill__icon {
+  background: rgba(52, 199, 89, 0.18);
   color: var(--color-success);
 }
 
-.metric-card__delta--down {
+.dashboard-stat-pill--down .dashboard-stat-pill__icon {
+  background: rgba(255, 59, 48, 0.18);
   color: var(--color-destructive);
 }
 
-/* Dark gradient revenue card -- descendant selectors below override the
-   base .dashboard-revenue__figure/__caption rules ONLY inside this card;
-   the base rules stay unchanged for any other future use. */
-.dashboard-revenue-card {
-  background: linear-gradient(135deg, var(--color-dashboard-revenue-gradient-start), var(--color-dashboard-revenue-gradient-end));
-  border-radius: 10px;
-  padding: var(--space-md);
+.dashboard-stat-pill__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
 }
 
-.dashboard-revenue-card .screen__label {
-  color: var(--color-on-dark-secondary);
-}
-
-.dashboard-revenue-card .dashboard-revenue__figure {
+.dashboard-stat-pill__value {
+  font-size: 17px;
+  font-weight: 700;
   color: var(--color-on-dark);
 }
 
-.dashboard-revenue-card .dashboard-revenue__caption {
+.dashboard-stat-pill__label {
+  font-size: 11px;
   color: var(--color-on-dark-secondary);
 }
 
