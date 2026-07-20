@@ -2014,7 +2014,9 @@
     var chev = document.createElement("span");
     chev.className = "list-row__chev";
     chev.setAttribute("aria-hidden", "true");
-    chev.textContent = "›";
+    // Fixed, non-user-controlled markup literal (no interpolated data) --
+    // matches the static SVG chevron markup in index.html (quick-260720-chv).
+    chev.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>';
     accessory.appendChild(chev);
 
     li.appendChild(accessory);
