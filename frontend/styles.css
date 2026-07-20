@@ -573,6 +573,14 @@ html, body {
   font-weight: 700;
 }
 
+/* Ask 2 -- generous vertical spacing between Offer screen top-level blocks,
+   scoped to #offer-section only; the global .card-white margin-bottom stays
+   var(--space-sm) everywhere else. */
+#offer-section .offer-hero,
+#offer-section #offer-about-block {
+  margin-bottom: var(--space-lg);
+}
+
 /* Screen 3.5 — Payment link + compliance self-attestation (COMP-01, D-06/D-09) */
 .field-label {
   display: block;
