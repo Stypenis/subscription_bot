@@ -171,6 +171,7 @@
   var offerChannelPhoto = document.getElementById("offer-channel-photo");
   var offerChannelTitle = document.getElementById("offer-channel-title");
   var offerAbout = document.getElementById("offer-about");
+  var offerAboutBlock = document.getElementById("offer-about-block");
   var offerFulltextLink = document.getElementById("offer-fulltext-link");
   var offerAcceptButton = document.getElementById("offer-accept-button");
   var offerPreviewBanner = document.getElementById("offer-preview-banner");
@@ -2430,10 +2431,10 @@
     }
     if (data.about) {
       offerAbout.textContent = data.about;
-      offerAbout.classList.remove("hidden");
+      offerAboutBlock.classList.remove("hidden");
     } else {
       offerAbout.textContent = "";
-      offerAbout.classList.add("hidden");
+      offerAboutBlock.classList.add("hidden");
     }
   }
 
