@@ -496,6 +496,15 @@
           renderChannels([]);
           showScreen("channels");
         });
+    } else if (previewMode && (currentScreen === "offer" || currentScreen === "payment")) {
+      // Quick Task 260720-prv: exits the "Мой профиль" preview cleanly back
+      // to Settings. Must be checked BEFORE the offerFulltext branch below --
+      // offerFulltext itself still always routes back to "offer" (reached
+      // from the "Открыть полный текст →" link in both real and preview use)
+      // and must stay unaffected by preview mode.
+      previewMode = false;
+      subscriberSlug = null;
+      showScreen("settings");
     } else if (currentScreen === "offerFulltext") {
       showScreen("offer");
     } else if (currentScreen === "subscription") {
@@ -2429,6 +2438,12 @@
   }
 
   function enterSubscriberFlow(slug) {
+    // Defensive reset (Quick Task 260720-prv): this is a REAL subscriber
+    // entry point (every genuine subscriber session reaches loadSubscriberState
+    // through here) -- guarantees a stale "Мой профиль" preview session can
+    // never leak into a real subscriber's view if the same WebView instance
+    // were somehow reused.
+    previewMode = false;
     subscriberSlug = slug;
     loadSubscriberState();
   }
