@@ -691,6 +691,13 @@ html, body {
   border-bottom: none;
 }
 
+/* Settings icon rows get a roomier height than the base .list-row (44px);
+   scoped via :has() so the icon-less payment "Сумма" row and the
+   subscription-toggle row stay at 44px (quick-260720-icn). */
+.list-row:has(.list-row__icon) {
+  min-height: 52px;
+}
+
 #settings-price-row {
   cursor: pointer;
 }
@@ -727,17 +734,17 @@ html, body {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 29px;
-  height: 29px;
-  border-radius: 7px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   color: var(--color-on-dark);
   font-size: 16px;
   line-height: 1;
 }
 
 .list-row__icon svg {
-  width: 17px;
-  height: 17px;
+  width: 20px;
+  height: 20px;
   display: block;
 }
 
