@@ -1234,7 +1234,7 @@
 
   var DASHBOARD_LEFT_BADGE_VARIANTS = {
     cancelled: { text: "Отменена", badgeClass: "status-badge--neutral" },
-    revoked: { text: "Доступ закрыт", badgeClass: "status-badge--destructive" },
+    revoked: { text: "Закрыт", badgeClass: "status-badge--destructive" },
   };
 
   // Fixed local palette of avatar gradients (mirrors prototype_bot.html's
