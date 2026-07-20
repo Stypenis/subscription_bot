@@ -165,14 +165,17 @@
   var settingsPaymentLinkWarning = document.getElementById("settings-payment-link-warning");
   var settingsComplianceSave = document.getElementById("settings-compliance-save");
   var settingsPaymentRow = document.getElementById("settings-payment-row");
+  var settingsProfilePreviewRow = document.getElementById("settings-profile-preview-row");
 
   var offerSection = document.getElementById("offer-section");
   var offerFulltextLink = document.getElementById("offer-fulltext-link");
   var offerAcceptButton = document.getElementById("offer-accept-button");
+  var offerPreviewBanner = document.getElementById("offer-preview-banner");
 
   var offerFulltextSection = document.getElementById("offer-fulltext-section");
 
   var paymentSection = document.getElementById("payment-section");
+  var paymentPreviewBanner = document.getElementById("payment-preview-banner");
   var paymentBlocked = document.getElementById("payment-blocked");
   var paymentContent = document.getElementById("payment-content");
   var paymentPriceValue = document.getElementById("payment-price-value");
@@ -240,6 +243,7 @@
   var currentScreen = "channels";
   var lastSettings = null;
   var subscriberSlug = null; // blogger_slug this subscriber session is scoped to
+  var previewMode = false; // true only while a blogger is viewing their own offer/payment screens read-only
   var lastSubscriberState = null; // last GET /api/subscriber/state response
   var lastCabinetData = null; // last GET /api/subscriber/cabinet response
   var lastSubscriptionDetail = null; // last GET/PATCH/POST .../subscription/{slug}... response
@@ -1005,6 +1009,16 @@
     });
   }
 
+  // "Мой профиль" -- lets a blogger preview exactly what a subscriber sees
+  // after opening their invite link (Quick Task 260720-prv). Reuses the real
+  // subscriber offer/payment flow verbatim via enterProfilePreview().
+  if (settingsProfilePreviewRow) {
+    settingsProfilePreviewRow.addEventListener("click", function () {
+      hapticImpact("light");
+      enterProfilePreview();
+    });
+  }
+
   // --- Screen 5a: price edit sub-screen (PRICE-01, PRICE-02) --------------
 
   if (settingsPriceSave) {
@@ -1706,6 +1720,16 @@
 
   if (offerAcceptButton) {
     offerAcceptButton.addEventListener("click", function () {
+      // Quick Task 260720-prv: while a blogger is previewing their own
+      // offer screen, this button must NEVER call the real accept-offer API
+      // or record acceptance -- bail out before anything else runs.
+      if (previewMode) {
+        hapticImpact("light");
+        if (tg && tg.showAlert) {
+          tg.showAlert("Это предпросмотр — в реальном приложении подписчик нажал бы «Принимаю» и перешёл к оплате.");
+        }
+        return;
+      }
       hapticImpact("medium");
       offerAcceptButton.disabled = true;
       apiFetch("/api/subscriber/accept-offer", { method: "POST" })
@@ -2360,6 +2384,19 @@
 
   // --- Subscriber flow entry: server-driven routing (OFFER-01/02, T-02-01-02) ---
 
+  // Quick Task 260720-prv: shows/hides the "Мой профиль" preview banners on
+  // the offer/payment screens. Only visible while previewMode is true AND
+  // the screen just shown matches the banner's own section -- never shown
+  // for a real subscriber session.
+  function updatePreviewBanners(screenName) {
+    if (offerPreviewBanner) {
+      offerPreviewBanner.classList.toggle("hidden", !previewMode || screenName !== "offer");
+    }
+    if (paymentPreviewBanner) {
+      paymentPreviewBanner.classList.toggle("hidden", !previewMode || screenName !== "payment");
+    }
+  }
+
   function loadSubscriberState() {
     apiFetch("/api/subscriber/state?blogger_slug=" + encodeURIComponent(subscriberSlug))
       .then(function (response) {
@@ -2372,24 +2409,59 @@
         // The client never decides the gated screen itself — it only
         // renders whichever screen the server names.
         lastSubscriberState = data;
+        var screenName;
         if (data.screen === "status") {
-          showScreen("status");
+          screenName = "status";
         } else if (data.screen === "payment") {
-          showScreen("payment");
+          screenName = "payment";
         } else {
-          showScreen("offer");
+          screenName = "offer";
         }
+        showScreen(screenName);
+        updatePreviewBanners(screenName);
       })
       .catch(function () {
         // Network/auth failure: fall back to the offer screen rather than
         // fabricating a client-side "already accepted" assumption.
         showScreen("offer");
+        updatePreviewBanners("offer");
       });
   }
 
   function enterSubscriberFlow(slug) {
     subscriberSlug = slug;
     loadSubscriberState();
+  }
+
+  // Quick Task 260720-prv: lets a blogger preview exactly what a subscriber
+  // sees after opening their invite link -- reuses the real subscriber flow
+  // verbatim (loadSubscriberState()), entered with the blogger's own slug.
+  // The "Принимаю" button is guarded separately (see offerAcceptButton's
+  // click handler) so it never mutates data while previewMode is true.
+  function enterProfilePreview() {
+    apiFetch("/api/blogger/settings")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        if (!data.slug) {
+          if (tg && tg.showAlert) {
+            tg.showAlert("Сначала опубликуйте страницу — тогда появится, что видят подписчики.");
+          }
+          return;
+        }
+        previewMode = true;
+        subscriberSlug = data.slug;
+        loadSubscriberState();
+      })
+      .catch(function () {
+        if (tg && tg.showAlert) {
+          tg.showAlert("Не удалось загрузить предпросмотр. Попробуйте ещё раз.");
+        }
+      });
   }
 
   // --- App entry: decide subscriber-vs-blogger context --------------------
