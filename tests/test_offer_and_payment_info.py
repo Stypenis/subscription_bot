@@ -105,6 +105,40 @@ async def test_offer_state_routing_and_idempotent_accept(client, valid_init_data
 
 
 @pytest.mark.asyncio
+async def test_state_includes_channel_identity_fields(client, valid_init_data):
+    """quick-260720-off: GET /api/subscriber/state carries the blogger's
+    channel_title/channel_photo_data_uri/about so the offer screen can show
+    the real channel's identity instead of a generic hero.
+    channel_photo_data_uri must be None when the blogger has no
+    channel_photo set (never a broken/empty data: URI)."""
+    await _seed_blogger(
+        telegram_user_id=444000222,
+        slug="offer-slug-identity",
+        price=500,
+        compliant=True,
+        payment_link="https://example.com/pay-identity",
+    )
+    async with async_session_maker() as session:
+        blogger = await blogger_service.get_or_create_blogger(session, 444000222)
+        blogger.channel_title = "Тестовый канал"
+        blogger.about = "Немного о канале"
+        session.add(blogger)
+        await session.commit()
+
+    init_data = valid_init_data(user_id=444000998)
+    response = await client.get(
+        "/api/subscriber/state",
+        params={"blogger_slug": "offer-slug-identity"},
+        headers={"X-Telegram-Init-Data": init_data},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["channel_title"] == "Тестовый канал"
+    assert body["about"] == "Немного о канале"
+    assert body["channel_photo_data_uri"] is None
+
+
+@pytest.mark.asyncio
 async def test_payment_info_requires_offer_acceptance(client, valid_init_data):
     """Test B (OFFER-01 gate): payment-info 403s when the subscriber has not
     accepted the offer."""

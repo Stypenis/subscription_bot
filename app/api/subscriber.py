@@ -29,6 +29,7 @@ from app.bot.bot import bot
 from app.db.models import Blogger
 from app.db.session import get_session
 from app.services import blogger_service, subscriber_service, subscription_service, support_service
+from app.services.blogger_service import _photo_data_uri
 
 subscriber_router = APIRouter(prefix="/api/subscriber", tags=["subscriber"])
 
@@ -67,7 +68,12 @@ async def get_state(
     )
     state = await subscriber_service.get_subscriber_state(session, subscriber, blogger)
     return SubscriberStateOut(
-        screen=state.screen, status=state.status, invite_link=state.invite_link
+        screen=state.screen,
+        status=state.status,
+        invite_link=state.invite_link,
+        channel_title=blogger.channel_title,
+        channel_photo_data_uri=_photo_data_uri(blogger),
+        about=blogger.about,
     )
 
 
