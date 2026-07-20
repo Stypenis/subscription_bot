@@ -203,6 +203,9 @@ html, body {
   background: var(--color-card);
   border-radius: 10px;
   overflow: hidden;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .channel-row {
