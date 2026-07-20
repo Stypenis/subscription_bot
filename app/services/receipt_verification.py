@@ -30,6 +30,16 @@ CHEK_NUMBER_PATTERN = re.compile(
     r"(?:Чек\s*№|№\s*чека|Номер\s*чека)[^\w-]{0,5}([\w-]+)",
     re.IGNORECASE,
 )
+# 260720-rdt: unlabeled/unanchored on purpose -- 422-ФЗ Art. 14 requires
+# every "Мой налог" чек to print "дата и время расчёта", but which literal
+# label text precedes it could NOT be confirmed (real receipt samples are
+# unreachable from this environment, see 260720-rdt-PLAN.md Context). This
+# just grabs the first DD.MM.YYYY[ HH:MM]-shaped token in the extracted
+# text rather than anchoring on a guessed label -- purely informational,
+# never used to gate check_pdf()'s outcome (see _extract_receipt_date).
+RECEIPT_DATE_PATTERN = re.compile(
+    r"(\d{2}\.\d{2}\.\d{4})(?:[,\s]+(\d{2}:\d{2}))?"
+)
 
 
 @dataclass(frozen=True)
@@ -43,6 +53,10 @@ class VerificationResult:
     chek_number: str | None = None
     amount: int | None = None
     file_hash: str | None = None
+    # 260720-rdt: purely informational, best-effort receipt date/time as a
+    # raw display string (not a parsed datetime -- see
+    # _extract_receipt_date). Never affects `outcome`.
+    receipt_date: str | None = None
 
 
 def _extract_text_from_pdf(file_bytes: bytes) -> str:
@@ -70,6 +84,20 @@ def _extract_amount(text: str) -> int | None:
 def _extract_chek_number(text: str) -> str | None:
     match = CHEK_NUMBER_PATTERN.search(text)
     return match.group(1) if match else None
+
+
+def _extract_receipt_date(text: str) -> str | None:
+    """Best-effort, purely informational (260720-rdt) -- returns the matched
+    date (and time, if present) as a raw display string exactly as found
+    (e.g. "09.07.2026 21:18" or "09.07.2026"), never a parsed datetime
+    (parsing/timezone assumptions would be another unverified guess layered
+    on top; the blogger does the visual comparison). Returns None on no
+    match, same pattern as the other _extract_* helpers."""
+    match = RECEIPT_DATE_PATTERN.search(text)
+    if not match:
+        return None
+    date_part, time_part = match.group(1), match.group(2)
+    return f"{date_part} {time_part}" if time_part else date_part
 
 
 def _seller_matches(text: str, blogger: Blogger) -> bool:
@@ -106,24 +134,39 @@ def check_pdf(
 
     chek_number = _extract_chek_number(text)
     amount = _extract_amount(text)
+    # 260720-rdt: informational only -- included in every branch below but
+    # never read by any condition here, so it can never change `outcome`.
+    receipt_date = _extract_receipt_date(text)
 
     if chek_number and chek_number in existing_chek_numbers:
-        return VerificationResult(outcome="duplicate", chek_number=chek_number, amount=amount)
+        return VerificationResult(
+            outcome="duplicate", chek_number=chek_number, amount=amount, receipt_date=receipt_date
+        )
 
     if not _seller_matches(text, blogger):
         return VerificationResult(
-            outcome="recipient_mismatch", chek_number=chek_number, amount=amount
+            outcome="recipient_mismatch",
+            chek_number=chek_number,
+            amount=amount,
+            receipt_date=receipt_date,
         )
 
     if chek_number is None or amount is None:
-        return VerificationResult(outcome="unreadable", chek_number=chek_number, amount=amount)
+        return VerificationResult(
+            outcome="unreadable", chek_number=chek_number, amount=amount, receipt_date=receipt_date
+        )
 
     if amount != expected_amount:
         return VerificationResult(
-            outcome="amount_mismatch", chek_number=chek_number, amount=amount
+            outcome="amount_mismatch",
+            chek_number=chek_number,
+            amount=amount,
+            receipt_date=receipt_date,
         )
 
-    return VerificationResult(outcome="ok", chek_number=chek_number, amount=amount)
+    return VerificationResult(
+        outcome="ok", chek_number=chek_number, amount=amount, receipt_date=receipt_date
+    )
 
 
 def check_screenshot(
