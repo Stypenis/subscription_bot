@@ -57,6 +57,7 @@
   --color-tile-link-bg: #FF9500;
   --color-tile-dashboard-bg: #5856D6;
   --color-tile-payment-bg: #30B0C7;
+  --color-tile-profile-bg: #FF2D55;
 
   /* Spacing scale (8-point) */
   --space-xs: 4px;
@@ -780,6 +781,10 @@ html, body {
   background: var(--color-tile-payment-bg);
 }
 
+.list-row__icon--profile {
+  background: var(--color-tile-profile-bg);
+}
+
 /* Screen 5a — Price edit trust copy (PRICE-02) */
 .trust-copy {
   font-size: var(--font-label-size);
@@ -839,6 +844,23 @@ html, body {
   font-size: var(--font-body-size);
   font-weight: 400;
   color: var(--color-on-dark-secondary);
+}
+
+/* Blogger "Мой профиль" preview banner (Quick Task 260720-prv) -- shown on
+   the offer/payment screens only while a blogger is previewing their own
+   subscriber-facing flow. Fixed, theme-independent colors (like the
+   offer-hero/icon-tile tokens above) so it reads identically in light/dark
+   theme; matches .field-error/.compliance-banner's visual weight rather
+   than inventing a new notice style. */
+.preview-banner {
+  background: var(--color-tile-profile-bg);
+  color: var(--color-on-dark);
+  border-radius: 10px;
+  padding: var(--space-sm) var(--space-md);
+  margin-bottom: var(--space-md);
+  font-size: var(--font-label-size);
+  font-weight: 400;
+  text-align: center;
 }
 
 /* Subscriber Screen 2 — Payment instructions (PAY-01) */
