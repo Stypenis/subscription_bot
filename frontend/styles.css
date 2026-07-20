@@ -682,7 +682,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-sm);
+  padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-xs);
   min-height: 44px;
   border-bottom: 0.5px solid var(--color-hairline);
 }
