@@ -174,6 +174,7 @@
   var offerAboutBlock = document.getElementById("offer-about-block");
   var offerFulltextLink = document.getElementById("offer-fulltext-link");
   var offerAcceptButton = document.getElementById("offer-accept-button");
+  var offerConfirmCheckbox = document.getElementById("offer-confirm-checkbox");
   var offerPreviewBanner = document.getElementById("offer-preview-banner");
 
   var offerFulltextSection = document.getElementById("offer-fulltext-section");
@@ -1731,6 +1732,14 @@
     });
   }
 
+  if (offerConfirmCheckbox) {
+    offerConfirmCheckbox.addEventListener("change", function () {
+      if (offerAcceptButton) {
+        offerAcceptButton.disabled = !offerConfirmCheckbox.checked;
+      }
+    });
+  }
+
   if (offerAcceptButton) {
     offerAcceptButton.addEventListener("click", function () {
       // Quick Task 260720-prv: while a blogger is previewing their own
@@ -2435,6 +2444,12 @@
     } else {
       offerAbout.textContent = "";
       offerAboutBlock.classList.add("hidden");
+    }
+    if (offerConfirmCheckbox) {
+      offerConfirmCheckbox.checked = false;
+    }
+    if (offerAcceptButton) {
+      offerAcceptButton.disabled = true;
     }
   }
 
