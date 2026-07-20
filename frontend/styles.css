@@ -858,6 +858,41 @@ html, body {
   text-decoration: none;
 }
 
+/* quick-260721-3a3: differentiate the two offer-screen cards from each other.
+   Left accent stripe + label icon, scoped to #offer-about-block / #offer-oferta-block
+   ONLY — the global .card-white (Settings, payments, cabinet, dashboard) is untouched.
+   Stripe recipe reuses the existing .compliance-banner treatment (border-left 3px). */
+#offer-about-block .card-white {
+  border-left: 3px solid var(--color-tile-about-bg);   /* green — matches Settings' "О себе" */
+}
+#offer-oferta-block .card-white {
+  border-left: 3px solid var(--color-accent);          /* blue — links to the "Принимаю" CTA */
+}
+
+#offer-about-block .screen__label,
+#offer-oferta-block .screen__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.label-icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.label-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+#offer-about-block .label-icon {
+  color: var(--color-tile-about-bg);   /* green glyph via currentColor */
+}
+#offer-oferta-block .label-icon {
+  color: var(--color-accent);          /* blue glyph via currentColor */
+}
+
 /* Blogger "Мой профиль" preview banner (Quick Task 260720-prv) -- shown on
    the offer/payment screens only while a blogger is previewing their own
    subscriber-facing flow. Fixed, theme-independent colors (like the
