@@ -199,6 +199,11 @@
           <span class="list-row__name">Приём оплат</span>
           <span class="list-row__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></span>
         </li>
+        <li class="list-row" id="settings-profile-preview-row">
+          <span class="list-row__icon list-row__icon--profile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.34 0-10 1.67-10 5v3h20v-3c0-3.33-6.66-5-10-5z"/></svg></span>
+          <span class="list-row__name">Мой профиль</span>
+          <span class="list-row__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></span>
+        </li>
       </ul>
     </section>
 
@@ -273,6 +278,9 @@
     <!-- Subscriber Screen 1 — Offer (OFFER-01, OFFER-02). Server-driven:
          shown only when GET /api/subscriber/state returns screen=offer. -->
     <section id="offer-section" class="hidden">
+      <div class="preview-banner hidden" id="offer-preview-banner">
+        &#128065; Вы видите эту страницу так же, как её видит подписчик. Кнопка «Принимаю» здесь не работает.
+      </div>
       <div class="offer-hero">
         <div class="offer-hero__emoji" aria-hidden="true">&#128142;</div>
         <div class="offer-hero__heading">Присоединяйтесь к закрытому каналу</div>
@@ -309,6 +317,9 @@
          shown only when GET /api/subscriber/state returns screen=payment.
          No file-upload widget here — receipt intake is a bot chat message. -->
     <section id="payment-section" class="hidden">
+      <div class="preview-banner hidden" id="payment-preview-banner">
+        &#128065; Вы видите эту страницу так же, как её видит подписчик. Кнопка «Принимаю» здесь не работает.
+      </div>
       <div id="payment-blocked" class="empty-state hidden">
         <p class="empty-state__body">Приём оплат временно недоступен. Автор канала ещё не завершил настройку — попробуйте позже.</p>
       </div>
