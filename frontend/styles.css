@@ -1294,6 +1294,6 @@ html, body {
    subscriber cabinet screen uses .status-badge too and has its own layout
    that hasn't reported this problem. */
 .dashboard-sub-row .status-badge {
-  min-width: 108px;
+  min-width: 100px;
   text-align: center;
 }
