@@ -554,3 +554,35 @@ def test_review_queue_text_includes_moscow_local_date_line():
     assert "Дата: 16.07.2026 21:15" in text
     assert "Сумма: 500 ₽" in text
     assert "Сверьте с банком" in text
+
+
+# --- Quick task 260720-rdt: review-queue DM shows the receipt's OWN
+# extracted date (informational, non-blocking) alongside the message date.
+
+
+def test_review_queue_text_omits_receipt_date_line_when_none():
+    """Default/None behavior stays byte-identical to the pre-260720-rdt
+    text -- this is the purely-additive contract the plan requires."""
+    from app.bot.handlers import _review_queue_text
+
+    text = _review_queue_text(
+        "vasya", 500, "screenshot", datetime(2026, 7, 16, 18, 15, tzinfo=timezone.utc)
+    )
+
+    assert "Дата на чеке" not in text
+
+
+def test_review_queue_text_includes_receipt_date_line_when_extracted():
+    from app.bot.handlers import _review_queue_text
+
+    text = _review_queue_text(
+        "vasya",
+        500,
+        "pdf",
+        datetime(2026, 7, 16, 18, 15, tzinfo=timezone.utc),
+        "09.07.2026 21:18",
+    )
+
+    assert "Дата: 16.07.2026 21:15" in text
+    assert "Дата на чеке: 09.07.2026 21:18" in text
+    assert "сверьте вручную" in text

@@ -71,6 +71,12 @@ class SubmitOutcome:
     payment_id: int
     invite_link: str | None
     price: int
+    # 260720-rdt: purely informational best-effort receipt-own date/time
+    # (see receipt_verification._extract_receipt_date), sourced from the
+    # persisted Payment row so it reflects what actually got stored even
+    # across the IntegrityError race-backstop retry below (which discards
+    # `result` but leaves payment.receipt_date_extracted untouched).
+    receipt_date: str | None = None
 
 
 async def _resolve_blogger(
@@ -259,6 +265,7 @@ async def submit_receipt(
         chek_number=None if is_duplicate else result.chek_number,
         file_hash=None if is_duplicate else result.file_hash,
         amount_extracted=result.amount,
+        receipt_date_extracted=result.receipt_date,
         status="pending_review",
         message_date=message_date,
     )
@@ -297,4 +304,5 @@ async def submit_receipt(
         payment_id=payment.id,
         invite_link=invite_link,
         price=price,
+        receipt_date=payment.receipt_date_extracted,
     )

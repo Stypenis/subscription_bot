@@ -301,6 +301,55 @@ async def test_pdf_amount_mismatch_and_recipient_mismatch_never_grant(monkeypatc
 
 
 @pytest.mark.asyncio
+async def test_pdf_receipt_date_is_extracted_and_persisted_but_never_gates_outcome(monkeypatch):
+    """260720-rdt: the receipt's own printed date is extracted best-effort
+    and threaded through to both the persisted Payment row and
+    SubmitOutcome -- purely informational, an "ok" outcome with a clean
+    date-bearing chek is unaffected either way."""
+    from app.services import receipt_service
+
+    blogger_id, _ = await _seed_blogger_with_channel(
+        telegram_user_id=500000555, slug="receipt-slug-rdt", price=500,
+        inn="1234567890", chat_id=-1001111111199,
+    )
+    subscriber_telegram_id = 500000888
+    await _seed_subscriber(subscriber_telegram_id)
+
+    _mock_not_a_member(monkeypatch)
+    _mock_create_invite_link(monkeypatch)
+
+    dated_text = (
+        "Чек №ccc-333 от 09.07.2026 21:18\nСамозанятый Иванов Иван Иванович\n"
+        "ИНН 1234567890\nИтого 500,00 ₽\n"
+    )
+    from app.services import receipt_verification
+
+    monkeypatch.setattr(receipt_verification, "_extract_text_from_pdf", lambda _bytes: dated_text)
+
+    async with async_session_maker() as session:
+        outcome = await receipt_service.submit_receipt(
+            session,
+            _bot(),
+            telegram_user_id=subscriber_telegram_id,
+            blogger_slug_or_id="receipt-slug-rdt",
+            file_bytes=b"fake-pdf-bytes-rdt",
+            content_type="application/pdf",
+            kind="pdf",
+            message_date=datetime.now(timezone.utc),
+        )
+
+    assert outcome.outcome == "ok"
+    assert outcome.receipt_date == "09.07.2026 21:18"
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Payment).where(Payment.blogger_id == blogger_id)
+        )
+        payment = result.scalar_one()
+        assert payment.receipt_date_extracted == "09.07.2026 21:18"
+
+
+@pytest.mark.asyncio
 async def test_pdf_with_no_extractable_fields_is_rejected_as_unreadable(monkeypatch):
     """02-UAT.md Gaps §2 (severity blocker): a PDF that extracts non-empty
     text -- even containing the blogger's ИНН, so the seller check passes --

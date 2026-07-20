@@ -345,7 +345,11 @@ async def _handle_incoming_receipt(
                 telegram_file.file_id,
                 kind,
                 _review_queue_text(
-                    message.from_user.username, outcome.price, kind, message.date
+                    message.from_user.username,
+                    outcome.price,
+                    kind,
+                    message.date,
+                    outcome.receipt_date,
                 ),
                 build_review_keyboard(outcome.payment_id),
             )
@@ -565,18 +569,36 @@ def build_review_keyboard(payment_id: int) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def _review_queue_text(username: str | None, price: int, kind: str, message_date: datetime) -> str:
+def _review_queue_text(
+    username: str | None,
+    price: int,
+    kind: str,
+    message_date: datetime,
+    receipt_date_extracted: str | None = None,
+) -> str:
     handle = f"@{username}" if username else "без username"
     kind_label = _REVIEW_KIND_LABELS.get(kind, kind)
     if message_date.tzinfo is None:
         message_date = message_date.replace(tzinfo=timezone.utc)
     formatted = message_date.astimezone(_REVIEW_TZ).strftime("%d.%m.%Y %H:%M")
+    # 260720-rdt: purely informational second date line -- the receipt's OWN
+    # printed date/time (best-effort, unlabeled regex extraction, LOW
+    # confidence -- see receipt_verification.py), shown only when extracted,
+    # explicitly flagged as needing manual comparison. Never gates anything;
+    # the blogger already makes the final confirm/reject call regardless.
+    receipt_date_line = (
+        f"Дата на чеке: {receipt_date_extracted} "
+        "(сверьте вручную — автоматическое распознавание даты не гарантировано)\n"
+        if receipt_date_extracted
+        else ""
+    )
     return (
         "Новый чек на проверку\n"
         f"Подписчик: {handle}\n"
         f"Сумма: {price} ₽\n"
         f"Способ: {kind_label}\n"
-        f"Дата: {formatted}\n\n"
+        f"Дата: {formatted}\n"
+        f"{receipt_date_line}\n"
         "Сверьте с банком и подтвердите."
     )
 
