@@ -76,16 +76,31 @@ def normalize_payment_link(link: str | None) -> str | None:
     Mirrors validate_inn's soft, never-blocking treatment: this NORMALIZES
     rather than rejects, so D-02/D-09 (publishing must never be blocked by
     this field) is preserved. Returns None for a None/empty/whitespace-only
-    value; otherwise strips surrounding whitespace and prepends "https://"
-    only when no case-insensitive http(s):// scheme is already present --
-    an already-schemed link is returned trimmed but otherwise unchanged
-    (T-02-06-01: never alter an existing scheme)."""
+    value, OR a value that is only a bare http(s):// scheme with nothing
+    after it (confirmed live: a blogger could type exactly "https://" and
+    it would be accepted verbatim as a "valid" payment_link, flipping
+    payments_ready to true with a link that resolves nowhere -- treated
+    identically to an empty value, not as a new blocking rule); otherwise
+    strips surrounding whitespace and prepends "https://" only when no
+    case-insensitive http(s):// scheme is already present -- an
+    already-schemed link with real content after the scheme is returned
+    trimmed but otherwise unchanged (T-02-06-01: never alter an existing
+    scheme)."""
     if link is None:
         return None
     trimmed = link.strip()
     if not trimmed:
         return None
-    if trimmed.lower().startswith(("http://", "https://")):
+    lowered = trimmed.lower()
+    if lowered.startswith("https://"):
+        rest = trimmed[len("https://"):]
+    elif lowered.startswith("http://"):
+        rest = trimmed[len("http://"):]
+    else:
+        rest = trimmed
+    if not rest.strip():
+        return None
+    if lowered.startswith(("http://", "https://")):
         return trimmed
     return f"https://{trimmed}"
 
