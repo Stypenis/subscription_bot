@@ -166,6 +166,7 @@
   var settingsComplianceSave = document.getElementById("settings-compliance-save");
   var settingsPaymentRow = document.getElementById("settings-payment-row");
   var settingsProfilePreviewRow = document.getElementById("settings-profile-preview-row");
+  var settingsSupportRow = document.getElementById("settings-support-row");
 
   var offerSection = document.getElementById("offer-section");
   var offerChannelPhoto = document.getElementById("offer-channel-photo");
@@ -249,6 +250,7 @@
   var lastSettings = null;
   var subscriberSlug = null; // blogger_slug this subscriber session is scoped to
   var previewMode = false; // true only while a blogger is viewing their own offer/payment screens read-only
+  var supportContext = "subscriber"; // "subscriber" (default, 3 existing entry points) | "blogger" (Settings row, quick task 260721-kxc)
   var lastSubscriberState = null; // last GET /api/subscriber/state response
   var lastCabinetData = null; // last GET /api/subscriber/cabinet response
   var lastSubscriptionDetail = null; // last GET/PATCH/POST .../subscription/{slug}... response
@@ -1650,6 +1652,7 @@
       return;
     }
     hapticImpact("light");
+    supportContext = "subscriber";
     supportReturnScreen = currentScreen;
     // Best-effort blogger display name for the header title (04-UI-SPEC.md
     // "title = the blogger's channel_name") -- only known client-side when
@@ -1673,6 +1676,27 @@
     }
   });
 
+  // Quick task 260721-kxc: blogger -> platform-admin one-way support entry
+  // point from the Settings row. Deliberately NOT openSupportScreen() above
+  // -- that function early-returns on `!subscriberSlug`, which a blogger
+  // session never has. Returns to "settings" (supportReturnScreen), not
+  // "payment" -- the subscriber path is completely untouched.
+  function openBloggerSupportScreen() {
+    hapticImpact("light");
+    supportContext = "blogger";
+    supportReturnScreen = "settings";
+    SCREEN_META.support.title = "Поддержка";
+    supportInput.value = "";
+    supportCounter.textContent = "0";
+    supportError.classList.add("hidden");
+    updateSupportSubmitState();
+    showScreen("support");
+  }
+
+  if (settingsSupportRow) {
+    settingsSupportRow.addEventListener("click", openBloggerSupportScreen);
+  }
+
   if (supportSubmitButton) {
     supportSubmitButton.addEventListener("click", function () {
       var messageText = supportInput.value;
@@ -1683,14 +1707,19 @@
       supportError.classList.add("hidden");
       supportSubmitButton.disabled = true;
 
-      apiFetch(
-        "/api/subscriber/support?blogger_slug=" + encodeURIComponent(subscriberSlug),
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message_text: messageText }),
-        }
-      )
+      // Quick task 260721-kxc: blogger context posts to a different
+      // endpoint with no blogger_slug -- the subscriber branch below is
+      // byte-for-byte unchanged.
+      var supportRequestUrl =
+        supportContext === "blogger"
+          ? "/api/blogger/support"
+          : "/api/subscriber/support?blogger_slug=" + encodeURIComponent(subscriberSlug);
+
+      apiFetch(supportRequestUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message_text: messageText }),
+      })
         .then(function (response) {
           if (response.status === 429) {
             return response.json().then(function (data) {
@@ -1712,7 +1741,11 @@
           hapticNotify("success");
           updateSupportSubmitState();
           if (tg && tg.showAlert) {
-            tg.showAlert("Сообщение отправлено. Блогер ответит вам в этом чате.");
+            tg.showAlert(
+              supportContext === "blogger"
+                ? "Сообщение отправлено в поддержку."
+                : "Сообщение отправлено. Блогер ответит вам в этом чате."
+            );
           }
           goBack();
         })
@@ -1722,6 +1755,8 @@
           if (error && error.rateLimited) {
             // Inline field-error -- do NOT clear the typed text, so the
             // subscriber can retry once the window passes (04-UI-SPEC.md).
+            // supportContext "blogger" never receives a 429 (no rate limit
+            // on that endpoint), so this branch is unreachable there.
             supportError.textContent = error.detail;
             supportError.classList.remove("hidden");
             return;
