@@ -166,12 +166,17 @@ async def update_compliance(
     inn: str | None,
     attested: bool,
     payment_link: str | None,
+    recipient_full_name: str | None,
 ) -> Blogger:
     """Update the compliance/payment fields from the settings screen (same
-    verbatim-storage, non-blocking shape as publish() -- D-01/D-06/D-07)."""
+    verbatim-storage, non-blocking shape as publish() -- D-01/D-06/D-07).
+
+    260721-md0: recipient_full_name follows the SAME shape as inn -- set
+    (or cleared) verbatim, never validated/blocked at this layer."""
     blogger.inn = inn or None
     blogger.self_employed_attested = bool(attested)
     blogger.payment_link = normalize_payment_link(payment_link)
+    blogger.recipient_full_name = recipient_full_name or None
     session.add(blogger)
     await session.commit()
     await session.refresh(blogger)
@@ -222,6 +227,7 @@ def get_settings(blogger: Blogger) -> dict:
         "price": blogger.price,
         "payment_link": blogger.payment_link,
         "inn": blogger.inn,
+        "recipient_full_name": blogger.recipient_full_name,
         "attested": bool(blogger.self_employed_attested),
         "page_url": page_url,
         "payments_ready": can_accept_payments(blogger),
@@ -270,10 +276,15 @@ async def fetch_and_cache_channel(
     # Re-configuring the SAME channel keeps old data (early-return above
     # short-circuits before this runs); first-time-ever onboarding
     # (channel_chat_id is None) has nothing to reset.
+    # 260721-md0: recipient_full_name is the 4th compliance field added
+    # after 260721-kl9 landed -- MUST be reset here too, or it leaks
+    # across a channel switch exactly like the other 3 used to before
+    # that fix.
     if blogger.channel_chat_id is not None and blogger.channel_chat_id != chat_id:
         blogger.inn = None
         blogger.self_employed_attested = False
         blogger.payment_link = None
+        blogger.recipient_full_name = None
 
     chat = await bot.get_chat(chat_id)
     title = chat.title or f"Канал {chat_id}"
@@ -377,6 +388,7 @@ async def publish(
     inn: str | None,
     attested: bool,
     payment_link: str | None,
+    recipient_full_name: str | None = None,
 ) -> tuple[str, str]:
     """Publish the blogger's subscription page (ONBD-04): link the channel
     (unique, Pitfall 2), generate/reuse the slug (Pattern 3), and store
@@ -390,7 +402,11 @@ async def publish(
     republish() call with blank fields (e.g. a blogger re-running onboarding
     for any reason) must never silently erase compliance data already saved
     via the settings screen. attested is likewise only ever raised to True
-    here, never forced back to False by a blank resubmission."""
+    here, never forced back to False by a blank resubmission.
+
+    260721-md0: recipient_full_name follows the SAME non-empty-overwrite
+    guard as inn/payment_link -- protects a Settings-completed value from
+    a blank re-onboarding submission."""
     await _link_channel(session, blogger, chat_id)
 
     if inn:
@@ -399,6 +415,8 @@ async def publish(
         blogger.self_employed_attested = True
     if payment_link:
         blogger.payment_link = normalize_payment_link(payment_link)
+    if recipient_full_name:
+        blogger.recipient_full_name = recipient_full_name
 
     if blogger.slug is None:
         # Generated once, reused on every subsequent publish for this blogger

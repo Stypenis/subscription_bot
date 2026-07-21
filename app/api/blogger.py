@@ -157,6 +157,7 @@ async def publish(
             inn=payload.inn,
             attested=payload.attested,
             payment_link=payload.payment_link,
+            recipient_full_name=payload.recipient_full_name,
         )
     except blogger_service.ChannelAlreadyClaimedError as exc:
         raise HTTPException(
@@ -294,6 +295,7 @@ async def update_compliance(
         inn=payload.inn,
         attested=payload.attested,
         payment_link=payload.payment_link,
+        recipient_full_name=payload.recipient_full_name,
     )
     return SettingsOut(**blogger_service.get_settings(blogger))
 

@@ -55,6 +55,10 @@ class PublishIn(BaseModel):
     inn: str | None = Field(default=None)
     attested: bool = False
     payment_link: str | None = Field(default=None)
+    # 260721-md0: same deliberately unconstrained shape as inn/payment_link
+    # above -- publishing is NEVER blocked, including by an empty/free-text
+    # recipient_full_name.
+    recipient_full_name: str | None = Field(default=None)
 
 
 class PublishOut(BaseModel):
@@ -85,6 +89,8 @@ class ComplianceUpdateIn(BaseModel):
     inn: str | None = Field(default=None)
     attested: bool = False
     payment_link: str | None = Field(default=None)
+    # 260721-md0: mirrors PublishIn's shape -- never blocking.
+    recipient_full_name: str | None = Field(default=None)
 
 
 class SettingsOut(BaseModel):
@@ -116,6 +122,9 @@ class SettingsOut(BaseModel):
     price: int | None
     payment_link: str | None
     inn: str | None
+    # 260721-md0: pre-fills the Settings compliance screen's "ФИО
+    # получателя" field, same shape as inn above.
+    recipient_full_name: str | None = None
     attested: bool
     page_url: str | None
     payments_ready: bool
