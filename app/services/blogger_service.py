@@ -264,6 +264,17 @@ async def fetch_and_cache_channel(
         photo_url = f"/media/channel/{chat_id}" if blogger.channel_photo else None
         return blogger.channel_title, photo_url
 
+    # Quick Task 260721-kl9 (COMP-01/D-06): a genuine channel switch (there
+    # WAS a previously-linked, DIFFERENT channel) must not let the old
+    # channel's compliance/payment data silently carry over to the new one.
+    # Re-configuring the SAME channel keeps old data (early-return above
+    # short-circuits before this runs); first-time-ever onboarding
+    # (channel_chat_id is None) has nothing to reset.
+    if blogger.channel_chat_id is not None and blogger.channel_chat_id != chat_id:
+        blogger.inn = None
+        blogger.self_employed_attested = False
+        blogger.payment_link = None
+
     chat = await bot.get_chat(chat_id)
     title = chat.title or f"Канал {chat_id}"
 
