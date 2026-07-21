@@ -9,6 +9,7 @@ create permanent, unrecoverable-without-a-manual-recheck gaps in D-04's list
 """
 from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, F, Router
@@ -24,6 +25,7 @@ from aiogram.filters.chat_member_updated import (
     ChatMemberUpdatedFilter,
 )
 from aiogram.types import (
+    BufferedInputFile,
     CallbackQuery,
     ChatMemberUpdated,
     InlineKeyboardButton,
@@ -66,6 +68,8 @@ _WELCOME_TEXT = (
     "Нажмите «Открыть», чтобы продолжить."
 )
 
+_START_BANNER_PATH = Path(__file__).resolve().parent.parent / "assets" / "start_banner.jpg"
+
 
 @start_router.message(CommandStart())
 async def on_start(message: Message) -> None:
@@ -80,7 +84,9 @@ async def on_start(message: Message) -> None:
                 ]
             ]
         )
-    await message.answer(_WELCOME_TEXT, reply_markup=keyboard)
+    banner_bytes = _START_BANNER_PATH.read_bytes()
+    banner = BufferedInputFile(banner_bytes, filename="start_banner.jpg")
+    await message.answer_photo(photo=banner, caption=_WELCOME_TEXT, reply_markup=keyboard)
 
 
 @router.my_chat_member(
