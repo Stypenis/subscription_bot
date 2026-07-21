@@ -59,6 +59,12 @@ class Blogger(Base):
     inn: Mapped[str | None] = mapped_column(String(12), nullable=True)
     self_employed_attested: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     payment_link: Mapped[str | None] = mapped_column(String, nullable=True)
+    # 260721-md0: free text exactly as the blogger typed it (any word order,
+    # e.g. "Иван Иванов" or "Иванов Иван Иванович") -- NOT a fixed ФИО
+    # ordering. The masked-name matcher (receipt_verification._recipient_name_
+    # matches) is token-set based, so storage order never matters. Optional,
+    # never blocks payments (mirrors inn/payment_link).
+    recipient_full_name: Mapped[str | None] = mapped_column(String, nullable=True)
     slug: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True)
 
     __table_args__ = (UniqueConstraint("telegram_user_id", name="uq_bloggers_telegram_user_id"),)
