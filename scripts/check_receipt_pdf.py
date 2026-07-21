@@ -31,8 +31,10 @@ from app.services.receipt_verification import (  # noqa: E402
 
 
 class _FakeBlogger:
-    def __init__(self, inn: str | None):
+    def __init__(self, inn: str | None, recipient_full_name: str | None = None):
         self.inn = inn
+        # 260721-md0: check_pdf's OR-gate also reads recipient_full_name.
+        self.recipient_full_name = recipient_full_name
 
 
 def main() -> None:

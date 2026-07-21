@@ -61,9 +61,14 @@ class _PlatformSellerStub:
     (returns True), exactly as it already does for a blogger with no ИНН on
     file -- the platform admin's mandatory manual review is the real
     verification here, same accepted residual as a subscriber's screenshot
-    (T-04-03-02, threat register)."""
+    (T-04-03-02, threat register).
+
+    260721-md0: `.recipient_full_name = None` mirrors `.inn = None` above
+    -- check_pdf's OR-gate now also reads this attribute, so it must exist
+    here too (degrades to "not disprovable" the same way)."""
 
     inn = None
+    recipient_full_name = None
 
 
 _PLATFORM_SELLER_STUB = _PlatformSellerStub()
