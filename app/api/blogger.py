@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthenticatedBlogger, get_current_blogger
 from app.api.schemas import (
+    BloggerSupportMessageIn,
     ChannelPreviewOut,
     ComplianceUpdateIn,
     DashboardListItemOut,
@@ -29,11 +30,18 @@ from app.api.schemas import (
     SettingsOut,
     SubscriberRowOut,
     SubscribersOut,
+    SupportMessageOut,
 )
 from app.bot.bot import bot
 from app.db.models import Blogger, BotChannelMembership
 from app.db.session import get_session
-from app.services import blogger_service, channel_service, dashboard_service, subscribers_service
+from app.services import (
+    blogger_service,
+    channel_service,
+    dashboard_service,
+    subscribers_service,
+    support_service,
+)
 
 blogger_router = APIRouter(prefix="/api/blogger", tags=["blogger"])
 media_router = APIRouter(tags=["media"])
@@ -363,6 +371,32 @@ async def get_subscribers(
             for row in rows
         ]
     )
+
+
+@blogger_router.post("/support", response_model=SupportMessageOut)
+async def post_blogger_support_message(
+    payload: BloggerSupportMessageIn,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SupportMessageOut:
+    """Quick task 260721-kxc: one-way blogger -> platform-admin support
+    message from the Settings screen's new "Написать в поддержку" row.
+    Unlike the subscriber /support endpoint this takes no blogger_slug
+    (the caller IS the blogger, resolved via auth.telegram_user_id inside
+    support_service.submit_blogger_support_message) and has no rate limit
+    (admin-directed, low volume)."""
+    try:
+        await support_service.submit_blogger_support_message(
+            session,
+            bot,
+            blogger_telegram_id=auth.telegram_user_id,
+            message_text=payload.message_text,
+        )
+    except support_service.NoTargetBloggerError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Blogger not found"
+        ) from exc
+    return SupportMessageOut(sent=True)
 
 
 @media_router.get("/media/channel/{chat_id}")

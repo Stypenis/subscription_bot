@@ -15,7 +15,8 @@ from aiogram import Bot
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Blogger, SupportMessage
+from app.config import settings
+from app.db.models import Blogger, BloggerSupportMessage, SupportMessage
 from app.services import subscriber_service, subscription_service
 
 # D-05: at most one NEW subscriber-initiated support message per (subscriber,
@@ -38,6 +39,18 @@ REPLY_RELAY_TEMPLATE = "Ответ от блогера {blogger_name}: {reply_te
 RATE_LIMIT_MESSAGE_TEMPLATE = (
     "Подождите {minutes} минут, прежде чем отправить новое сообщение в "
     "поддержку."
+)
+
+# Quick task 260721-kxc: blogger -> platform-admin one-way support DM.
+# Mirrors billing_service.COMMISSION_REVIEW_TEXT_TEMPLATE's precedent of
+# identifying the blogger by channel_title (this MVP's Blogger model stores
+# no Telegram username) PLUS the raw telegram_user_id, since channel_title
+# can be null/generic and the admin needs a concrete way to reach the
+# blogger back (follow-up happens directly in Telegram, there is no
+# reply-relay for this path).
+BLOGGER_SUPPORT_DM_TEMPLATE = (
+    "Сообщение в поддержку от блогера {channel_name} "
+    "(telegram_user_id={blogger_telegram_id}):\n\n{message_text}"
 )
 
 
@@ -64,6 +77,26 @@ async def _resolve_blogger_by_slug(session: AsyncSession, blogger_slug: str) -> 
     if blogger is None:
         raise NoTargetBloggerError()
     return blogger
+
+
+async def _resolve_blogger_by_telegram_id(
+    session: AsyncSession, telegram_user_id: int
+) -> Blogger | None:
+    """Mirrors billing_service._resolve_blogger_by_telegram_id verbatim --
+    kept as a small local copy (not an import) for the same
+    avoid-a-cross-module-import-for-one-query reason billing_service's own
+    docstring gives for _blogger_display_name."""
+    result = await session.execute(
+        select(Blogger).where(Blogger.telegram_user_id == telegram_user_id)
+    )
+    return result.scalar_one_or_none()
+
+
+def _blogger_display_name(blogger: Blogger | None) -> str:
+    """Mirrors billing_service._blogger_display_name verbatim."""
+    if blogger is None or not blogger.channel_title:
+        return "канал"
+    return blogger.channel_title
 
 
 async def _most_recent_support_message(
@@ -164,3 +197,48 @@ async def get_by_forwarded_message_id(
         .order_by(SupportMessage.created_at.desc())
     )
     return result.scalars().first()
+
+
+async def submit_blogger_support_message(
+    session: AsyncSession,
+    bot: Bot,
+    *,
+    blogger_telegram_id: int,
+    message_text: str,
+) -> BloggerSupportMessage:
+    """Quick task 260721-kxc: one-way blogger -> platform-admin support
+    message. NO rate limit (admin-directed, far lower volume than the
+    subscriber->blogger spam risk SUPPORT_RATE_LIMIT_WINDOW guards against
+    -- do not add one here) and NO reply-relay (the admin follows up with
+    the blogger directly in Telegram, there is nothing to match a reply
+    back to).
+
+    Persist-then-notify (mirrors submit_support_message /
+    billing_service.submit_commission_receipt): the BloggerSupportMessage
+    row is committed FIRST, then the best-effort DM to
+    settings.platform_admin_telegram_id is attempted -- so a Telegram send
+    failure, or platform_admin_telegram_id simply not being configured,
+    never loses the message."""
+    blogger = await _resolve_blogger_by_telegram_id(session, blogger_telegram_id)
+    if blogger is None:
+        raise NoTargetBloggerError()
+
+    support_msg = BloggerSupportMessage(
+        blogger_id=blogger.id,
+        message_text=message_text,
+    )
+    session.add(support_msg)
+    await session.commit()
+    await session.refresh(support_msg)
+
+    if settings.platform_admin_telegram_id is not None:
+        text = BLOGGER_SUPPORT_DM_TEMPLATE.format(
+            channel_name=_blogger_display_name(blogger),
+            blogger_telegram_id=blogger.telegram_user_id,
+            message_text=message_text,
+        )
+        await subscription_service._send_with_retry_once(
+            bot, settings.platform_admin_telegram_id, text
+        )
+
+    return support_msg

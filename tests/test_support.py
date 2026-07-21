@@ -30,6 +30,19 @@ POST route, and the reply-relay handler do not exist yet -- this file is
 expected to fail collection/execution with a ModuleNotFoundError/
 ImportError/AttributeError/404, not a test-internal error. Task 2 makes
 these tests pass.
+
+Quick task 260721-kxc adds the blogger -> platform-admin one-way support
+path (submit_blogger_support_message), a completely separate table/flow
+from everything above:
+- Test F (persist-then-notify happy path): with platform_admin_telegram_id
+  set + a mocked send, a BloggerSupportMessage row is committed AND the DM
+  targets platform_admin_telegram_id with text containing the blogger's
+  channel_title/telegram_user_id and the message.
+- Test G (platform_admin_telegram_id is None guard): the row is still
+  persisted and the function returns normally without crashing and
+  without attempting a send.
+- Test H (blogger resolution): an unknown blogger_telegram_id raises
+  NoTargetBloggerError (-> 404 at POST /api/blogger/support).
 """
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
@@ -37,6 +50,7 @@ from unittest.mock import AsyncMock
 import pytest
 from aiogram.types import Chat, Message, User
 
+from app.config import settings
 from app.db.session import async_session_maker
 from app.services import blogger_service, subscriber_service
 
@@ -381,3 +395,137 @@ async def test_blogger_replies_are_never_rate_limited(monkeypatch):
         args, kwargs = call
         target = args[0] if args else kwargs.get("chat_id")
         assert target == subscriber_telegram_id
+
+
+# --- Quick task 260721-kxc: blogger -> platform-admin support ------------
+
+
+@pytest.mark.asyncio
+async def test_submit_blogger_support_message_persists_and_notifies_admin(monkeypatch):
+    """Test F: persist-then-notify happy path -- with
+    platform_admin_telegram_id set + a mocked send, a BloggerSupportMessage
+    row is committed AND the DM targets platform_admin_telegram_id with
+    text containing the blogger's channel_title/telegram_user_id and the
+    message."""
+    from app.db.models import BloggerSupportMessage
+    from app.services import support_service
+    from sqlalchemy import select
+
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", 1212640028)
+    blogger_telegram_id = 700001111
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="kxc-support-a")
+    send_mock = _mock_send_message(monkeypatch, message_id=90701)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_blogger_support_message(
+            session,
+            _bot(),
+            blogger_telegram_id=blogger_telegram_id,
+            message_text="Не приходит уведомление о новой оплате",
+        )
+
+    assert support_msg.id is not None
+    assert support_msg.message_text == "Не приходит уведомление о новой оплате"
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(BloggerSupportMessage).where(BloggerSupportMessage.id == support_msg.id)
+        )
+        row = result.scalar_one()
+        assert row.blogger_id is not None
+        assert row.message_text == "Не приходит уведомление о новой оплате"
+
+    send_mock.assert_awaited_once()
+    args, kwargs = send_mock.call_args
+    target = args[0] if args else kwargs.get("chat_id")
+    assert target == 1212640028
+    sent_text = args[1] if len(args) > 1 else kwargs.get("text")
+    assert "Канал kxc-support-a" in sent_text
+    assert str(blogger_telegram_id) in sent_text
+    assert "Не приходит уведомление о новой оплате" in sent_text
+
+
+@pytest.mark.asyncio
+async def test_submit_blogger_support_message_none_admin_guard_still_persists(monkeypatch):
+    """Test G: platform_admin_telegram_id is None guard -- the row is still
+    persisted and the function returns normally without crashing and
+    without attempting a send."""
+    from app.db.models import BloggerSupportMessage
+    from app.services import support_service
+    from sqlalchemy import select
+
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", None)
+    blogger_telegram_id = 700002222
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="kxc-support-b")
+    send_mock = _mock_send_message(monkeypatch, message_id=90801)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_blogger_support_message(
+            session,
+            _bot(),
+            blogger_telegram_id=blogger_telegram_id,
+            message_text="Проверка без администратора",
+        )
+
+    assert support_msg.id is not None
+    send_mock.assert_not_awaited()
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(BloggerSupportMessage).where(BloggerSupportMessage.id == support_msg.id)
+        )
+        row = result.scalar_one()
+        assert row.message_text == "Проверка без администратора"
+
+
+@pytest.mark.asyncio
+async def test_submit_blogger_support_message_unknown_blogger_raises(monkeypatch):
+    """Test H: blogger resolution -- an unknown blogger_telegram_id raises
+    NoTargetBloggerError (-> 404 at the endpoint), and no DM is attempted."""
+    from app.services import support_service
+
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", 1212640028)
+    send_mock = _mock_send_message(monkeypatch, message_id=90901)
+
+    async with async_session_maker() as session:
+        with pytest.raises(support_service.NoTargetBloggerError):
+            await support_service.submit_blogger_support_message(
+                session,
+                _bot(),
+                blogger_telegram_id=999999999999,
+                message_text="Кто я?",
+            )
+
+    send_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_post_blogger_support_route_returns_200_and_404(client, valid_init_data, monkeypatch):
+    """Test H (HTTP level): POST /api/blogger/support returns 200 for an
+    authenticated, existing blogger, and 404 when auth resolves to a
+    telegram_user_id with no Blogger row (mirrors the subscriber route's
+    NoTargetBloggerError -> 404 mapping) -- get_current_blogger itself
+    never checks the DB (deps.py), so this 404 can only come from
+    support_service's blogger resolution."""
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", 1212640028)
+    _mock_send_message(monkeypatch, message_id=91001)
+
+    blogger_telegram_id = 700003333
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="kxc-support-c")
+    init_data = valid_init_data(user_id=blogger_telegram_id)
+
+    response = await client.post(
+        "/api/blogger/support",
+        headers={"X-Telegram-Init-Data": init_data},
+        json={"message_text": "Помогите разобраться с выплатой"},
+    )
+    assert response.status_code == 200
+    assert response.json()["sent"] is True
+
+    unknown_init_data = valid_init_data(user_id=700003334)
+    not_found_response = await client.post(
+        "/api/blogger/support",
+        headers={"X-Telegram-Init-Data": unknown_init_data},
+        json={"message_text": "Кто я?"},
+    )
+    assert not_found_response.status_code == 404

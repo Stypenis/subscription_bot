@@ -285,6 +285,18 @@ class SupportMessageOut(BaseModel):
     sent: bool
 
 
+class BloggerSupportMessageIn(BaseModel):
+    """POST /api/blogger/support body (quick task 260721-kxc).
+
+    Mirrors SupportMessageIn's max_length=500 bound (same server-side
+    source of truth the frontend's #support-input maxlength="500" mirrors,
+    never replaces) -- this is the blogger -> platform-admin one-way
+    counterpart, no blogger_slug (the caller IS the blogger, resolved via
+    auth.telegram_user_id)."""
+
+    message_text: str = Field(max_length=500)
+
+
 class DashboardOut(BaseModel):
     """GET /api/blogger/dashboard response (DASH-01..04, D-01, Phase 4 Plan
     01). revenue/confirmed_count are computed from the caller's own

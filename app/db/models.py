@@ -407,3 +407,28 @@ class SupportMessage(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class BloggerSupportMessage(Base):
+    """One-way blogger -> platform-admin support message (quick task
+    260721-kxc). Deliberately NOT a reuse of SupportMessage above: this has
+    no reply-relay concept (no forwarded_message_id, no replied_at, no
+    subscriber_id) because the recipient is the platform admin
+    (settings.platform_admin_telegram_id), not a Blogger row that a
+    Telegram-native reply could be matched back against. The row is
+    persisted BEFORE the best-effort DM to the admin is attempted
+    (app/services/support_service.py::submit_blogger_support_message), so a
+    Telegram send failure never loses the message. Never read back for a
+    reply -- this is a write-once log, not an inbox.
+    """
+
+    __tablename__ = "blogger_support_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    blogger_id: Mapped[int] = mapped_column(
+        ForeignKey("bloggers.id"), nullable=False, index=True
+    )
+    message_text: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
