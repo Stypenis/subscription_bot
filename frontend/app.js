@@ -125,6 +125,7 @@
   var innError = document.getElementById("inn-error");
   var attestedCheckbox = document.getElementById("attested-checkbox");
   var paymentLinkInput = document.getElementById("payment-link-input");
+  var recipientNameInput = document.getElementById("recipient-name-input");
   var publishButton = document.getElementById("publish-button");
 
   var publishedSection = document.getElementById("published-section");
@@ -163,6 +164,7 @@
   var settingsAttestedCheckbox = document.getElementById("settings-attested-checkbox");
   var settingsPaymentLinkInput = document.getElementById("settings-payment-link-input");
   var settingsPaymentLinkWarning = document.getElementById("settings-payment-link-warning");
+  var settingsRecipientNameInput = document.getElementById("settings-recipient-name-input");
   var settingsComplianceSave = document.getElementById("settings-compliance-save");
   var settingsPaymentRow = document.getElementById("settings-payment-row");
   var settingsProfilePreviewRow = document.getElementById("settings-profile-preview-row");
@@ -418,6 +420,7 @@
         settingsInnInput.value = lastSettings.inn || "";
         settingsAttestedCheckbox.checked = !!lastSettings.attested;
         settingsPaymentLinkInput.value = lastSettings.payment_link || "";
+        settingsRecipientNameInput.value = lastSettings.recipient_full_name || "";
         updatePaymentLinkWarning();
       }
     } else if (name === "offer") {
@@ -825,6 +828,7 @@
           inn: innInput.value.trim(),
           attested: attestedCheckbox.checked,
           payment_link: paymentLinkInput.value.trim(),
+          recipient_full_name: recipientNameInput.value.trim(),
         }),
       })
         .then(function (response) {
@@ -1170,6 +1174,7 @@
           inn: settingsInnInput.value.trim(),
           attested: settingsAttestedCheckbox.checked,
           payment_link: settingsPaymentLinkInput.value.trim(),
+          recipient_full_name: settingsRecipientNameInput.value.trim(),
         }),
       })
         .then(function (response) {
