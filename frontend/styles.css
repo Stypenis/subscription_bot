@@ -960,6 +960,21 @@ html, body {
   margin-bottom: 0;
 }
 
+/* Payment screen spacing — scoped to #payment-content only (quick-260721-klp).
+   Does NOT touch the shared .channel-list / .link-card / .cta-button /
+   .instruction-list base rules (reused on other screens). */
+
+/* Problem 1: separate the Сумма channel-list from the Ссылка-на-оплату card
+   (base .channel-list has margin:0 and base .link-card has no margin-top → 0px). */
+#payment-content #payment-link-card {
+  margin-top: var(--space-sm);   /* 8px — was 0 */
+}
+
+/* Problem 2: tighten the stacked blocks so the screen reads as a denser group. */
+#payment-content .cta-button {
+  margin-top: var(--space-md);   /* 16px — was 24px (base --space-lg) */
+}
+
 /* Subscriber Screen 3 — Access & Review status, Provisional variant
    (PAY-04, 02-UI-SPEC.md Color: Warning, first use this phase). Reuses
    .success-hero (Screen 4's green checkmark hero) as its container. */
