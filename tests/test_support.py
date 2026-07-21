@@ -43,6 +43,25 @@ from everything above:
   without attempting a send.
 - Test H (blogger resolution): an unknown blogger_telegram_id raises
   NoTargetBloggerError (-> 404 at POST /api/blogger/support).
+
+Quick task 260721-lsr adds a blogger<->admin reply-relay one level up the
+chain from the subscriber<->blogger relay above (mirrors the SHAPE, not
+line-for-line), plus threads the blogger's Telegram @username into the
+forwarded admin DM:
+- get_blogger_support_message_by_forwarded_id: known/unknown lookup.
+- submit_blogger_support_message now stamps forwarded_message_id from the
+  admin forward DM's message_id, and the forwarded text includes
+  @{username} when known, never the literal "@None" when absent.
+- on_blogger_support_reply: the admin's native reply relays "Ответ от
+  поддержки: {reply_text}" to the blogger's own chat and stamps
+  replied_at; no-ops when the replier isn't platform_admin_telegram_id or
+  the reply targets an untracked forwarded_message_id.
+- Router/filter disambiguation regression: on_support_reply (the ONLY
+  aiogram-registered F.reply_to_message handler) must actually delegate to
+  on_blogger_support_reply on a subscriber-lookup miss, not silently
+  shadow it -- covered by a reply matching neither table (clean no-op) and
+  a reply matching ONLY the blogger table, relayed correctly through
+  on_support_reply's own delegation path.
 """
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
@@ -529,3 +548,298 @@ async def test_post_blogger_support_route_returns_200_and_404(client, valid_init
         json={"message_text": "Кто я?"},
     )
     assert not_found_response.status_code == 404
+
+
+# --- Quick task 260721-lsr: blogger <-> admin reply-relay + @username -----
+#
+# Adds the SAME one-shot request/response relay one level up the chain from
+# the subscriber<->blogger relay above (D-04): the platform admin's native
+# reply to a forwarded blogger support message relays to that blogger's own
+# chat. Covers: the new lookup, forwarded_message_id capture on the blogger
+# side, the None-safe @username template, the admin-reply relay happy path
+# + both no-op branches, and -- critically -- that on_support_reply's
+# restructure actually delegates to on_blogger_support_reply rather than
+# silently shadowing it (the ROUTER / FILTER DISAMBIGUATION risk called out
+# in 260721-lsr-PLAN.md).
+
+
+@pytest.mark.asyncio
+async def test_get_blogger_support_message_by_forwarded_id_known_and_unknown(monkeypatch):
+    """get_blogger_support_message_by_forwarded_id resolves a known
+    forwarded_message_id (with its blogger relationship eager-loaded) and
+    returns None for an unknown one."""
+    from app.services import support_service
+
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", 1212640101)
+    blogger_telegram_id = 700004001
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="lsr-support-a")
+    _mock_send_message(monkeypatch, message_id=91101)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_blogger_support_message(
+            session,
+            _bot(),
+            blogger_telegram_id=blogger_telegram_id,
+            message_text="Не работает ссылка на оплату",
+        )
+
+    async with async_session_maker() as session:
+        found = await support_service.get_blogger_support_message_by_forwarded_id(
+            session, support_msg.forwarded_message_id
+        )
+        assert found is not None
+        assert found.id == support_msg.id
+        assert found.blogger.telegram_user_id == blogger_telegram_id
+
+        missing = await support_service.get_blogger_support_message_by_forwarded_id(
+            session, 999999999
+        )
+        assert missing is None
+
+
+@pytest.mark.asyncio
+async def test_submit_blogger_support_message_stamps_forwarded_message_id(monkeypatch):
+    """submit_blogger_support_message now captures the admin forward DM's
+    message_id into forwarded_message_id (mirrors submit_support_message's
+    forwarded_message_id == 90101 assertion style), so the reply-relay can
+    look the row back up."""
+    from app.db.models import BloggerSupportMessage
+    from app.services import support_service
+    from sqlalchemy import select
+
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", 1212640102)
+    blogger_telegram_id = 700004002
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="lsr-support-b")
+    _mock_send_message(monkeypatch, message_id=91201)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_blogger_support_message(
+            session,
+            _bot(),
+            blogger_telegram_id=blogger_telegram_id,
+            message_text="Проблема с выплатой",
+        )
+
+    assert support_msg.forwarded_message_id == 91201
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(BloggerSupportMessage).where(BloggerSupportMessage.id == support_msg.id)
+        )
+        row = result.scalar_one()
+        assert row.forwarded_message_id == 91201
+
+
+@pytest.mark.asyncio
+async def test_submit_blogger_support_message_username_conditional_template(monkeypatch):
+    """The forwarded admin DM includes @{username} when known, and never
+    emits the literal "@None" when the blogger has no Telegram username --
+    the identifier still contains telegram_user_id= either way."""
+    from app.services import support_service
+
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", 1212640103)
+
+    with_username_id = 700004003
+    await _seed_blogger(telegram_user_id=with_username_id, slug="lsr-support-c")
+    send_mock = _mock_send_message(monkeypatch, message_id=91301)
+
+    async with async_session_maker() as session:
+        await support_service.submit_blogger_support_message(
+            session,
+            _bot(),
+            blogger_telegram_id=with_username_id,
+            message_text="Вопрос про доступ",
+            username="somehandle",
+        )
+    args, kwargs = send_mock.call_args
+    sent_text = args[1] if len(args) > 1 else kwargs.get("text")
+    assert "@somehandle" in sent_text
+    assert f"telegram_user_id={with_username_id}" in sent_text
+
+    without_username_id = 700004004
+    await _seed_blogger(telegram_user_id=without_username_id, slug="lsr-support-d")
+    send_mock2 = _mock_send_message(monkeypatch, message_id=91302)
+
+    async with async_session_maker() as session:
+        await support_service.submit_blogger_support_message(
+            session,
+            _bot(),
+            blogger_telegram_id=without_username_id,
+            message_text="Вопрос без username",
+            username=None,
+        )
+    args2, kwargs2 = send_mock2.call_args
+    sent_text2 = args2[1] if len(args2) > 1 else kwargs2.get("text")
+    assert "@None" not in sent_text2
+    assert f"telegram_user_id={without_username_id}" in sent_text2
+
+
+@pytest.mark.asyncio
+async def test_on_blogger_support_reply_relays_to_blogger_and_stamps(monkeypatch):
+    """The platform admin's native reply to a forwarded blogger support
+    message relays "Ответ от поддержки: {reply_text}" to that blogger's own
+    chat and stamps replied_at."""
+    from app.db.models import BloggerSupportMessage
+    from app.bot.handlers import on_blogger_support_reply
+    from app.services import support_service
+    from sqlalchemy import select
+
+    admin_telegram_id = 1212640104
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", admin_telegram_id)
+    blogger_telegram_id = 700004005
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="lsr-support-e")
+    forward_mock = _mock_send_message(monkeypatch, message_id=91401)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_blogger_support_message(
+            session,
+            _bot(),
+            blogger_telegram_id=blogger_telegram_id,
+            message_text="Не приходят уведомления",
+        )
+    forwarded_message_id = support_msg.forwarded_message_id
+    forward_mock.reset_mock()
+
+    reply = _reply_message(
+        reply_to_message_id=forwarded_message_id,
+        from_user_id=admin_telegram_id,
+        text="Уже разбираемся, подождите",
+    )
+    await on_blogger_support_reply(reply, _bot())
+
+    forward_mock.assert_awaited_once()
+    args, kwargs = forward_mock.call_args
+    target = args[0] if args else kwargs.get("chat_id")
+    assert target == blogger_telegram_id
+    sent_text = args[1] if len(args) > 1 else kwargs.get("text")
+    assert sent_text == "Ответ от поддержки: Уже разбираемся, подождите"
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(BloggerSupportMessage).where(BloggerSupportMessage.id == support_msg.id)
+        )
+        row = result.scalar_one()
+        assert row.replied_at is not None
+
+
+@pytest.mark.asyncio
+async def test_on_blogger_support_reply_noop_when_not_admin(monkeypatch):
+    """No-op (a): a reply from a user who is NOT platform_admin_telegram_id
+    is a silent no-op, even if it targets a genuinely tracked
+    forwarded_message_id -- the admin-identity gate is checked before any
+    DB lookup."""
+    from app.bot.handlers import on_blogger_support_reply
+    from app.services import support_service
+
+    admin_telegram_id = 1212640105
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", admin_telegram_id)
+    blogger_telegram_id = 700004006
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="lsr-support-f")
+    forward_mock = _mock_send_message(monkeypatch, message_id=91501)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_blogger_support_message(
+            session,
+            _bot(),
+            blogger_telegram_id=blogger_telegram_id,
+            message_text="Вопрос",
+        )
+    forward_mock.reset_mock()
+
+    impostor_telegram_id = 700004000
+    reply = _reply_message(
+        reply_to_message_id=support_msg.forwarded_message_id,
+        from_user_id=impostor_telegram_id,
+        text="Я не админ",
+    )
+    await on_blogger_support_reply(reply, _bot())
+    forward_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_on_blogger_support_reply_noop_when_untracked(monkeypatch):
+    """No-op (b): the admin replying to an untracked
+    reply_to_message.message_id is a silent no-op."""
+    from app.bot.handlers import on_blogger_support_reply
+
+    admin_telegram_id = 1212640106
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", admin_telegram_id)
+    forward_mock = _mock_send_message(monkeypatch, message_id=91601)
+    forward_mock.reset_mock()
+
+    reply = _reply_message(
+        reply_to_message_id=999999998,
+        from_user_id=admin_telegram_id,
+        text="Кто это?",
+    )
+    await on_blogger_support_reply(reply, _bot())
+    forward_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_on_support_reply_delegates_to_blogger_relay_no_shadowing(monkeypatch):
+    """Proves the router/filter disambiguation fix actually works --
+    on_support_reply (the ONLY aiogram-registered handler) must NOT shadow
+    the blogger-support relay. (a) a reply matching NEITHER a subscriber
+    SupportMessage NOR a BloggerSupportMessage is a clean no-op. (b) a
+    reply matching ONLY the blogger table still relays correctly THROUGH
+    on_support_reply itself (not called directly on
+    on_blogger_support_reply), proving the delegation path is actually
+    exercised rather than a second aiogram-registered handler that would
+    be silently shadowed."""
+    from app.db.models import BloggerSupportMessage
+    from app.bot.handlers import on_support_reply
+    from app.services import support_service
+    from sqlalchemy import select
+
+    admin_telegram_id = 1212640107
+    monkeypatch.setattr(settings, "platform_admin_telegram_id", admin_telegram_id)
+    blogger_telegram_id = 700004007
+    await _seed_blogger(telegram_user_id=blogger_telegram_id, slug="lsr-support-g")
+    forward_mock = _mock_send_message(monkeypatch, message_id=91701)
+
+    async with async_session_maker() as session:
+        support_msg = await support_service.submit_blogger_support_message(
+            session,
+            _bot(),
+            blogger_telegram_id=blogger_telegram_id,
+            message_text="Проблема с доступом",
+        )
+    forwarded_message_id = support_msg.forwarded_message_id
+    forward_mock.reset_mock()
+
+    # (a) matches NEITHER table -- must no-op cleanly through on_support_reply.
+    unmatched_reply = _reply_message(
+        reply_to_message_id=999999997,
+        from_user_id=admin_telegram_id,
+        text="Кто это?",
+    )
+    await on_support_reply(unmatched_reply, _bot())
+    forward_mock.assert_not_awaited()
+
+    # (b) matches ONLY the blogger table -- on_support_reply's own
+    # subscriber lookup misses (no SupportMessage exists with this
+    # forwarded_message_id at all, and admin_telegram_id is not any
+    # blogger's telegram_user_id), so it must fall out of its session
+    # block and delegate to on_blogger_support_reply rather than silently
+    # swallowing the reply.
+    blogger_only_reply = _reply_message(
+        reply_to_message_id=forwarded_message_id,
+        from_user_id=admin_telegram_id,
+        text="Проверьте настройки канала",
+    )
+    await on_support_reply(blogger_only_reply, _bot())
+
+    forward_mock.assert_awaited_once()
+    args, kwargs = forward_mock.call_args
+    target = args[0] if args else kwargs.get("chat_id")
+    assert target == blogger_telegram_id
+    sent_text = args[1] if len(args) > 1 else kwargs.get("text")
+    assert sent_text == "Ответ от поддержки: Проверьте настройки канала"
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(BloggerSupportMessage).where(BloggerSupportMessage.id == support_msg.id)
+        )
+        row = result.scalar_one()
+        assert row.replied_at is not None

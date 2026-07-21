@@ -410,16 +410,22 @@ class SupportMessage(Base):
 
 
 class BloggerSupportMessage(Base):
-    """One-way blogger -> platform-admin support message (quick task
-    260721-kxc). Deliberately NOT a reuse of SupportMessage above: this has
-    no reply-relay concept (no forwarded_message_id, no replied_at, no
-    subscriber_id) because the recipient is the platform admin
-    (settings.platform_admin_telegram_id), not a Blogger row that a
-    Telegram-native reply could be matched back against. The row is
-    persisted BEFORE the best-effort DM to the admin is attempted
+    """Blogger -> platform-admin support message (quick task 260721-kxc),
+    now part of a one-shot reply-relay one level up the chain from
+    SupportMessage above (quick task 260721-lsr): the platform admin's
+    Telegram-native reply to the forwarded DM is matched back via
+    forwarded_message_id and relayed to the blogger's own chat with the
+    bot, then replied_at is stamped (see
+    app/bot/handlers.py::on_blogger_support_reply). Still NOT a reuse of
+    SupportMessage's shape -- there is still no subscriber_id, because the
+    recipient of the original forward is the platform admin
+    (settings.platform_admin_telegram_id), identified by config rather than
+    a Blogger row. The row is persisted BEFORE the best-effort DM to the
+    admin is attempted
     (app/services/support_service.py::submit_blogger_support_message), so a
-    Telegram send failure never loses the message. Never read back for a
-    reply -- this is a write-once log, not an inbox.
+    Telegram send failure never loses the message. This is a one-shot
+    relay, not a continuous thread -- a blogger's follow-up is a new Mini
+    App submission, not a reply chained onto this row.
     """
 
     __tablename__ = "blogger_support_messages"
@@ -428,7 +434,12 @@ class BloggerSupportMessage(Base):
     blogger_id: Mapped[int] = mapped_column(
         ForeignKey("bloggers.id"), nullable=False, index=True
     )
+    blogger: Mapped["Blogger"] = relationship("Blogger", lazy="selectin", viewonly=True)
     message_text: Mapped[str] = mapped_column(String, nullable=False)
+    forwarded_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    replied_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

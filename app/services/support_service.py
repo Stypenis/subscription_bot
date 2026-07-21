@@ -41,17 +41,22 @@ RATE_LIMIT_MESSAGE_TEMPLATE = (
     "поддержку."
 )
 
-# Quick task 260721-kxc: blogger -> platform-admin one-way support DM.
-# Mirrors billing_service.COMMISSION_REVIEW_TEXT_TEMPLATE's precedent of
+# Quick task 260721-kxc: blogger -> platform-admin support DM. Mirrors
+# billing_service.COMMISSION_REVIEW_TEXT_TEMPLATE's precedent of
 # identifying the blogger by channel_title (this MVP's Blogger model stores
-# no Telegram username) PLUS the raw telegram_user_id, since channel_title
-# can be null/generic and the admin needs a concrete way to reach the
-# blogger back (follow-up happens directly in Telegram, there is no
-# reply-relay for this path).
+# no Telegram username on the row itself) PLUS the raw telegram_user_id,
+# since channel_title can be null/generic and the admin needs a concrete
+# way to reach the blogger back. Quick task 260721-lsr adds an ONE-SHOT
+# reply-relay (see get_blogger_support_message_by_forwarded_id /
+# app/bot/handlers.py::on_blogger_support_reply) and threads the blogger's
+# Telegram @username (from Mini App initData, when present) into the
+# {identifier} segment -- see _blogger_support_identifier below for the
+# None-safe composition (never emits the literal "@None").
 BLOGGER_SUPPORT_DM_TEMPLATE = (
     "Сообщение в поддержку от блогера {channel_name} "
-    "(telegram_user_id={blogger_telegram_id}):\n\n{message_text}"
+    "({identifier}):\n\n{message_text}"
 )
+BLOGGER_SUPPORT_REPLY_TEMPLATE = "Ответ от поддержки: {reply_text}"
 
 
 class SupportRateLimitedError(Exception):
@@ -97,6 +102,16 @@ def _blogger_display_name(blogger: Blogger | None) -> str:
     if blogger is None or not blogger.channel_title:
         return "канал"
     return blogger.channel_title
+
+
+def _blogger_support_identifier(blogger_telegram_id: int, username: str | None) -> str:
+    """None-safe composition of the BLOGGER_SUPPORT_DM_TEMPLATE identifier
+    segment (260721-lsr). Never emits the literal "@None" -- when username
+    is absent, falls back to the original telegram_user_id-only wording
+    unchanged."""
+    if username:
+        return f"@{username}, telegram_user_id={blogger_telegram_id}"
+    return f"telegram_user_id={blogger_telegram_id}"
 
 
 async def _most_recent_support_message(
@@ -205,20 +220,27 @@ async def submit_blogger_support_message(
     *,
     blogger_telegram_id: int,
     message_text: str,
+    username: str | None = None,
 ) -> BloggerSupportMessage:
-    """Quick task 260721-kxc: one-way blogger -> platform-admin support
-    message. NO rate limit (admin-directed, far lower volume than the
+    """Quick task 260721-kxc: blogger -> platform-admin support message. NO
+    rate limit (admin-directed, far lower volume than the
     subscriber->blogger spam risk SUPPORT_RATE_LIMIT_WINDOW guards against
-    -- do not add one here) and NO reply-relay (the admin follows up with
-    the blogger directly in Telegram, there is nothing to match a reply
-    back to).
+    -- do not add one here).
 
     Persist-then-notify (mirrors submit_support_message /
     billing_service.submit_commission_receipt): the BloggerSupportMessage
     row is committed FIRST, then the best-effort DM to
     settings.platform_admin_telegram_id is attempted -- so a Telegram send
     failure, or platform_admin_telegram_id simply not being configured,
-    never loses the message."""
+    never loses the message.
+
+    260721-lsr: captures the forward DM's message_id as
+    forwarded_message_id (mirrors submit_support_message's own capture at
+    lines above) so app/bot/handlers.py::on_blogger_support_reply can match
+    the admin's native reply back to this exact row -- a one-shot relay,
+    not a continuous thread. Also threads the blogger's Telegram @username
+    (when known, from Mini App initData) into the forwarded text via
+    _blogger_support_identifier, None-safe."""
     blogger = await _resolve_blogger_by_telegram_id(session, blogger_telegram_id)
     if blogger is None:
         raise NoTargetBloggerError()
@@ -234,11 +256,42 @@ async def submit_blogger_support_message(
     if settings.platform_admin_telegram_id is not None:
         text = BLOGGER_SUPPORT_DM_TEMPLATE.format(
             channel_name=_blogger_display_name(blogger),
-            blogger_telegram_id=blogger.telegram_user_id,
+            identifier=_blogger_support_identifier(blogger.telegram_user_id, username),
             message_text=message_text,
         )
-        await subscription_service._send_with_retry_once(
+        sent = await subscription_service._send_with_retry_once(
             bot, settings.platform_admin_telegram_id, text
         )
+        if sent is not None:
+            support_msg.forwarded_message_id = sent.message_id
+            session.add(support_msg)
+            await session.commit()
+            await session.refresh(support_msg)
 
     return support_msg
+
+
+async def get_blogger_support_message_by_forwarded_id(
+    session: AsyncSession, forwarded_message_id: int
+) -> BloggerSupportMessage | None:
+    """260721-lsr: resolves a BloggerSupportMessage row (with its owning
+    Blogger already eager-loaded via the `blogger` relationship,
+    lazy="selectin") by the forward DM's message_id, so
+    app/bot/handlers.py::on_blogger_support_reply can relay the platform
+    admin's native reply back to that exact blogger's chat.
+
+    Unlike get_by_forwarded_message_id above, this deliberately does NOT
+    JOIN/scope by a replying blogger's telegram_user_id -- there is no
+    "replying blogger" here, only a single platform admin. The caller
+    enforces the equivalent ownership check by comparing
+    message.from_user.id == settings.platform_admin_telegram_id before
+    ever calling this function, which is a strictly stronger gate (a
+    single config-controlled identity) than the subscriber path's
+    per-blogger JOIN scoping, so the simpler unscoped lookup here is
+    intentional, not an oversight."""
+    result = await session.execute(
+        select(BloggerSupportMessage)
+        .where(BloggerSupportMessage.forwarded_message_id == forwarded_message_id)
+        .order_by(BloggerSupportMessage.created_at.desc())
+    )
+    return result.scalars().first()

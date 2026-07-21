@@ -395,26 +395,78 @@ async def on_support_reply(message: Message, bot) -> None:
     the wrong subscriber). Otherwise relays the reply text to the original
     subscriber and stamps replied_at. This path is never subject to
     support_service's subscriber rate limit (D-05) -- it doesn't call
-    submit_support_message at all."""
+    submit_support_message at all.
+
+    260721-lsr: this is the ONLY aiogram-registered F.reply_to_message
+    handler (see the ROUTER / FILTER DISAMBIGUATION section of
+    260721-lsr-PLAN.md for why a second registered handler would be
+    silently shadowed). It CLAIMS the message only on a positive subscriber
+    match; on any miss (no tracked SupportMessage, or ownership mismatch)
+    it falls out of this session block and delegates to
+    on_blogger_support_reply, which does the equivalent lookup/relay one
+    level up the chain (admin -> blogger) without ever being separately
+    registered with aiogram."""
     async with async_session_maker() as session:
         support_msg = await support_service.get_by_forwarded_message_id(
             session, message.reply_to_message.message_id, message.from_user.id
         )
-        if support_msg is None or support_msg.blogger.telegram_user_id != message.from_user.id:
+        if support_msg is not None and support_msg.blogger.telegram_user_id == message.from_user.id:
+            reply_text = message.text or message.caption
+            if reply_text is None:
+                return
+
+            blogger_name = _blogger_display_name(support_msg.blogger)
+            text = support_service.REPLY_RELAY_TEMPLATE.format(
+                blogger_name=blogger_name, reply_text=reply_text
+            )
+            await bot.send_message(support_msg.subscriber.telegram_user_id, text)
+
+            support_msg.replied_at = datetime.now(timezone.utc)
+            session.add(support_msg)
+            await session.commit()
+            return
+
+    await on_blogger_support_reply(message, bot)
+
+
+async def on_blogger_support_reply(message: Message, bot) -> None:
+    """260721-lsr: the blogger<->admin reply-relay, one level up the chain
+    from on_support_reply above. Delegated to by on_support_reply on a
+    subscriber-lookup miss -- deliberately NOT decorated / NOT registered
+    with aiogram (a second independently-registered F.reply_to_message
+    handler would be silently shadowed whenever on_support_reply's own
+    lookup misses and returns early, since aiogram treats an early `return`
+    as handled, not UNHANDLED; see the ROUTER / FILTER DISAMBIGUATION
+    section of 260721-lsr-PLAN.md, verified against the installed aiogram
+    3.29.1 source). Own-session-per-event, mirroring on_support_reply's
+    convention.
+
+    Guard order: cheap admin-identity check first (no DB query) -- only
+    settings.platform_admin_telegram_id may trigger this relay, a strictly
+    stronger gate than the subscriber path's per-blogger JOIN scoping, per
+    the merged-identity safety note in 260721-lsr-PLAN.md. Then the
+    forwarded_message_id lookup; then a reply_text presence check. Any miss
+    is a silent no-op -- mirrors on_support_reply's ownership-recheck
+    discipline, never leaks a relay to the wrong recipient."""
+    if message.from_user.id != settings.platform_admin_telegram_id:
+        return
+
+    async with async_session_maker() as session:
+        blogger_support_msg = await support_service.get_blogger_support_message_by_forwarded_id(
+            session, message.reply_to_message.message_id
+        )
+        if blogger_support_msg is None:
             return
 
         reply_text = message.text or message.caption
         if reply_text is None:
             return
 
-        blogger_name = _blogger_display_name(support_msg.blogger)
-        text = support_service.REPLY_RELAY_TEMPLATE.format(
-            blogger_name=blogger_name, reply_text=reply_text
-        )
-        await bot.send_message(support_msg.subscriber.telegram_user_id, text)
+        text = support_service.BLOGGER_SUPPORT_REPLY_TEMPLATE.format(reply_text=reply_text)
+        await bot.send_message(blogger_support_msg.blogger.telegram_user_id, text)
 
-        support_msg.replied_at = datetime.now(timezone.utc)
-        session.add(support_msg)
+        blogger_support_msg.replied_at = datetime.now(timezone.utc)
+        session.add(blogger_support_msg)
         await session.commit()
 
 

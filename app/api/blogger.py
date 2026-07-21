@@ -391,6 +391,7 @@ async def post_blogger_support_message(
             bot,
             blogger_telegram_id=auth.telegram_user_id,
             message_text=payload.message_text,
+            username=auth.username,
         )
     except support_service.NoTargetBloggerError as exc:
         raise HTTPException(
