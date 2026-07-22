@@ -2742,13 +2742,41 @@
 
     // Quick task 260722-6z0: custom page background -- falls back to the
     // default page background when unset.
+    //
+    // quick-260722-pe9: #offer-section is still display:none (class="hidden")
+    // at this point in the call order -- paintOfferIdentity() always runs
+    // BEFORE showScreen() reveals the section (see loadSubscriberState()
+    // below). Assigning a network `url(...)` background-image while the
+    // element is display:none defers the browser's subresource fetch, and
+    // Telegram's in-app WKWebView does not reliably trigger that deferred
+    // fetch/repaint once the element becomes visible afterward -- so the
+    // background silently never appeared. Every OTHER image in this app
+    // (channel photos, Settings' background preview) uses a base64 data:
+    // URI and has no such fetch to defer, which is why only this one was
+    // affected. Fix: preload via `new Image()` -- decoding is independent
+    // of DOM visibility -- and only assign the style/class on a confirmed
+    // load, so the paint always happens against real, ready-to-display
+    // image bytes regardless of when #offer-section becomes visible.
     if (offerSection) {
-      if (data.background_url) {
-        offerSection.style.backgroundImage = 'url("' + data.background_url + '")';
-        offerSection.classList.add("offer-section--has-bg");
-      } else {
-        offerSection.style.backgroundImage = "";
-        offerSection.classList.remove("offer-section--has-bg");
+      var bgUrl = data.background_url;
+      offerSection.style.backgroundImage = "";
+      offerSection.classList.remove("offer-section--has-bg");
+      if (bgUrl) {
+        var bgProbe = new Image();
+        bgProbe.onload = function () {
+          // Guard against a stale/late load resolving after the state was
+          // re-painted (e.g. background changed/cleared) or the URL no
+          // longer matches the current state.
+          if (lastSubscriberState && lastSubscriberState.background_url === bgUrl) {
+            offerSection.style.backgroundImage = 'url("' + bgUrl + '")';
+            offerSection.classList.add("offer-section--has-bg");
+          }
+        };
+        bgProbe.onerror = function () {
+          // Leave the default background -- do not add the has-bg class,
+          // do not throw.
+        };
+        bgProbe.src = bgUrl;
       }
     }
   }
