@@ -165,6 +165,35 @@
     <!-- Screen 5 — Settings / cabinet (PRICE-01). Reuses the prototype's
          "Категория 1.5" settings list (Цена, О себе, Ссылка на страницу). -->
     <section id="settings-section" class="hidden">
+      <section id="setup-checklist" class="setup-checklist hidden" aria-label="Настройка профиля">
+        <div class="setup-checklist__head">
+          <span class="setup-checklist__title">Настройте профиль</span>
+          <span id="setup-checklist-progress" class="setup-checklist__progress">0 из 4</span>
+        </div>
+        <ul class="setup-checklist__steps" role="list">
+          <li class="setup-step" data-step="price" role="button" tabindex="0">
+            <span class="setup-step__icon setup-step__icon--price" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6" fill="var(--color-tile-price-bg)"/></svg></span>
+            <span class="setup-step__label">Укажите цену подписки</span>
+            <span class="setup-step__check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"/></svg></span>
+          </li>
+          <li class="setup-step" data-step="about" role="button" tabindex="0">
+            <span class="setup-step__icon setup-step__icon--about" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg></span>
+            <span class="setup-step__label">Расскажите о себе</span>
+            <span class="setup-step__check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"/></svg></span>
+          </li>
+          <li class="setup-step" data-step="compliance" role="button" tabindex="0">
+            <span class="setup-step__icon setup-step__icon--compliance" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg></span>
+            <span class="setup-step__label">Подключите приём оплат</span>
+            <span class="setup-step__check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"/></svg></span>
+          </li>
+          <li class="setup-step" data-step="published" role="button" tabindex="0">
+            <span class="setup-step__icon setup-step__icon--published" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>
+            <span class="setup-step__label">Опубликуйте страницу</span>
+            <span class="setup-step__check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 13l4 4L19 7"/></svg></span>
+          </li>
+        </ul>
+      </section>
+
       <div id="compliance-banner" class="compliance-banner hidden" role="button" tabindex="0">
         <div class="compliance-banner__label">Приём оплат не подключён</div>
         <div class="compliance-banner__body">Заполните данные о самозанятости и ссылку на оплату, чтобы подписчики могли платить</div>

@@ -839,6 +839,127 @@ html, body {
   background: var(--color-tile-support-bg);
 }
 
+/* Tribute-inspired setup-checklist card (quick-260722-6of) -- sits above
+   #compliance-banner on Settings, shows setup progress across the 4 tracked
+   steps (price/about/compliance/published) and vanishes entirely once all
+   are done. Reuses .card-white's surface treatment (bg/radius/padding) so
+   it reads as one cohesive card, and the existing --color-tile-* tokens for
+   icon tiles -- no new color literals introduced, driven only by fields
+   already returned by GET /api/blogger/settings (see renderSetupChecklist
+   in app.js). */
+.setup-checklist {
+  background: var(--color-card);
+  border-radius: 14px;
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.setup-checklist__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-sm);
+}
+
+.setup-checklist__title {
+  font-size: var(--font-body-size);
+  font-weight: 600;
+}
+
+.setup-checklist__progress {
+  font-size: var(--font-label-size);
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.setup-checklist__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.setup-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  cursor: pointer;
+}
+
+.setup-step:active {
+  opacity: 0.6;
+}
+
+.setup-step__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--color-on-dark);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.setup-step__icon svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.setup-step__icon--price {
+  background: var(--color-tile-price-bg);
+}
+
+.setup-step__icon--about {
+  background: var(--color-tile-about-bg);
+}
+
+.setup-step__icon--compliance {
+  background: var(--color-tile-payment-bg);
+}
+
+.setup-step__icon--published {
+  background: var(--color-tile-dashboard-bg);
+}
+
+.setup-step__label {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-body-size);
+  font-weight: 400;
+}
+
+.setup-step__check {
+  display: none;
+  flex: none;
+  color: var(--color-success);
+}
+
+.setup-step__check svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+/* Done state -- dims the row and reveals the check; the row also loses its
+   tappable feel (default cursor, no press-state) since a completed step is
+   a no-op. */
+.setup-step--done {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.setup-step--done:active {
+  opacity: 0.5;
+}
+
+.setup-step--done .setup-step__check {
+  display: inline-flex;
+}
+
 /* Screen 5a — Price edit trust copy (PRICE-02) */
 .trust-copy {
   font-size: var(--font-label-size);
