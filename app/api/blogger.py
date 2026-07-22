@@ -11,7 +11,7 @@ from aiogram.exceptions import (
     TelegramForbiddenError,
     TelegramNotFound,
 )
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -300,6 +300,44 @@ async def update_compliance(
     return SettingsOut(**blogger_service.get_settings(blogger))
 
 
+@blogger_router.post("/background", response_model=SettingsOut)
+async def upload_background(
+    request: Request,
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SettingsOut:
+    """Quick task 260722-6z0: upload/replace the public offer page's custom
+    background image. Ownership resolved FIRST via _resolve_owned_blogger
+    (T-6z0-02, IDOR-safe -- mirrors change_price/update_compliance). Reads
+    the raw request body -- deliberately NOT python-multipart/UploadFile
+    (not a dependency of this project) -- mirroring media_channel_photo's
+    raw-bytes handling on the serve side."""
+    blogger = await _resolve_owned_blogger(session, auth)
+    file_bytes = await request.body()
+    content_type = request.headers.get("content-type")
+    try:
+        blogger = await blogger_service.set_background(
+            session, blogger, file_bytes=file_bytes, content_type=content_type
+        )
+    except blogger_service.InvalidBackgroundImageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+    return SettingsOut(**blogger_service.get_settings(blogger))
+
+
+@blogger_router.delete("/background", response_model=SettingsOut)
+async def remove_background(
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> SettingsOut:
+    """Quick task 260722-6z0: remove the custom background, reverting the
+    offer page to the default background."""
+    blogger = await _resolve_owned_blogger(session, auth)
+    blogger = await blogger_service.clear_background(session, blogger)
+    return SettingsOut(**blogger_service.get_settings(blogger))
+
+
 @blogger_router.get("/dashboard", response_model=DashboardOut)
 async def get_dashboard(
     period_start: datetime | None = None,
@@ -424,4 +462,26 @@ async def media_channel_photo(
     return Response(
         content=blogger.channel_photo,
         media_type=blogger.channel_photo_content_type or "application/octet-stream",
+    )
+
+
+@media_router.get("/media/background/{slug}")
+async def media_background(
+    slug: str,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Quick task 260722-6z0: serve the stored page-background bytes,
+    PUBLICLY -- the offer page is already public-by-slug and a background
+    image is non-sensitive page decoration; a CSS url() fetch cannot carry
+    the X-Telegram-Init-Data header, so this endpoint MUST be unauthenticated
+    (T-6z0-03, accepted disposition). 404 when the slug doesn't resolve or
+    the blogger has no background set."""
+    result = await session.execute(select(Blogger).where(Blogger.slug == slug))
+    blogger = result.scalar_one_or_none()
+    if blogger is None or blogger.background_image is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Background not found")
+
+    return Response(
+        content=blogger.background_image,
+        media_type=blogger.background_image_content_type or "application/octet-stream",
     )

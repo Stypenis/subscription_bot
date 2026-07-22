@@ -116,6 +116,14 @@ class SettingsOut(BaseModel):
     can never set it itself -- it is always supplied by
     blogger_service.get_settings()'s dict, no default that could mask
     omission.
+
+    background_image_data_uri (quick task 260722-6z0) is the blogger's
+    current custom page-background image (if any), embedded as a base64
+    data: URI so the Settings edit screen can show it without a second
+    round-trip -- mirrors channel_photo_data_uri. Defaults to None so
+    PATCH /price and PATCH /compliance, which build this response from
+    get_settings()'s dict (which DOES include this key), keep working
+    unchanged.
     """
 
     about: str | None
@@ -132,6 +140,7 @@ class SettingsOut(BaseModel):
     channel_chat_id: int | None
     channel_bot_is_admin: bool = True
     channel_photo_data_uri: str | None = None
+    background_image_data_uri: str | None = None
     published: bool
 
 
@@ -147,6 +156,13 @@ class SubscriberStateOut(BaseModel):
     the blogger's real channel identity instead of a generic hero --
     populated from the already-resolved blogger row on every call so the
     client can paint them whenever the offer screen itself is shown.
+
+    background_url (quick task 260722-6z0) is a URL string pointing at the
+    public GET /media/background/{slug} serve endpoint, NOT base64 -- keeps
+    this hot, frequently-polled state response lightweight; the browser
+    fetches the image bytes itself via a CSS background-image url(). None
+    when the blogger has no background image set (offer page falls back to
+    the default background) or has no slug.
     """
 
     screen: str
@@ -155,6 +171,7 @@ class SubscriberStateOut(BaseModel):
     channel_title: str | None = None
     channel_photo_data_uri: str | None = None
     about: str | None = None
+    background_url: str | None = None
 
 
 class OfferStatusOut(BaseModel):

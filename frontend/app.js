@@ -176,6 +176,14 @@
   var settingsProfilePreviewRow = document.getElementById("settings-profile-preview-row");
   var settingsSupportRow = document.getElementById("settings-support-row");
 
+  // Quick task 260722-6z0: custom offer-page background upload sub-screen.
+  var settingsBackgroundRow = document.getElementById("settings-background-row");
+  var backgroundEditSection = document.getElementById("background-edit-section");
+  var settingsBackgroundPreview = document.getElementById("settings-background-preview");
+  var settingsBackgroundFile = document.getElementById("settings-background-file");
+  var settingsBackgroundUpload = document.getElementById("settings-background-upload");
+  var settingsBackgroundRemove = document.getElementById("settings-background-remove");
+
   var offerSection = document.getElementById("offer-section");
   var offerChannelPhoto = document.getElementById("offer-channel-photo");
   var offerChannelTitle = document.getElementById("offer-channel-title");
@@ -304,6 +312,8 @@
     priceEdit: { title: "Цена подписки", subtitle: "" },
     aboutEdit: { title: "О себе", subtitle: "" },
     settingsCompliance: { title: "Приём оплат", subtitle: "" },
+    // quick task 260722-6z0.
+    backgroundEdit: { title: "Фон страницы", subtitle: "" },
     offer: { title: "Оферта", subtitle: "" },
     offerFulltext: { title: "Оферта", subtitle: "Полный текст" },
     payment: { title: "Оплата и подтверждение", subtitle: "" },
@@ -353,6 +363,7 @@
     priceEditSection.classList.add("hidden");
     aboutEditSection.classList.add("hidden");
     settingsComplianceSection.classList.add("hidden");
+    backgroundEditSection.classList.add("hidden");
     offerSection.classList.add("hidden");
     offerFulltextSection.classList.add("hidden");
     paymentSection.classList.add("hidden");
@@ -429,6 +440,9 @@
         settingsRecipientNameInput.value = lastSettings.recipient_full_name || "";
         updatePaymentLinkWarning();
       }
+    } else if (name === "backgroundEdit") {
+      backgroundEditSection.classList.remove("hidden");
+      renderBackgroundPreview(lastSettings && lastSettings.background_image_data_uri);
     } else if (name === "offer") {
       offerSection.classList.remove("hidden");
     } else if (name === "offerFulltext") {
@@ -1115,6 +1129,123 @@
     settingsProfilePreviewRow.addEventListener("click", function () {
       hapticImpact("light");
       enterProfilePreview();
+    });
+  }
+
+  // --- Screen reached from "Фон страницы" -- background upload (quick task
+  // 260722-6z0) ------------------------------------------------------------
+
+  if (settingsBackgroundRow) {
+    settingsBackgroundRow.addEventListener("click", function () {
+      hapticImpact("light");
+      showScreen("backgroundEdit");
+    });
+  }
+
+  // Pre-fills the preview from lastSettings.background_image_data_uri and
+  // toggles the remove button + upload label based on whether an image is
+  // currently set -- mirrors loadSettingsChannel's .invisible/.hidden
+  // convention (no layout-shift while the decision is pending on first
+  // paint; here the value is already known synchronously from lastSettings).
+  function renderBackgroundPreview(dataUri) {
+    if (!settingsBackgroundPreview) {
+      return;
+    }
+    settingsBackgroundPreview.classList.remove("invisible");
+    if (dataUri) {
+      settingsBackgroundPreview.classList.remove("hidden");
+      settingsBackgroundPreview.src = dataUri;
+      if (settingsBackgroundUpload) {
+        settingsBackgroundUpload.textContent = "Заменить фон";
+      }
+      if (settingsBackgroundRemove) {
+        settingsBackgroundRemove.classList.remove("hidden");
+      }
+    } else {
+      settingsBackgroundPreview.classList.add("hidden");
+      if (settingsBackgroundUpload) {
+        settingsBackgroundUpload.textContent = "Загрузить фон";
+      }
+      if (settingsBackgroundRemove) {
+        settingsBackgroundRemove.classList.add("hidden");
+      }
+    }
+  }
+
+  if (settingsBackgroundUpload && settingsBackgroundFile) {
+    settingsBackgroundUpload.addEventListener("click", function () {
+      hapticImpact("light");
+      settingsBackgroundFile.click();
+    });
+  }
+
+  if (settingsBackgroundFile) {
+    settingsBackgroundFile.addEventListener("change", function () {
+      var file = settingsBackgroundFile.files && settingsBackgroundFile.files[0];
+      if (!file) {
+        return;
+      }
+      hapticImpact("medium");
+      settingsBackgroundUpload.disabled = true;
+
+      // Raw body upload, NOT FormData -- POST /api/blogger/background reads
+      // request.body() directly (mirrors media_channel_photo's raw-bytes
+      // handling on the serve side; python-multipart/UploadFile is not a
+      // dependency of this project).
+      apiFetch("/api/blogger/background", {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          hapticNotify("success");
+          lastSettings = data;
+          settingsBackgroundUpload.disabled = false;
+          settingsBackgroundFile.value = "";
+          showScreen("settings");
+        })
+        .catch(function () {
+          hapticNotify("error");
+          settingsBackgroundUpload.disabled = false;
+          settingsBackgroundFile.value = "";
+          if (tg && tg.showAlert) {
+            tg.showAlert("Не удалось загрузить фон. Проверьте формат (JPG/PNG/WebP) и размер файла (до 5 МБ).");
+          }
+        });
+    });
+  }
+
+  if (settingsBackgroundRemove) {
+    settingsBackgroundRemove.addEventListener("click", function () {
+      hapticImpact("medium");
+      settingsBackgroundRemove.disabled = true;
+
+      apiFetch("/api/blogger/background", { method: "DELETE" })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          hapticNotify("success");
+          lastSettings = data;
+          settingsBackgroundRemove.disabled = false;
+          showScreen("settings");
+        })
+        .catch(function () {
+          hapticNotify("error");
+          settingsBackgroundRemove.disabled = false;
+          if (tg && tg.showAlert) {
+            tg.showAlert("Не удалось удалить фон. Попробуйте ещё раз.");
+          }
+        });
     });
   }
 
@@ -2569,6 +2700,18 @@
     }
     if (offerAcceptButton) {
       offerAcceptButton.disabled = true;
+    }
+
+    // Quick task 260722-6z0: custom page background -- falls back to the
+    // default page background when unset.
+    if (offerSection) {
+      if (data.background_url) {
+        offerSection.style.backgroundImage = 'url("' + data.background_url + '")';
+        offerSection.classList.add("offer-section--has-bg");
+      } else {
+        offerSection.style.backgroundImage = "";
+        offerSection.classList.remove("offer-section--has-bg");
+      }
     }
   }
 
