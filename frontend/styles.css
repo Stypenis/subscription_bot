@@ -61,6 +61,9 @@
   /* Quick task 260721-kxc: iOS system gray -- distinct from all 6 above,
      conventional neutral for "help/support". */
   --color-tile-support-bg: #8E8E93;
+  /* Quick task 260722-6z0: iOS system purple -- distinct from all 7 above
+     (including --color-tile-dashboard-bg's indigo). */
+  --color-tile-background-bg: #AF52DE;
 
   /* Spacing scale (8-point) */
   --space-xs: 4px;
@@ -584,6 +587,38 @@ html, body {
   margin-bottom: var(--space-lg);
 }
 
+/* Custom offer-page background (quick task 260722-6z0) -- full-bleed page
+   background. paintOfferIdentity() (app.js) sets offerSection.style.
+   backgroundImage directly (inline style always wins over background-image
+   declared here, so this block only supplies layout/sizing/scrim, never the
+   image itself). Negative horizontal margins + matching padding bleed the
+   image past .screen's padding out to the screen edges; the ::before scrim
+   keeps the existing offer text/cards legible over an arbitrary photo.
+   Falls back to the default page background when unset (class removed). */
+#offer-section.offer-section--has-bg {
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  min-height: 100vh;
+  margin: calc(-1 * var(--space-md)) calc(-1 * var(--space-md)) 0;
+  padding: var(--space-md);
+}
+
+#offer-section.offer-section--has-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(0, 0, 0, .35), rgba(0, 0, 0, .45));
+  pointer-events: none;
+  z-index: 0;
+}
+
+#offer-section.offer-section--has-bg > * {
+  position: relative;
+  z-index: 1;
+}
+
 /* Screen 3.5 — Payment link + compliance self-attestation (COMP-01, D-06/D-09) */
 .field-label {
   display: block;
@@ -837,6 +872,10 @@ html, body {
 
 .list-row__icon--support {
   background: var(--color-tile-support-bg);
+}
+
+.list-row__icon--background {
+  background: var(--color-tile-background-bg);
 }
 
 /* Tribute-inspired setup-checklist card (quick-260722-6of) -- sits above

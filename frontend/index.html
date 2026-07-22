@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="app-build" content="20260721d" />
+  <meta name="app-build" content="20260722a" />
   <title>Подключение канала</title>
   <!-- Cache-busting: this ?v= literal must be bumped on every deploy that changes styles.css or app.js,
        otherwise Telegram's in-app browser keeps serving a stale cached bundle. Bump the app-build meta
        tag above AND the #build-marker div's text at the bottom of <body> to the same value at the same
        time -- the self-heal check below reads the meta tag, and the user reads the on-screen marker. -->
-  <link rel="stylesheet" href="/styles.css?v=20260721d" />
+  <link rel="stylesheet" href="/styles.css?v=20260722a" />
   <script>
     // Self-heal against Telegram's in-app WebView reusing a stale, already-loaded
     // instance of this page across close/reopen cycles without ever re-fetching it
@@ -238,6 +238,11 @@
           <span class="list-row__name">Приём оплат</span>
           <span class="list-row__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></span>
         </li>
+        <li class="list-row" id="settings-background-row">
+          <span class="list-row__icon list-row__icon--background" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg></span>
+          <span class="list-row__name">Фон страницы</span>
+          <span class="list-row__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></span>
+        </li>
         <li class="list-row" id="settings-profile-preview-row">
           <span class="list-row__icon list-row__icon--profile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.34 0-10 1.67-10 5v3h20v-3c0-3.33-6.66-5-10-5z"/></svg></span>
           <span class="list-row__name">Мой профиль</span>
@@ -327,6 +332,20 @@
       </div>
 
       <button class="cta-button" id="settings-compliance-save" type="button">Сохранить</button>
+    </section>
+
+    <!-- Screen reached from the "Фон страницы" row on Settings (quick task
+         260722-6z0) — uploads/replaces/removes the blogger's custom offer-page
+         background image (bytea in Postgres, mirrors channel_photo storage). -->
+    <section id="background-edit-section" class="hidden">
+      <div class="screen__label">Фон страницы</div>
+      <div class="card-white">
+        <img id="settings-background-preview" class="invisible" alt="" style="width:100%;border-radius:10px;display:block;margin-bottom:var(--space-sm);max-height:200px;object-fit:cover;" />
+        <p class="offer-body">Загрузите фото — оно станет фоном вашей публичной страницы подписки. JPG, PNG или WebP, до 5 МБ.</p>
+      </div>
+      <input type="file" id="settings-background-file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+      <button class="cta-button" id="settings-background-upload" type="button">Загрузить фон</button>
+      <button class="secondary-link secondary-link--destructive hidden" id="settings-background-remove" type="button">Удалить фон</button>
     </section>
 
     <!-- Subscriber Screen 1 — Offer (OFFER-01, OFFER-02). Server-driven:
@@ -605,9 +624,9 @@
        resolved for good): a tiny, always-visible build marker so the user can just
        read it off-screen instead of sending a video/screenshot every time we need
        to know which build their client actually has loaded. -->
-  <div id="build-marker" style="position:fixed;bottom:2px;left:6px;font-size:11px;color:rgba(255,255,255,0.35);z-index:9999;pointer-events:none;white-space:nowrap;">build 20260721d</div>
+  <div id="build-marker" style="position:fixed;bottom:2px;left:6px;font-size:11px;color:rgba(255,255,255,0.35);z-index:9999;pointer-events:none;white-space:nowrap;">build 20260722a</div>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="/app.js?v=20260721d"></script>
+  <script src="/app.js?v=20260722a"></script>
 </body>
 </html>
