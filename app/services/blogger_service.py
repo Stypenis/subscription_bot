@@ -22,6 +22,15 @@ from app.db.models import Blogger, ChannelLink
 
 INN_VALID_LENGTHS = (10, 12)
 
+# Quick task 260722-6z0: page-background upload bound. Tighter than
+# receipt_service.MAX_FILE_SIZE_BYTES's 20MB Bot API cap -- a page background
+# is served straight into a CSS url() on every offer-page load, never needs
+# to be that large, and a tighter cap keeps the DoS/storage-bloat surface of
+# an unauthenticated-adjacent (blogger-authenticated, but a page-decoration
+# asset) upload endpoint small.
+MAX_BACKGROUND_IMAGE_BYTES = 5 * 1024 * 1024
+_ALLOWED_BACKGROUND_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
 
 class ChannelAlreadyClaimedError(Exception):
     """Raised when chat_id is already linked to a *different* blogger
@@ -54,6 +63,12 @@ class NotBloggerOwnerError(Exception):
     def __init__(self, slug: str):
         self.slug = slug
         super().__init__(f"authenticated user does not own blogger with slug {slug!r}")
+
+
+class InvalidBackgroundImageError(Exception):
+    """Raised for a background-image upload that fails the size/mimetype
+    sanity bound before ever being persisted (quick task 260722-6z0, mirrors
+    receipt_service.InvalidReceiptFileError's role for receipt uploads)."""
 
 
 def validate_inn(inn: str | None) -> bool:
@@ -198,6 +213,61 @@ def can_accept_payments(blogger: Blogger) -> bool:
     )
 
 
+def validate_background_image(file_bytes: bytes, content_type: str | None) -> None:
+    """Quick task 260722-6z0 (T-6z0-01, DoS mitigation): reject an empty,
+    oversized, or non-image upload BEFORE it is ever persisted -- mirrors
+    receipt_service.validate_file()'s shape. content_type is normalized
+    (parameters like `; charset=` stripped, lowercased) before the allowlist
+    check, since a raw request Content-Type header can carry either."""
+    if not file_bytes:
+        raise InvalidBackgroundImageError("empty upload")
+    if len(file_bytes) > MAX_BACKGROUND_IMAGE_BYTES:
+        raise InvalidBackgroundImageError(
+            f"file exceeds the {MAX_BACKGROUND_IMAGE_BYTES} byte background-image cap"
+        )
+    normalized = (content_type or "").split(";", 1)[0].strip().lower()
+    if normalized not in _ALLOWED_BACKGROUND_CONTENT_TYPES:
+        raise InvalidBackgroundImageError(f"unexpected background-image mimetype {content_type!r}")
+
+
+async def set_background(
+    session: AsyncSession, blogger: Blogger, *, file_bytes: bytes, content_type: str | None
+) -> Blogger:
+    """Quick task 260722-6z0: validate + persist a new page background.
+    Owns and commits its own transaction (repo convention, mirrors
+    change_price/update_compliance)."""
+    validate_background_image(file_bytes, content_type)
+    normalized = (content_type or "").split(";", 1)[0].strip().lower()
+    blogger.background_image = file_bytes
+    blogger.background_image_content_type = normalized
+    session.add(blogger)
+    await session.commit()
+    await session.refresh(blogger)
+    return blogger
+
+
+async def clear_background(session: AsyncSession, blogger: Blogger) -> Blogger:
+    """Quick task 260722-6z0: remove the page background, reverting the
+    public offer page to the default background."""
+    blogger.background_image = None
+    blogger.background_image_content_type = None
+    session.add(blogger)
+    await session.commit()
+    await session.refresh(blogger)
+    return blogger
+
+
+def _background_data_uri(blogger: Blogger) -> str | None:
+    """Quick task 260722-6z0: mirrors _photo_data_uri exactly -- embeds the
+    stored background image as a base64 data: URI so the Settings edit
+    screen can show the current image without a second round-trip."""
+    if not blogger.background_image:
+        return None
+    encoded = base64.b64encode(blogger.background_image).decode("ascii")
+    content_type = blogger.background_image_content_type or "image/jpeg"
+    return f"data:{content_type};base64,{encoded}"
+
+
 def _photo_data_uri(blogger: Blogger) -> str | None:
     """Embeds the cached channel photo as a base64 data: URI so the
     frontend can paint it from the SAME response that carries the title,
@@ -234,6 +304,9 @@ def get_settings(blogger: Blogger) -> dict:
         "channel_title": blogger.channel_title,
         "channel_chat_id": blogger.channel_chat_id,
         "channel_photo_data_uri": _photo_data_uri(blogger),
+        # Quick task 260722-6z0: current page-background image (if any) so
+        # the Settings edit screen can render/replace/remove it.
+        "background_image_data_uri": _background_data_uri(blogger),
         # Quick Task 260717-0sr: explicit, self-documenting boolean form of
         # the same slug-presence fact page_url already derives -- the
         # frontend's Menu-Button entry routing signal.
