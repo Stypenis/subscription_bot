@@ -1419,8 +1419,27 @@ html, body {
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--color-on-dark-secondary);
-  margin-top: var(--space-md);
   position: relative;
+}
+
+.dashboard-hero__label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.dashboard-hero__pill {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-on-dark-secondary);
+  white-space: nowrap;
+  flex: none;
+  line-height: 1.4;
 }
 
 .dashboard-hero__figure {
