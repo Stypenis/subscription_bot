@@ -67,6 +67,14 @@ class Blogger(Base):
     recipient_full_name: Mapped[str | None] = mapped_column(String, nullable=True)
     slug: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True)
 
+    # Quick task 260722-6z0: bytea-in-Postgres custom page background for the
+    # public offer/subscribe page -- mirrors channel_photo/
+    # channel_photo_content_type (and Payment.file_bytes/file_content_type)'s
+    # bytea + content-type pair, the codebase's established MVP storage
+    # precedent (no S3/R2, CLAUDE.md).
+    background_image: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    background_image_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
+
     __table_args__ = (UniqueConstraint("telegram_user_id", name="uq_bloggers_telegram_user_id"),)
 
 
