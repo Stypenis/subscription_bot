@@ -239,6 +239,7 @@
   var dashboardMonthPrev = document.getElementById("dashboard-month-prev");
   var dashboardMonthNext = document.getElementById("dashboard-month-next");
   var dashboardMonthLabel = document.getElementById("dashboard-month-label");
+  var dashboardHeroPill = document.getElementById("dashboard-hero-pill");
   var dashboardCustomToggle = document.getElementById("dashboard-custom-toggle");
   var dashboardRangeRow = document.getElementById("dashboard-range-row");
   var dashboardRangeFrom = document.getElementById("dashboard-range-from");
@@ -1471,9 +1472,17 @@
       return;
     }
     if (dashboardMode === "range" && dashboardRangeFromValue && dashboardRangeToValue) {
-      headerSubtitle.textContent = formatRangeLabel(dashboardRangeFromValue, dashboardRangeToValue);
+      var rangeLabel = formatRangeLabel(dashboardRangeFromValue, dashboardRangeToValue);
+      headerSubtitle.textContent = rangeLabel;
+      if (dashboardHeroPill) {
+        dashboardHeroPill.textContent = rangeLabel;
+      }
     } else if (dashboardMode !== "range") {
-      headerSubtitle.textContent = monthLabel(dashboardMonthDate);
+      var currentMonthLabel = monthLabel(dashboardMonthDate);
+      headerSubtitle.textContent = currentMonthLabel;
+      if (dashboardHeroPill) {
+        dashboardHeroPill.textContent = currentMonthLabel;
+      }
     }
   }
 
