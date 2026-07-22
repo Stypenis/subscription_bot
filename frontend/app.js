@@ -300,6 +300,17 @@
     options = options || {};
     options.headers = options.headers || {};
     options.headers["X-Telegram-Init-Data"] = getInitData();
+    // Quick task 260722-q2m (BUG 3): the response header alone
+    // (Cache-Control: no-store, app/main.py's no_cache_shell) was not fully
+    // trusted for this class of bug in this codebase -- the part-8 self-heal
+    // script (index.html) needed the request-level `cache: "no-store"` fetch
+    // flag specifically because a response header did not reliably stop
+    // Telegram's WKWebView from replaying a stale response for a repeated
+    // URL. Applying the same explicit network-bypass flag to every apiFetch
+    // call (not just the shell's self-heal check) so a query string that's
+    // identical across an entire calendar month (e.g. Dashboard's default
+    // period bounds) can never be served from a stale cache entry.
+    options.cache = "no-store";
     return fetch(path, options);
   }
 
