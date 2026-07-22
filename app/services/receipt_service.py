@@ -58,6 +58,13 @@ class SubscriptionAlreadyActiveError(Exception):
     payment currently needed" subscriber reply. Carries no attributes."""
 
 
+class TooManyRejectionsError(Exception):
+    """FRAUD-RESUB-01 Rule 3: raised when a (subscriber_id, blogger_id) pair
+    has reached 3 rejected Payments. The bot handler turns this into the
+    permanently-blocked subscriber reply. No Payment row is created for the
+    refused attempt. Carries no attributes."""
+
+
 @dataclass(frozen=True)
 class SubmitOutcome:
     """Result of a single submit_receipt() call.
@@ -204,7 +211,15 @@ async def submit_receipt(
     """Verify -> unconditionally persist Payment -> grant if clean (Pattern
     5). Raises NoTargetBloggerError/NoLinkedChannelError/InvalidReceiptFileError
     for conditions the bot handler must turn into a subscriber-facing
-    message rather than a crash (Task 3)."""
+    message rather than a crash (Task 3).
+
+    FRAUD-RESUB-01: also raises TooManyRejectionsError (Rule 3) when the
+    (subscriber, blogger) pair has 3+ prior rejected Payments -- no Payment
+    row is created for that refused attempt. Short of that hard block, a
+    pair with 1-2 prior rejections (Rule 2) still has its Payment queued for
+    manual review as always, but is never auto-granted regardless of check
+    outcome. Rule 1 is unchanged: a first-ever submission (0 prior
+    rejections) grants exactly as before."""
     blogger = await _resolve_blogger(session, blogger_slug_or_id)
     if blogger is None:
         raise NoTargetBloggerError()
@@ -241,6 +256,15 @@ async def submit_receipt(
         raise SubscriptionAlreadyActiveError()
 
     price = blogger.price or 0
+
+    # FRAUD-RESUB-01 Rule 3: a pair that has already accumulated 3 rejected
+    # Payments is refused outright, before any check runs and before any
+    # Payment row is created for this attempt.
+    rejected_count = await subscription_service.rejected_payment_count(
+        session, subscriber.id, blogger.id
+    )
+    if rejected_count >= 3:
+        raise TooManyRejectionsError()
 
     if kind == "pdf":
         chek_numbers = await existing_chek_numbers(session, blogger.id)
@@ -286,7 +310,13 @@ async def submit_receipt(
     await session.refresh(payment)
 
     invite_link: str | None = None
-    if result.outcome == "ok":
+    # FRAUD-RESUB-01 Rule 2: a pair with >=1 prior rejected Payment still
+    # gets its Payment persisted as pending_review above, but the auto-grant
+    # side effect (channel_access.grant + _upsert_provisional_subscription)
+    # is skipped regardless of check outcome -- it is queued for manual
+    # review only. Rule 1 (unchanged): a first-ever submission has
+    # rejected_count == 0, so it grants exactly as before.
+    if result.outcome == "ok" and rejected_count == 0:
         invite_link = await channel_access.grant(
             bot, channel_link.chat_id, telegram_user_id, blogger.telegram_user_id
         )
