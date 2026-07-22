@@ -147,6 +147,12 @@
   var settingsLinkRow = document.getElementById("settings-link-row");
   var settingsLinkValue = document.getElementById("settings-link-value");
 
+  var setupChecklist = document.getElementById("setup-checklist");
+  var setupChecklistProgress = document.getElementById("setup-checklist-progress");
+  var setupSteps = setupChecklist
+    ? setupChecklist.querySelectorAll(".setup-step[data-step]")
+    : [];
+
   var priceEditSection = document.getElementById("price-edit-section");
   var settingsPriceInput = document.getElementById("settings-price-input");
   var settingsPriceError = document.getElementById("settings-price-error");
@@ -904,6 +910,7 @@
             if (snapshot.channel_chat_id) {
               loadSettingsChannel(snapshot);
             }
+            renderSetupChecklist(snapshot);
             paintedFromSnapshot = true;
           }
         }
@@ -947,12 +954,14 @@
               channel_chat_id: data.channel_chat_id,
               channel_title: data.channel_title,
               channel_photo_data_uri: data.channel_photo_data_uri,
+              published: data.published,
             })
           );
         } catch (e) {
           // Storage quota/private-mode/serialization failure — ignore silently.
         }
         loadSettingsChannel(data);
+        renderSetupChecklist(data);
       })
       .catch(function () {
         if (!lastSettings) {
@@ -988,6 +997,65 @@
     }
     lastSettingsChannelChatId = data.channel_chat_id;
   }
+
+  // Tribute-inspired setup-checklist card (Quick Task 260722-6of) -- driven
+  // ONLY by fields already present on the /api/blogger/settings response
+  // (price/about/payments_ready/published), no new backend surface. Shows
+  // progress across the 4 tracked steps and hides itself entirely once all
+  // are done. While visible, it force-hides the standalone
+  // #compliance-banner so the same payments_ready gap is never nudged
+  // twice (see complianceBanner.classList.toggle above).
+  function renderSetupChecklist(data) {
+    if (!setupChecklist) {
+      return;
+    }
+    var stepsDone = {
+      price: data.price != null,
+      about: !!(data.about && String(data.about).trim()),
+      compliance: !!data.payments_ready,
+      published: !!data.published,
+    };
+    var doneCount = 0;
+    Array.prototype.forEach.call(setupSteps, function (stepEl) {
+      var done = !!stepsDone[stepEl.dataset.step];
+      stepEl.classList.toggle("setup-step--done", done);
+      if (done) {
+        doneCount += 1;
+      }
+    });
+    if (setupChecklistProgress) {
+      setupChecklistProgress.textContent = doneCount + " из 4";
+    }
+    var allDone = doneCount >= 4;
+    setupChecklist.classList.toggle("hidden", allDone);
+    if (!allDone && complianceBanner) {
+      complianceBanner.classList.add("hidden");
+    }
+  }
+
+  Array.prototype.forEach.call(setupSteps, function (stepEl) {
+    stepEl.addEventListener("click", function () {
+      if (stepEl.classList.contains("setup-step--done")) {
+        return;
+      }
+      hapticImpact("light");
+      var step = stepEl.dataset.step;
+      if (step === "price") {
+        showScreen("priceEdit");
+      } else if (step === "about") {
+        showScreen("aboutEdit");
+      } else if (step === "compliance") {
+        showScreen("settingsCompliance");
+      }
+      // "published" has no reachable incomplete state from Settings --
+      // Settings is only ever shown for an already-published blogger
+      // (see initApp()'s published-flag gate), so this step is always
+      // already --done by the time it could be clicked; left as a no-op
+      // haptic-only tap rather than routing to the unrelated onboarding
+      // "compliance" screen (which doesn't reuse Settings' saved field
+      // state and would regress UX for the one case that can't occur).
+    });
+  });
 
   if (settingsPriceRow) {
     settingsPriceRow.addEventListener("click", function () {
