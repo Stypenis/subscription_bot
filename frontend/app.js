@@ -126,6 +126,7 @@
   var attestedCheckbox = document.getElementById("attested-checkbox");
   var paymentLinkInput = document.getElementById("payment-link-input");
   var recipientNameInput = document.getElementById("recipient-name-input");
+  var recipientNameHint = document.getElementById("recipient-name-hint");
   var publishButton = document.getElementById("publish-button");
 
   var publishedSection = document.getElementById("published-section");
@@ -171,6 +172,7 @@
   var settingsPaymentLinkInput = document.getElementById("settings-payment-link-input");
   var settingsPaymentLinkWarning = document.getElementById("settings-payment-link-warning");
   var settingsRecipientNameInput = document.getElementById("settings-recipient-name-input");
+  var settingsRecipientNameHint = document.getElementById("settings-recipient-name-hint");
   var settingsComplianceSave = document.getElementById("settings-compliance-save");
   var settingsPaymentRow = document.getElementById("settings-payment-row");
   var settingsProfilePreviewRow = document.getElementById("settings-profile-preview-row");
@@ -415,6 +417,7 @@
       loadChannelPreview();
     } else if (name === "compliance") {
       complianceSection.classList.remove("hidden");
+      updateRecipientNameHint(recipientNameInput, recipientNameHint);
     } else if (name === "published") {
       publishedSection.classList.remove("hidden");
     } else if (name === "settings") {
@@ -440,6 +443,7 @@
         settingsPaymentLinkInput.value = lastSettings.payment_link || "";
         settingsRecipientNameInput.value = lastSettings.recipient_full_name || "";
         updatePaymentLinkWarning();
+        updateRecipientNameHint(settingsRecipientNameInput, settingsRecipientNameHint);
       }
     } else if (name === "backgroundEdit") {
       backgroundEditSection.classList.remove("hidden");
@@ -1360,6 +1364,31 @@
 
   if (settingsPaymentLinkInput) {
     settingsPaymentLinkInput.addEventListener("input", updatePaymentLinkWarning);
+  }
+
+  // Soft, non-blocking hint near the ФИО получателя field (quick-260722-8av).
+  // Shown while the field is empty (bank-transfer receipts will need manual
+  // review without it), hidden the instant any value is typed. Purely
+  // client-side display; never blocks Publish/Save and never touches
+  // recipient_full_name in the PATCH/publish payloads.
+  function updateRecipientNameHint(inputEl, hintEl) {
+    if (!inputEl || !hintEl) {
+      return;
+    }
+    var value = inputEl.value.trim();
+    hintEl.classList.toggle("hidden", !!value);
+  }
+
+  if (recipientNameInput && recipientNameHint) {
+    recipientNameInput.addEventListener("input", function () {
+      updateRecipientNameHint(recipientNameInput, recipientNameHint);
+    });
+  }
+
+  if (settingsRecipientNameInput && settingsRecipientNameHint) {
+    settingsRecipientNameInput.addEventListener("input", function () {
+      updateRecipientNameHint(settingsRecipientNameInput, settingsRecipientNameHint);
+    });
   }
 
   if (settingsComplianceSave) {
