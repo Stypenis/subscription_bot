@@ -74,6 +74,13 @@ async def get_state(
         channel_title=blogger.channel_title,
         channel_photo_data_uri=_photo_data_uri(blogger),
         about=blogger.about,
+        # Quick task 260722-6z0: URL only (never base64) -- the browser
+        # fetches the bytes itself via a CSS background-image url().
+        background_url=(
+            f"/media/background/{blogger.slug}"
+            if blogger.background_image and blogger.slug
+            else None
+        ),
     )
 
 
