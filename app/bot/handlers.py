@@ -219,6 +219,11 @@ _ALREADY_ACTIVE_MESSAGE = (
     "пришлём ссылку на оплату."
 )
 
+_TOO_MANY_REJECTIONS_MESSAGE = (
+    "Доступ к этому каналу заблокирован после нескольких отклонённых "
+    "чеков. Свяжитесь напрямую с блогером, чтобы разобраться в ситуации."
+)
+
 _PROVISIONAL_GRANT_TEMPLATE = (
     "Чек получен ✅ Доступ уже открыт — добро пожаловать в канал «{blogger_name}»! "
     "Финальную проверку блогер завершит в течение 24 часов; если что-то не "
@@ -333,6 +338,9 @@ async def _handle_incoming_receipt(
             return
         except receipt_service.SubscriptionAlreadyActiveError:
             await message.answer(_ALREADY_ACTIVE_MESSAGE)
+            return
+        except receipt_service.TooManyRejectionsError:
+            await message.answer(_TOO_MANY_REJECTIONS_MESSAGE)
             return
 
         blogger = await _blogger_row(session, subscriber.active_blogger_id)
