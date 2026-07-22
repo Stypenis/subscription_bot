@@ -38,7 +38,7 @@ import asyncio
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.types import Message
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Blogger, ChannelLink, Payment, Subscriber, Subscription
@@ -185,6 +185,23 @@ async def reject_payment(session: AsyncSession, payment: Payment) -> None:
     payment.resubmission_deadline = datetime.now(timezone.utc) + RESUBMISSION_WINDOW
     session.add(payment)
     await session.commit()
+
+
+async def rejected_payment_count(
+    session: AsyncSession, subscriber_id: int, blogger_id: int
+) -> int:
+    """FRAUD-RESUB-01: the resubmission-fraud gate's count source -- how
+    many Payment rows for this (subscriber_id, blogger_id) pair currently
+    sit at status "rejected". Pure read, never commits (commit-ownership
+    convention: only mutation functions commit)."""
+    result = await session.execute(
+        select(func.count(Payment.id)).where(
+            Payment.subscriber_id == subscriber_id,
+            Payment.blogger_id == blogger_id,
+            Payment.status == "rejected",
+        )
+    )
+    return result.scalar_one()
 
 
 def _blogger_display_name(blogger: Blogger | None) -> str:
