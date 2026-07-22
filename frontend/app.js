@@ -506,6 +506,8 @@
       showScreen("settings");
     } else if (currentScreen === "aboutEdit") {
       showScreen("settings");
+    } else if (currentScreen === "backgroundEdit") {
+      showScreen("settings");
     } else if (currentScreen === "settingsCompliance") {
       showScreen("settings");
     } else if (currentScreen === "dashboard") {
