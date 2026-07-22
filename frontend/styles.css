@@ -769,6 +769,14 @@ html, body {
   color: var(--color-text-secondary);
 }
 
+/* Non-interactive inline field hint (COMP-01) — reuses .compliance-banner's
+   visuals verbatim, only overrides the interaction affordance since this
+   variant isn't clickable. */
+.compliance-banner--hint {
+  cursor: default;
+  margin-top: calc(-1 * var(--space-xs));
+}
+
 .list-row {
   display: flex;
   align-items: center;
