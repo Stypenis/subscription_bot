@@ -139,7 +139,8 @@ async def telegram_webhook(secret: str, request: Request) -> dict:
 
 @app.middleware("http")
 async def no_cache_shell(request: Request, call_next):
-    """Force revalidation on the Mini App's HTML shell.
+    """Force revalidation on the Mini App's HTML shell, and forbid caching
+    of API responses entirely.
 
     Telegram's in-app WebView does not reliably re-fetch a Mini App's static
     bundle across reopens (observed live: closing/reopening the app kept
@@ -151,10 +152,27 @@ async def no_cache_shell(request: Request, call_next):
     itself, so a fresh deploy's asset URLs are always picked up immediately
     — versioned assets (styles.css?v=.., app.js?v=..) are left to their
     default caching untouched.
+
+    Quick task 260722-q2m (BUG 3): the same WebView caching behavior also
+    hit `/api/*` GET responses. The blogger Dashboard's default month-scoped
+    query string (`period_start`/`period_end` bounding the current calendar
+    month) is *identical* on every visit for the whole month, unlike most
+    other endpoints — direct Postgres queries and a full reproduction of
+    `GET /api/blogger/dashboard` through the real route (matching the exact
+    live query string, milliseconds + `Z` suffix included) both returned the
+    correct, non-zero numbers, and the backend/ORM path was otherwise ruled
+    out — so a stale cached response body for that exact repeated URL is the
+    remaining explanation consistent with all observed evidence. `no-store`
+    (stronger than `no-cache`: forbids the client from keeping a cached copy
+    at all, not just requiring revalidation) is applied to every `/api/*`
+    response so no endpoint's response — Dashboard's or otherwise — can ever
+    be replayed stale, regardless of query-string repetition.
     """
     response = await call_next(request)
     if request.url.path in ("/", "/index.html"):
         response.headers["Cache-Control"] = "no-cache"
+    elif request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 
