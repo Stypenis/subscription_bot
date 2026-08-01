@@ -17,6 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Subscriber Payment & Access** - Subscriber accepts the offer, pays via the blogger's link, submits a receipt, and gets automatic (provisional + reviewed) channel access (completed 2026-07-11)
 - [x] **Phase 3: Subscription Lifecycle & Cabinet** - Subscriber self-manages their subscription; renewal reminders, grace period, and revocation run automatically (completed 2026-07-12)
 - [x] **Phase 4: Blogger Operations & Platform Billing** - Blogger sees revenue/churn dashboard and gets support messages; platform bills its own commission monthly (completed 2026-07-13)
+- [ ] **Phase 5: White-Label Per-Blogger Bots** *(exploratory, not confirmed with Вова)* - Blogger runs their own branded bot instead of sharing the platform bot
 
 ## Phase Details
 
@@ -162,10 +163,34 @@ Plans:
 
 **UI hint**: yes
 
+### Phase 5: White-Label Per-Blogger Bots
+
+**Confirmed with Вова (2026-08-01, per Артём — verbatim not yet logged in `vova_instructions_log.md`, worth doing before/while planning).** This phase still contradicts the architecture constraint documented earlier in `.claude/CLAUDE.md` ("один общий бот на всех блогеров, не отдельный бот/инстанс на каждого — прямое требование ТЗ") — that line in CLAUDE.md itself has not yet been updated to reflect the new direction.
+
+**Goal**: A subscriber pays and gets/loses channel access through a bot branded to their blogger, not the shared platform bot — while the blogger keeps managing everything (dashboard, settings, price) from the one platform bot they already know.
+
+**Design (resolved 2026-08-01, still unconfirmed with Вова):** two bots, split by audience, not by feature-set duplication.
+- **Platform bot (existing, unchanged)** — stays the blogger's only control panel: onboarding, dashboard, settings, price/description. Blogger never needs to learn a second interface.
+- **Blogger's own bot (new, per blogger)** — subscriber-facing only: payment flow, receipt intake, channel invite-link issuance, kick-on-non-payment. This is the whole point of white-labeling — the subscriber sees the blogger's brand, not ours.
+- **Consequence forced by Telegram, not a design choice:** channel admin rights (needed to mint invite links and kick) must belong to the blogger's own bot, not the platform bot — Telegram permissions are per-bot-token. So the existing onboarding step "add the bot as channel admin" moves to target the blogger's new bot instead of the platform bot, even though the instruction for that step is still shown inside the platform bot's Mini App.
+
+**Mode:** mvp (tentative)
+**Depends on**: Phase 4
+**Requirements**: TBD — not yet broken into REQUIREMENTS.md IDs
+**Success Criteria** (draft, what must be TRUE):
+
+  1. Blogger follows an in-product instruction (shown in the platform bot) to create their own bot via BotFather and sends the resulting token to the platform bot.
+  2. Platform validates the token (`getMe`), stores it encrypted, and deletes the token message from chat history.
+  3. Platform registers a webhook for that token and re-runs the "add bot as channel admin" step against the blogger's new bot (not the platform bot); once admin, the blogger's bot is live for subscribers.
+  4. Blogger continues to manage everything (dashboard, settings, price, support relay) from the platform bot exactly as today — nothing about the blogger-facing Mini App or its screens changes.
+  5. All subscriber-facing messaging (payment instructions, receipts, reminders, renewals, invite links, kicks) is sent through that blogger's own bot instead of the shared platform bot — every current `bot.send_message` call site touching a subscriber (`handlers.py`, `subscription_service.py`, `channel_access.py`) and cron job (`sweep_renewals`, `sweep_billing`, `sweep_resubmissions`) resolves the right per-blogger bot instead of the single global singleton. Blogger-facing messages (review-queue DMs, support relay) keep using the platform bot.
+
+**Plans**: 0 plans — not yet planned
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 (5 is exploratory, pending confirmation with Вова — see note above)
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -173,3 +198,13 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
 | 4. Blogger Operations & Platform Billing | 3/3 | Complete   | 2026-07-13 |
+| 5. White-Label Per-Blogger Bots | 0/? | Not planned (exploratory, unconfirmed) |  |
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 4
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 5 to break down)
