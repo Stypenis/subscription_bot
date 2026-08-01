@@ -3158,6 +3158,29 @@
   // The "Принимаю" button is guarded separately (see offerAcceptButton's
   // click handler) so it never mutates data while previewMode is true.
   function enterProfilePreview() {
+    function proceed(data) {
+      var slugMatch = data && data.page_url ? data.page_url.match(/[?&]startapp=([^&]+)/) : null;
+      if (!data || !data.published || !slugMatch) {
+        if (tg && tg.showAlert) {
+          tg.showAlert("Сначала опубликуйте страницу — тогда появится, что видят подписчики.");
+        }
+        return;
+      }
+      previewMode = true;
+      subscriberSlug = decodeURIComponent(slugMatch[1]);
+      loadSubscriberState();
+    }
+
+    if (lastSettings) {
+      // Fast path: page_url/published are already in memory (populated by
+      // loadSettings every time the Settings screen is shown), so open the
+      // preview synchronously like every other Settings row — no network call.
+      proceed(lastSettings);
+      return;
+    }
+
+    // Defensive fallback: only reachable if this handler somehow fires before
+    // lastSettings is populated (e.g. a Menu-Button entry point).
     apiFetch("/api/blogger/settings")
       .then(function (response) {
         if (!response.ok) {
@@ -3165,18 +3188,7 @@
         }
         return response.json();
       })
-      .then(function (data) {
-        var slugMatch = data.page_url ? data.page_url.match(/[?&]startapp=([^&]+)/) : null;
-        if (!data.published || !slugMatch) {
-          if (tg && tg.showAlert) {
-            tg.showAlert("Сначала опубликуйте страницу — тогда появится, что видят подписчики.");
-          }
-          return;
-        }
-        previewMode = true;
-        subscriberSlug = decodeURIComponent(slugMatch[1]);
-        loadSubscriberState();
-      })
+      .then(proceed)
       .catch(function () {
         if (tg && tg.showAlert) {
           tg.showAlert("Не удалось загрузить предпросмотр. Попробуйте ещё раз.");
