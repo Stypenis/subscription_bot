@@ -151,3 +151,7 @@ None - no external service configuration required. This is a pure code fix to an
 ---
 *Phase: 05-white-label-per-blogger-bots*
 *Completed: 2026-08-01*
+
+## Self-Check: PASSED
+
+All created/modified files (app/api/deps.py, app/services/blogger_bot.py, tests/conftest.py, tests/test_deps_bot_aware_auth.py, this SUMMARY.md) and task commits (9aa4306, 8d32d8c, 1e2e443, 232f0c6) verified present on disk / in git log.

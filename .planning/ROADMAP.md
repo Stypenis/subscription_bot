@@ -186,7 +186,7 @@ Plans:
   4. Blogger continues to manage everything (dashboard, settings, price, support relay) from the platform bot exactly as today — nothing about the blogger-facing Mini App or its screens changes.
   5. All subscriber-facing messaging (payment instructions, receipts, reminders, renewals, invite links, kicks) is sent through that blogger's own bot instead of the shared platform bot — every current `bot.send_message` call site touching a subscriber (`handlers.py`, `subscription_service.py`, `channel_access.py`) and cron job (`sweep_renewals`, `sweep_billing`, `sweep_resubmissions`) resolves the right per-blogger bot instead of the single global singleton. Blogger-facing messages (review-queue DMs, support relay) keep using the platform bot.
 
-**Plans**: 5/7 plans executed (05-07 is a gap-closure fix added after real-device testing)
+**Plans**: 6/7 plans executed
 Plans:
 
 **Wave 1**
@@ -209,7 +209,7 @@ Plans:
 
 **Wave 5** *(gap closure — bot-aware Mini App auth; found via real-device testing)*
 
-- [ ] 05-07-PLAN.md — Make `get_current_blogger` bot-aware: platform-token fast path + O(n) fallback over active blogger bot tokens, so Mini App sessions opened via a blogger's own bot authenticate (was a silent 401 breaking the whole subscriber-facing white-label path) (D-02, D-05, D-10)
+- [x] 05-07-PLAN.md — Make `get_current_blogger` bot-aware: platform-token fast path + O(n) fallback over active blogger bot tokens, so Mini App sessions opened via a blogger's own bot authenticate (was a silent 401 breaking the whole subscriber-facing white-label path) (D-02, D-05, D-10)
 
 ## Progress
 
@@ -222,7 +222,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 (5 is exploratory, pe
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
 | 4. Blogger Operations & Platform Billing | 3/3 | Complete   | 2026-07-13 |
-| 5. White-Label Per-Blogger Bots | 5/6 | In Progress|  |
+| 5. White-Label Per-Blogger Bots | 6/7 | In Progress|  |
 
 **Goal:** A subscriber pays and gets/loses channel access through a bot branded to their blogger, not the shared platform bot — while the blogger keeps managing everything from the one platform bot they already know.
 **Requirements**: D-01..D-11 (CONTEXT.md decisions — no REQUIREMENTS.md IDs formalized for this phase)
@@ -235,5 +235,5 @@ Plans:
 - [x] 05-02-PLAN.md — blogger_bot service (encryption, cache, 401 middleware, registration)
 - [x] 05-03-PLAN.md — Onboarding backend (token intake, webhook route, API)
 - [x] 05-04-PLAN.md — Sweep migration (per-blogger bot resolution)
-- [ ] 05-05-PLAN.md — handlers call-site fixes (D-11 tricky sites)
+- [x] 05-05-PLAN.md — handlers call-site fixes (D-11 tricky sites)
 - [ ] 05-06-PLAN.md — Frontend (Settings row + 4-screen flow)

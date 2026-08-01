@@ -4,16 +4,16 @@ milestone: v1.0
 milestone_name: milestone
 current_phase: 05
 current_phase_name: white-label-per-blogger-bots
-status: executing
+status: verifying
 stopped_at: Completed 05-04-PLAN.md
-last_updated: "2026-08-01T20:47:25.027Z"
+last_updated: "2026-08-01T22:44:36.054Z"
 last_activity: 2026-08-01
 last_activity_desc: Phase 05 execution started
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 25
-  completed_plans: 23
+  total_plans: 26
+  completed_plans: 24
   percent: 60
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 
 Phase: 05 (white-label-per-blogger-bots) — EXECUTING
 Plan: 6 of 6
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-08-01 — Phase 05 execution started
 
 1. **260720-mrg**: fixed the visual seam between the new Dashboard hero and the month-switcher row below it (user circled it) — added `margin-bottom` on the hero + matched the switcher's radius to 14px.
@@ -122,6 +122,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P03 | 15min | 3 tasks | 6 files |
 | Phase 05 P04 | 14min | 2 tasks | 8 files |
 | Phase 05 P05 | 8min | 2 tasks | 3 files |
+| Phase 05 P07 | 12min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -153,6 +154,8 @@ Recent decisions affecting current work:
 - [Phase 05]: Phase 05: five renewal/grace/resubmission sweeps resolve per-blogger bot per iteration (D-10); sweep_renewals.py/sweep_resubmissions.py drop the shared platform bot + per-run session close, sweep_billing.py (D-11) untouched
 - [Phase 05]: _send_review_dm no longer takes a bot/file_id -- always platform bot, re-uploads receipt bytes as BufferedInputFile (fixes cross-bot file_id reuse, 05-RESEARCH.md Pitfall 1)
 - [Phase 05]: _handle_review_action's subscriber outcome DM resolves via blogger_bot_service.get_blogger_bot (D-10); unresolvable bot caught via (BloggerBotNotConfiguredError, CorruptTokenError), logged and skipped, mirroring Plan 04's sweep pattern
+- [Phase 05-07]: get_current_blogger tries platform bot token first (fast path), then falls back to iterating ACTIVE blogger bot tokens only -- first HMAC match wins; resolved_blogger_bot_id threaded onto AuthenticatedBlogger (additive, defaulted)
+- [Phase 05-07]: get_active_bot_credentials reuses existing decrypt_token verbatim, skips a row whose token fails to decrypt (CorruptTokenError) via id-only log rather than raising -- one corrupt row cannot break auth for every request
 
 ### Roadmap Evolution
 
@@ -260,7 +263,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-01T20:46:21.600Z
+Last session: 2026-08-01T22:43:52.734Z
 Stopped at: Completed 05-04-PLAN.md
 
 1. Try to reproduce again first — note exact trigger, check if still happening
