@@ -49,6 +49,7 @@ def sign_init_data(
     username: str | None = None,
     start_param: str | None = None,
     auth_date: datetime | None = None,
+    bot_token: str = TEST_BOT_TOKEN,
 ) -> str:
     """Build a validly HMAC-signed Telegram WebApp initData string.
 
@@ -64,6 +65,10 @@ def sign_init_data(
     `last_name`/`username` default to omitted (None) -- backward-compatible
     with every existing call site that only ever passed `first_name`
     (NJ1-SUBSCRIBERS-SCREEN, Quick Task 260719-nj1).
+
+    `bot_token` defaults to TEST_BOT_TOKEN (backward-compatible with every
+    existing caller); pass a different token to produce initData signed by
+    a blogger's own bot, for Plan 05-07's bot-aware auth fallback tests.
     """
     user_payload = {"id": user_id, "is_bot": False, "first_name": first_name}
     if last_name is not None:
@@ -77,7 +82,7 @@ def sign_init_data(
     if start_param:
         data["start_param"] = start_param
     data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
-    secret_key = hmac.new(b"WebAppData", TEST_BOT_TOKEN.encode(), hashlib.sha256).digest()
+    secret_key = hmac.new(b"WebAppData", bot_token.encode(), hashlib.sha256).digest()
     computed_hash = hmac.new(
         secret_key, data_check_string.encode(), hashlib.sha256
     ).hexdigest()
