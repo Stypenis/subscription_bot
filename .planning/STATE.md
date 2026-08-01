@@ -2,18 +2,18 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 04
-current_phase_name: blogger-operations-platform-billing
+current_phase: 05
+current_phase_name: white-label-per-blogger-bots
 status: executing
 stopped_at: Phase 5 UI-SPEC approved
-last_updated: "2026-08-01T13:39:57.031Z"
-last_activity: 2026-07-20
-last_activity_desc: "Completed 2 more quick tasks, deployed together:"
+last_updated: "2026-08-01T13:49:38.158Z"
+last_activity: 2026-08-01
+last_activity_desc: Phase 05 execution started
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 19
-  completed_plans: 18
+  total_plans: 25
+  completed_plans: 19
   percent: 60
 ---
 
@@ -24,14 +24,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-10)
 
 **Core value:** Подписчик платит — мгновенно получает доступ к закрытому каналу блогера; перестаёт платить или отменяет — доступ автоматически закрывается.
-**Current focus:** Phase 04 — blogger-operations-platform-billing
+**Current focus:** Phase 05 — white-label-per-blogger-bots
 
 ## Current Position
 
-Phase: 04 (blogger-operations-platform-billing) — EXECUTING
-Plan: 1 of 3
+Phase: 05 (white-label-per-blogger-bots) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-07-20 — Completed 2 more quick tasks, deployed together:
+Last activity: 2026-08-01 — Phase 05 execution started
 
 1. **260720-mrg**: fixed the visual seam between the new Dashboard hero and the month-switcher row below it (user circled it) — added `margin-bottom` on the hero + matched the switcher's radius to 14px.
 2. **260720-off**: the subscriber-facing offer screen never sent the channel's photo/title or the blogger's About text — confirmed via reading `SubscriberStateOut` (only had `screen`/`status`/`invite_link`). Added `channel_title`/`channel_photo_data_uri`/`about` to that response and `GET /api/subscriber/state`, replaced the generic "💎 Присоединяйтесь к закрытому каналу" hero with the real channel identity (reusing the existing `.preview-card`/`.invisible` anti-layout-shift pattern), added the About text as a description (omitted entirely when empty — no "not filled in" placeholder shown to a subscriber). Existing compact oferta summary + "Открыть полный текст" link + "Принимаю" button unchanged.
@@ -117,6 +117,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P06 | 25min | 2 tasks | 3 files |
 | Phase 02 P07 | 5min | 1 tasks | 2 files |
 | Phase 02 P08 | 10min | 2 tasks | 3 files |
+| Phase 05 P01 | 8min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -138,6 +139,9 @@ Recent decisions affecting current work:
 - [Quick 260712-sij]: mint_invite_link() reuses channel_access.grant() verbatim rather than a parallel invite-creation path; POST /api/subscriber/invite-link takes no subscriber/subscription id parameter at all (identity from initData only) so cross-user leakage is structurally impossible, not just runtime-checked — closes new 02-UAT.md gap (confirmed subscriber's invite link always dead on repeat tap, found live 2026-07-12)
 - [Operational]: The dev uvicorn process must be restarted after ANY backend (Python) code change to take effect — it does not run with --reload. Frontend (app.js/styles.css/index.html) changes ARE picked up live since StaticFiles reads from disk on each request; only Python module changes require a restart. Discovered 2026-07-12 when a process running since 3:13am silently served stale backend code (404 on a brand-new route) through an entire afternoon/evening of "already fixed" backend work.
 - [Quick 260712-t7k]: t.me/+HASH invite links must be opened via tg.openTelegramLink(url), never tg.openLink(url) — per Telegram's WebApp JS API docs, openLink() is for arbitrary external URLs (correct for openPaymentLink's blogger payment link) and mishandles t.me links (confirmed live: hostname-not-found error even though the backend returned a correct full URL) — closes new 02-UAT.md gap found 2026-07-12
+- [Phase 05]: cryptography==50.0.0 install approved after blocking-human package-legitimacy checkpoint (PyCA library, false-positive SUS flag)
+- [Phase 05]: blogger_bot_token_encryption_key is a required (no-default) setting, mirroring bot_token's boot-blocking discipline
+- [Phase 05]: single-bot constraint line in CLAUDE.md/PROJECT.md reworded (not deleted) to reflect the two-bot direction
 
 ### Roadmap Evolution
 
@@ -245,7 +249,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-01T13:15:47.944Z
+Last session: 2026-08-01T13:49:22.367Z
 Stopped at: Phase 5 UI-SPEC approved
 
 1. Try to reproduce again first — note exact trigger, check if still happening

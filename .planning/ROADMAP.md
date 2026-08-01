@@ -170,6 +170,7 @@ Plans:
 **Goal**: A subscriber pays and gets/loses channel access through a bot branded to their blogger, not the shared platform bot — while the blogger keeps managing everything (dashboard, settings, price) from the one platform bot they already know.
 
 **Design (resolved 2026-08-01, still unconfirmed with Вова):** two bots, split by audience, not by feature-set duplication.
+
 - **Platform bot (existing, unchanged)** — stays the blogger's only control panel: onboarding, dashboard, settings, price/description. Blogger never needs to learn a second interface.
 - **Blogger's own bot (new, per blogger)** — subscriber-facing only: payment flow, receipt intake, channel invite-link issuance, kick-on-non-payment. This is the whole point of white-labeling — the subscriber sees the blogger's brand, not ours.
 - **Consequence forced by Telegram, not a design choice:** channel admin rights (needed to mint invite links and kick) must belong to the blogger's own bot, not the platform bot — Telegram permissions are per-bot-token. So the existing onboarding step "add the bot as channel admin" moves to target the blogger's new bot instead of the platform bot, even though the instruction for that step is still shown inside the platform bot's Mini App.
@@ -185,12 +186,12 @@ Plans:
   4. Blogger continues to manage everything (dashboard, settings, price, support relay) from the platform bot exactly as today — nothing about the blogger-facing Mini App or its screens changes.
   5. All subscriber-facing messaging (payment instructions, receipts, reminders, renewals, invite links, kicks) is sent through that blogger's own bot instead of the shared platform bot — every current `bot.send_message` call site touching a subscriber (`handlers.py`, `subscription_service.py`, `channel_access.py`) and cron job (`sweep_renewals`, `sweep_billing`, `sweep_resubmissions`) resolves the right per-blogger bot instead of the single global singleton. Blogger-facing messages (review-queue DMs, support relay) keep using the platform bot.
 
-**Plans**: 6 plans
+**Plans**: 1/6 plans executed
 Plans:
 
 **Wave 1**
 
-- [ ] 05-01-PLAN.md — Dependency + schema foundation: cryptography, encryption-key config, BloggerBot table + bot_setup_started_at, doc correction (D-05, D-07, D-08, D-09)
+- [x] 05-01-PLAN.md — Dependency + schema foundation: cryptography, encryption-key config, BloggerBot table + bot_setup_started_at, doc correction (D-05, D-07, D-08, D-09)
 
 **Wave 2** *(blocked on Wave 1)*
 
@@ -217,7 +218,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 (5 is exploratory, pe
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
 | 4. Blogger Operations & Platform Billing | 3/3 | Complete   | 2026-07-13 |
-| 5. White-Label Per-Blogger Bots | 0/6 | Planned | |
+| 5. White-Label Per-Blogger Bots | 1/6 | In Progress|  |
 
 **Goal:** A subscriber pays and gets/loses channel access through a bot branded to their blogger, not the shared platform bot — while the blogger keeps managing everything from the one platform bot they already know.
 **Requirements**: D-01..D-11 (CONTEXT.md decisions — no REQUIREMENTS.md IDs formalized for this phase)
