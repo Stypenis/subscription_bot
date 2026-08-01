@@ -10,11 +10,15 @@ client-session request middleware attached once per cached `Bot` instance
 cached process-lifetime, keyed by blogger_id, and closed only on app
 shutdown -- never rebuilt per webhook request.
 """
+import functools
 import logging
 import secrets
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramAPIError, TelegramUnauthorizedError
+from aiogram.types import MenuButtonWebApp, WebAppInfo
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +31,11 @@ from app.db.session import async_session_maker
 logger = logging.getLogger(__name__)
 
 _fernet = Fernet(settings.blogger_bot_token_encryption_key.encode())
+
+# Mirrors app/main.py's ALLOWED_UPDATES verbatim (RESEARCH.md Pattern 3) --
+# a blogger's own bot needs chat_member too, since the join-detection
+# revoke-on-join handler fires on ITS channel-admin events now.
+ALLOWED_UPDATES = ["message", "my_chat_member", "chat_member", "callback_query"]
 
 # D-08: DMed to the blogger via the PLATFORM bot the moment their
 # subscriber-facing bot's token is detected revoked/invalid. Never
@@ -47,6 +56,16 @@ class CorruptTokenError(Exception):
     """Raised when decrypt_token is given bytes that don't decrypt with the
     configured Fernet key -- a wrong/rotated key or a corrupted row. Never
     silently falls back to treating the row as "no bot configured"."""
+
+
+class BloggerBotNotConfiguredError(Exception):
+    """Raised by get_blogger_bot when the blogger has no usable BloggerBot
+    row (never configured, or in a non-usable state) -- a clear error
+    rather than a silently-broken Bot instance."""
+
+    def __init__(self, blogger_id: int):
+        self.blogger_id = blogger_id
+        super().__init__(f"blogger {blogger_id} has no configured bot")
 
 
 def encrypt_token(token: str) -> bytes:
@@ -153,3 +172,77 @@ async def mark_token_revoked(blogger_id: int) -> None:
             "Failed to notify blogger %s of revoked subscriber-facing bot token",
             blogger_id,
         )
+
+
+async def _revocation_detecting_middleware(make_request, bot_instance, method, *, blogger_id):
+    """RESEARCH.md Pattern 5: attached once per blogger Bot instance at
+    construction time, wraps every outbound Bot API call made through that
+    instance. TelegramUnauthorizedError is aiogram's precise signal for
+    Telegram's HTTP 401 (invalid/revoked bot token) -- the correct signal
+    for D-08, distinct from the broader TelegramAPIError/TelegramForbiddenError
+    set used elsewhere in this codebase for different problems."""
+    try:
+        return await make_request(bot_instance, method)
+    except TelegramUnauthorizedError:
+        await mark_token_revoked(blogger_id)
+        raise
+
+
+def _build_bot(token: str, blogger_id: int) -> Bot:
+    """Constructs a new Bot instance for a blogger with the same defaults as
+    the platform bot (app/bot/bot.py), and attaches the 401-detection
+    middleware bound to this blogger_id."""
+    bot_instance = Bot(token=token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot_instance.session.middleware(
+        functools.partial(_revocation_detecting_middleware, blogger_id=blogger_id)
+    )
+    return bot_instance
+
+
+async def get_blogger_bot(session: AsyncSession, blogger_id: int) -> Bot:
+    """Returns the cached, process-lifetime Bot instance for this blogger --
+    building and caching it on first use. Never constructs a fresh Bot per
+    call (RESEARCH.md Anti-Patterns to Avoid: connection/session leak).
+    Raises BloggerBotNotConfiguredError if the blogger has no usable row."""
+    cached = _bot_cache.get(blogger_id)
+    if cached is not None:
+        return cached
+
+    row = await get_row(session, blogger_id)
+    if row is None:
+        raise BloggerBotNotConfiguredError(blogger_id)
+
+    token = decrypt_token(row.encrypted_token)
+    bot_instance = _build_bot(token, blogger_id)
+    _bot_cache[blogger_id] = bot_instance
+    return bot_instance
+
+
+async def register_webhook(bot_instance: Bot, webhook_secret: str) -> None:
+    """D-06: sets the per-blogger webhook URL (secret-in-path, mirrors
+    app/main.py's _register_webhook pattern) and the Mini App menu button on
+    the blogger's own bot. Wrapped in try/except -- never raises out, mirrors
+    _register_webhook's startup-safe discipline."""
+    url = f"{settings.public_base_url}/webhook/telegram/blogger/{webhook_secret}"
+    try:
+        await bot_instance.set_webhook(url=url, allowed_updates=ALLOWED_UPDATES)
+        await bot_instance.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(
+                text="Открыть", web_app=WebAppInfo(url=settings.public_base_url)
+            )
+        )
+    except TelegramAPIError:
+        logger.exception("Failed to register webhook/menu button for blogger bot")
+
+
+async def close_all_blogger_bots() -> None:
+    """Shutdown hook (app/main.py's lifespan): closes every cached blogger
+    Bot's session and empties the cache. Each close is individually guarded
+    so one failure doesn't skip the rest."""
+    for blogger_id, bot_instance in list(_bot_cache.items()):
+        try:
+            await bot_instance.session.close()
+        except Exception:
+            logger.exception("Failed to close session for blogger %s bot", blogger_id)
+        finally:
+            _bot_cache.pop(blogger_id, None)

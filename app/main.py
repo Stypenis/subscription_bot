@@ -26,6 +26,7 @@ from app.bot.handlers import (
 from app.bot.handlers import router as channel_membership_router
 from app.config import settings
 from app.scheduler import build_scheduler, log_schedule
+from app.services import blogger_bot as blogger_bot_service
 
 # Configure ONLY the root logger, once, at import time -- so the app's own
 # getLogger(__name__) loggers (e.g. app.scheduler's liveness lines) actually
@@ -110,6 +111,14 @@ async def lifespan(_: FastAPI):
         scheduler.shutdown(wait=False)
     except Exception:
         logger.exception("Error shutting down scheduler")
+
+    # Phase 5 (D-08's Pitfall 3 fix): close every cached per-blogger Bot
+    # session on app shutdown -- these are never closed mid-process
+    # (RESEARCH.md Pitfall 3), only here, alongside the scheduler shutdown.
+    try:
+        await blogger_bot_service.close_all_blogger_bots()
+    except Exception:
+        logger.exception("Error closing cached blogger bot sessions")
 
 
 app = FastAPI(title="Subscription Bot", lifespan=lifespan)

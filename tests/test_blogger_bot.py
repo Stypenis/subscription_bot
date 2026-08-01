@@ -199,7 +199,10 @@ async def test_revocation_middleware_marks_token_revoked_and_reraises(monkeypatc
     async def _raise_unauthorized(*_args, **_kwargs):
         raise TelegramUnauthorizedError(method=None, message="Unauthorized")
 
-    monkeypatch.setattr(bot_instance, "get_me", _raise_unauthorized)
+    # Patch the session's actual outbound call (the middleware wraps THIS,
+    # not the high-level get_me() method) so the attached
+    # _revocation_detecting_middleware genuinely intercepts the 401.
+    monkeypatch.setattr(bot_instance.session, "make_request", _raise_unauthorized)
 
     with pytest.raises(TelegramUnauthorizedError):
         await bot_instance.get_me()
@@ -216,6 +219,10 @@ async def test_revocation_middleware_marks_token_revoked_and_reraises(monkeypatc
 
 @pytest.mark.asyncio
 async def test_register_webhook_sets_secret_in_path_and_menu_button(monkeypatch):
+    # Mirrors test_start_command.py's per-test monkeypatch of
+    # settings.public_base_url -- not set globally in conftest.py since some
+    # tests need it None, others a real value.
+    monkeypatch.setattr(blogger_bot_service.settings, "public_base_url", "https://example.com")
     blogger_id = await _seed_blogger(telegram_user_id=910000008)
     async with async_session_maker() as session:
         row = await blogger_bot_service.create_or_replace_blogger_bot(
