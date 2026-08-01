@@ -186,7 +186,7 @@ Plans:
   4. Blogger continues to manage everything (dashboard, settings, price, support relay) from the platform bot exactly as today — nothing about the blogger-facing Mini App or its screens changes.
   5. All subscriber-facing messaging (payment instructions, receipts, reminders, renewals, invite links, kicks) is sent through that blogger's own bot instead of the shared platform bot — every current `bot.send_message` call site touching a subscriber (`handlers.py`, `subscription_service.py`, `channel_access.py`) and cron job (`sweep_renewals`, `sweep_billing`, `sweep_resubmissions`) resolves the right per-blogger bot instead of the single global singleton. Blogger-facing messages (review-queue DMs, support relay) keep using the platform bot.
 
-**Plans**: 5/6 plans executed
+**Plans**: 5/7 plans executed (05-07 is a gap-closure fix added after real-device testing)
 Plans:
 
 **Wave 1**
@@ -206,6 +206,10 @@ Plans:
 
 - [x] 05-05-PLAN.md — handlers call-site fixes: _send_review_dm (platform bot + BufferedInputFile), _handle_review_action (subscriber DM via blogger bot) (D-01, D-10, D-11)
 - [ ] 05-06-PLAN.md — Frontend: "Свой бот" Settings row + 4-screen token-handoff flow + status poll (D-01, D-03, D-04, D-06, D-08, D-09)
+
+**Wave 5** *(gap closure — bot-aware Mini App auth; found via real-device testing)*
+
+- [ ] 05-07-PLAN.md — Make `get_current_blogger` bot-aware: platform-token fast path + O(n) fallback over active blogger bot tokens, so Mini App sessions opened via a blogger's own bot authenticate (was a silent 401 breaking the whole subscriber-facing white-label path) (D-02, D-05, D-10)
 
 ## Progress
 
