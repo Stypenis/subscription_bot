@@ -90,6 +90,23 @@ def _mock_send_document(monkeypatch) -> AsyncMock:
     return mock
 
 
+def _mock_get_blogger_bot(monkeypatch):
+    """Mocks blogger_bot_service.get_blogger_bot (as imported into
+    app.bot.handlers) to return a distinct fake Bot-like object -- never the
+    real platform `_bot()` singleton -- so a test can assert the subscriber
+    confirm/reject outcome DM went out on the BLOGGER's own bot (D-10), not
+    the platform bot the callback tap itself arrived on."""
+    from unittest.mock import MagicMock
+
+    from app.bot import handlers as handlers_module
+
+    fake_blogger_bot = MagicMock(name="fake_blogger_bot")
+    fake_blogger_bot.send_message = AsyncMock(return_value=None)
+    resolver = AsyncMock(return_value=fake_blogger_bot)
+    monkeypatch.setattr(handlers_module.blogger_bot_service, "get_blogger_bot", resolver)
+    return fake_blogger_bot, resolver
+
+
 def _query_with_mocked_message(query: "CallbackQuery") -> AsyncMock:
     """Attaches a mock `.message` (with an AsyncMock `edit_reply_markup`) to a
     CallbackQuery instance, bypassing pydantic field validation via
@@ -454,6 +471,10 @@ async def test_send_review_dm_falls_back_to_text_on_media_send_failure(monkeypat
 
 @pytest.mark.asyncio
 async def test_reject_callback_twice_sends_subscriber_dm_only_once(monkeypatch):
+    """The subscriber reject-outcome DM must go through the blogger's OWN
+    bot (D-10, 05-05-PLAN.md Task 2), resolved via get_blogger_bot -- the
+    callback itself is still tapped in the platform bot, but that platform
+    bot's send_message must NOT receive this DM."""
     from app.bot.handlers import (
         _REJECT_OUTCOME_MESSAGE,
         ReviewAction,
@@ -473,7 +494,8 @@ async def test_reject_callback_twice_sends_subscriber_dm_only_once(monkeypatch):
     )
 
     answer_mock = _mock_answer_callback_query(monkeypatch)
-    send_message_mock = _mock_send_message(monkeypatch)
+    platform_send_message_mock = _mock_send_message(monkeypatch)
+    fake_blogger_bot, resolver = _mock_get_blogger_bot(monkeypatch)
 
     callback_data = ReviewCallback(action=ReviewAction.reject, payment_id=payment_id)
 
@@ -493,8 +515,14 @@ async def test_reject_callback_twice_sends_subscriber_dm_only_once(monkeypatch):
     _query_with_mocked_message(second_query)
     await on_review_reject(second_query, callback_data, _bot())
 
-    # Exactly one reject DM to the subscriber across both invocations.
-    send_message_mock.assert_awaited_once_with(subscriber_telegram_id, _REJECT_OUTCOME_MESSAGE)
+    # Exactly one reject DM to the subscriber across both invocations,
+    # via the resolved blogger bot -- never the platform bot.
+    fake_blogger_bot.send_message.assert_awaited_once_with(
+        subscriber_telegram_id, _REJECT_OUTCOME_MESSAGE
+    )
+    platform_send_message_mock.assert_not_awaited()
+    resolver.assert_awaited_once()
+    assert resolver.call_args.args[1] == blogger_id
 
     async with async_session_maker() as session:
         result = await session.execute(select(Payment).where(Payment.id == payment_id))
@@ -512,6 +540,7 @@ async def test_reject_callback_twice_sends_subscriber_dm_only_once(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_confirm_callback_twice_sends_subscriber_dm_only_once(monkeypatch):
+    """Same D-10 assertion as the reject test above, for the confirm path."""
     from app.bot.handlers import (
         _CONFIRM_OUTCOME_MESSAGE,
         ReviewAction,
@@ -532,7 +561,8 @@ async def test_confirm_callback_twice_sends_subscriber_dm_only_once(monkeypatch)
     )
 
     _mock_answer_callback_query(monkeypatch)
-    send_message_mock = _mock_send_message(monkeypatch)
+    platform_send_message_mock = _mock_send_message(monkeypatch)
+    fake_blogger_bot, resolver = _mock_get_blogger_bot(monkeypatch)
 
     callback_data = ReviewCallback(action=ReviewAction.confirm, payment_id=payment_id)
 
@@ -552,11 +582,87 @@ async def test_confirm_callback_twice_sends_subscriber_dm_only_once(monkeypatch)
     _query_with_mocked_message(second_query)
     await on_review_confirm(second_query, callback_data, _bot())
 
-    send_message_mock.assert_awaited_once_with(subscriber_telegram_id, _CONFIRM_OUTCOME_MESSAGE)
+    fake_blogger_bot.send_message.assert_awaited_once_with(
+        subscriber_telegram_id, _CONFIRM_OUTCOME_MESSAGE
+    )
+    platform_send_message_mock.assert_not_awaited()
+    resolver.assert_awaited_once()
+    assert resolver.call_args.args[1] == blogger_id
 
     async with async_session_maker() as session:
         payment = await subscription_service.get_payment(session, payment_id)
         assert payment.status == "confirmed"
+
+
+@pytest.mark.asyncio
+async def test_commission_confirm_dm_stays_on_platform_bot(monkeypatch):
+    """05-05-PLAN.md Task 2, threat T-05-05-03 (accept): the commission
+    branch (payment.platform_invoice_id set) is untouched by the D-10 fix
+    above -- its outcome DM to the PAYING BLOGGER stays on the platform bot
+    (D-11), never routed through get_blogger_bot."""
+    from app.db.models import PlatformInvoice
+    from app.services import billing_service
+
+    blogger_id, blogger_telegram_id = await _seed_blogger_with_channel(
+        telegram_user_id=600000999, slug="review-slug-commission", price=500,
+        inn="1234567890", chat_id=-1002111111117,
+    )
+
+    async with async_session_maker() as session:
+        invoice = PlatformInvoice(
+            blogger_id=blogger_id,
+            period_start=datetime(2026, 7, 1, tzinfo=timezone.utc),
+            period_end=datetime(2026, 8, 1, tzinfo=timezone.utc),
+            confirmed_count=2,
+            commission_amount=20,
+        )
+        session.add(invoice)
+        await session.commit()
+
+    platform_send_message_mock = _mock_send_message(monkeypatch)
+    _mock_send_photo(monkeypatch)
+    answer_mock = _mock_answer_callback_query(monkeypatch)
+    _, resolver = _mock_get_blogger_bot(monkeypatch)
+
+    async with async_session_maker() as session:
+        outcome = await billing_service.submit_commission_receipt(
+            session,
+            _bot(),
+            blogger_telegram_id=blogger_telegram_id,
+            file_bytes=_VALID_PNG_BYTES,
+            content_type="image/jpeg",
+            kind="screenshot",
+            message_date=datetime.now(timezone.utc),
+        )
+
+    from app.bot.handlers import ReviewAction, ReviewCallback, on_review_confirm
+    from app.config import settings
+
+    callback_data = ReviewCallback(action=ReviewAction.confirm, payment_id=outcome.payment_id)
+    admin_query = CallbackQuery(
+        id="cb-commission-platform-bot",
+        from_user=User(
+            id=settings.platform_admin_telegram_id, is_bot=False, first_name="Admin"
+        ),
+        chat_instance="test",
+    )
+    _query_with_mocked_message(admin_query)
+    await on_review_confirm(admin_query, callback_data, _bot())
+
+    async with async_session_maker() as session:
+        result = await session.execute(select(Payment).where(Payment.id == outcome.payment_id))
+        payment = result.scalar_one()
+        assert payment.status == "confirmed"
+
+    # DM to the paying blogger went via the platform bot, never resolved
+    # through get_blogger_bot (that resolver is only invoked on the
+    # subscriber-payment branch).
+    commission_calls = [
+        call for call in platform_send_message_mock.await_args_list
+        if call.args[0] == blogger_telegram_id
+    ]
+    assert len(commission_calls) == 1
+    resolver.assert_not_awaited()
 
 
 # --- Quick task 260717-0ud: review-queue DM shows the receipt's Telegram --
