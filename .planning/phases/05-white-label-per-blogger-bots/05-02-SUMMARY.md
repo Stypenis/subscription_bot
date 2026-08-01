@@ -196,3 +196,7 @@ None new for this plan. Per Plan 01's `05-01-SUMMARY.md`, `BLOGGER_BOT_TOKEN_ENC
 ---
 *Phase: 05-white-label-per-blogger-bots*
 *Completed: 2026-08-01*
+
+## Self-Check: PASSED
+
+All created/modified files (app/services/blogger_bot.py, tests/test_blogger_bot.py, app/main.py, this SUMMARY.md) and task commits (e7e7dc1, 2423f82, 2aebc2e, 37d07fa) verified present on disk / in git log.
