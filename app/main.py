@@ -26,6 +26,7 @@ from app.bot.handlers import (
 )
 from app.bot.handlers import router as channel_membership_router
 from app.config import settings
+from app.db.session import async_session_maker
 from app.scheduler import build_scheduler, log_schedule
 from app.services import blogger_bot as blogger_bot_service
 
@@ -150,6 +151,32 @@ async def telegram_webhook(secret: str, request: Request) -> dict:
     update_data = await request.json()
     update = Update.model_validate(update_data)
     await dp.feed_update(bot=bot, update=update)
+    return {"ok": True}
+
+
+@app.post("/webhook/telegram/blogger/{webhook_secret}")
+async def blogger_telegram_webhook(webhook_secret: str, request: Request) -> dict:
+    """Per-blogger sibling of telegram_webhook() (Phase 5 Plan 03, T-05-03-02):
+    feeds updates for a blogger's OWN bot into the shared Dispatcher.
+
+    Authenticates via a per-BloggerBot-row, unguessable webhook_secret in the
+    path (never the bot token itself, RESEARCH.md Anti-Patterns) looked up
+    against the DB -- an active row matching the secret is required, else
+    403. Same constant-time-compare discipline note as the platform route
+    applies in spirit here too, though a DB-indexed lookup (rather than a
+    single fixed-value compare) is the actual mechanism.
+    """
+    async with async_session_maker() as session:
+        row = await blogger_bot_service.get_by_webhook_secret(session, webhook_secret)
+        if row is None or row.status != "active":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="Invalid webhook secret"
+            )
+        bot_instance = await blogger_bot_service.get_blogger_bot(session, row.blogger_id)
+
+    update_data = await request.json()
+    update = Update.model_validate(update_data, context={"bot": bot_instance})
+    await dp.feed_update(bot=bot_instance, update=update)
     return {"ok": True}
 
 
