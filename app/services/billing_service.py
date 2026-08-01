@@ -31,7 +31,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from aiogram import Bot
-from aiogram.types import BufferedInputFile
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -364,12 +363,14 @@ async def submit_commission_receipt(
             commission_amount=invoice.commission_amount,
             kind_label=_KIND_LABELS.get(kind, kind),
         )
-        extension = "pdf" if kind == "pdf" else "jpg"
-        media = BufferedInputFile(file_bytes, filename=f"commission_receipt.{extension}")
+        # 05-05-PLAN.md Task 1: _send_review_dm no longer takes a `bot`/
+        # pre-built media -- it always sends via the platform bot singleton
+        # and builds its own BufferedInputFile from the raw bytes (D-11
+        # unchanged: commission review DM stays on the platform bot).
         await _send_review_dm(
-            bot,
             settings.platform_admin_telegram_id,
-            media,
+            file_bytes,
+            content_type,
             kind,
             caption,
             build_review_keyboard(payment.id),

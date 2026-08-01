@@ -37,6 +37,7 @@ from aiogram.types import (
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
 
+from app.bot.bot import bot as platform_bot
 from app.config import settings
 from app.db.models import Blogger, BloggerBot, ChannelLink, PlatformInvoice, Subscriber, Subscription
 from app.db.session import async_session_maker
@@ -271,32 +272,47 @@ def _outcome_reply(
 
 
 async def _send_review_dm(
-    bot,
     chat_id: int,
-    file_id: str,
+    file_bytes: bytes,
+    content_type: str,
     kind: str,
     caption: str,
     reply_markup: InlineKeyboardMarkup,
 ) -> None:
     """Sends the blogger's review-queue DM with the actual receipt file
-    attached (02-UAT.md Gaps §3) -- reuses the already-uploaded Telegram
-    file_id, no re-download/re-upload. Screenshot kind -> send_photo, pdf
-    kind -> send_document, both carrying the exact _review_queue_text
-    caption and build_review_keyboard reply_markup so the review buttons
-    live on the media message itself. Falls back to the original
-    text-only send_message if the media send fails (bad/expired file_id,
-    Telegram API error) so the blogger still gets a reviewable item."""
+    attached (02-UAT.md Gaps §3), always via the PLATFORM bot (D-11 --
+    review DM is blogger-facing, but this call site must never assume the
+    receipt arrived on the same bot the review DM goes out on now that
+    Phase 5 introduces a second, per-blogger bot).
+
+    Takes the already-downloaded receipt bytes (not a Telegram file_id) and
+    re-uploads them as a BufferedInputFile: a file_id obtained by the
+    blogger's OWN bot is bot-scoped and invalid for the platform bot, so
+    reusing it here would silently fail and fall through to the text-only
+    fallback below, losing the receipt image for review (05-RESEARCH.md
+    Pitfall 1).
+
+    Screenshot kind -> send_photo, pdf kind -> send_document, both carrying
+    the exact _review_queue_text caption and build_review_keyboard
+    reply_markup so the review buttons live on the media message itself.
+    Falls back to the original text-only send_message if the media send
+    fails (bad bytes, Telegram API error) so the blogger still gets a
+    reviewable item."""
+    filename = "receipt.pdf" if kind == "pdf" else "receipt.jpg"
+    media = BufferedInputFile(file_bytes, filename=filename)
     try:
         if kind == "screenshot":
-            await bot.send_photo(chat_id, photo=file_id, caption=caption, reply_markup=reply_markup)
+            await platform_bot.send_photo(
+                chat_id, photo=media, caption=caption, reply_markup=reply_markup
+            )
         elif kind == "pdf":
-            await bot.send_document(
-                chat_id, document=file_id, caption=caption, reply_markup=reply_markup
+            await platform_bot.send_document(
+                chat_id, document=media, caption=caption, reply_markup=reply_markup
             )
         else:
-            await bot.send_message(chat_id, caption, reply_markup=reply_markup)
+            await platform_bot.send_message(chat_id, caption, reply_markup=reply_markup)
     except TelegramAPIError:
-        await bot.send_message(chat_id, caption, reply_markup=reply_markup)
+        await platform_bot.send_message(chat_id, caption, reply_markup=reply_markup)
 
 
 async def _handle_incoming_receipt(
@@ -359,9 +375,9 @@ async def _handle_incoming_receipt(
         # before a Payment was ever inserted, per receipt_service.py).
         if blogger is not None:
             await _send_review_dm(
-                bot,
                 blogger.telegram_user_id,
-                telegram_file.file_id,
+                file_bytes,
+                content_type,
                 kind,
                 _review_queue_text(
                     message.from_user.username,
