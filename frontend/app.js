@@ -186,6 +186,29 @@
   var settingsBackgroundUpload = document.getElementById("settings-background-upload");
   var settingsBackgroundRemove = document.getElementById("settings-background-remove");
 
+  // Phase 5 Plan 06: white-label per-blogger bot token-handoff flow
+  // (05-UI-SPEC.md Screens A-D), reached from the new "Свой бот" Settings row.
+  var settingsBotRow = document.getElementById("settings-bot-row");
+  var settingsBotValue = document.getElementById("settings-bot-value");
+  var botSetupInstructionsSection = document.getElementById("bot-setup-instructions-section");
+  var botSetupOpenBotfather = document.getElementById("bot-setup-open-botfather");
+  var botSetupArmButton = document.getElementById("bot-setup-arm-button");
+  var botSetupWaitingSection = document.getElementById("bot-setup-waiting-section");
+  var botSetupOpenBotChat = document.getElementById("bot-setup-open-bot-chat");
+  var botSetupTokenError = document.getElementById("bot-setup-token-error");
+  var botSetupAdminSection = document.getElementById("bot-setup-admin-section");
+  var botSetupAdminUsername = document.getElementById("bot-setup-admin-username");
+  var botSetupAdminChannelName = document.getElementById("bot-setup-admin-channel-name");
+  var botSetupAdminChannelPhoto = document.getElementById("bot-setup-admin-channel-photo");
+  var botSetupAdminChannelTitle = document.getElementById("bot-setup-admin-channel-title");
+  var botSetupOpenChannel = document.getElementById("bot-setup-open-channel");
+  var botSetupAdminBadge = document.getElementById("bot-setup-admin-badge");
+  var botSetupDoneSection = document.getElementById("bot-setup-done-section");
+  var botSetupDoneUsername = document.getElementById("bot-setup-done-username");
+  var botSetupDoneButton = document.getElementById("bot-setup-done-button");
+  var lastBotSetupStatus = null; // last GET /api/blogger/bot-setup-status response
+  var botSetupPollTimer = null; // recursive setTimeout handle -- always cleared on screen navigation (T-05-06-03)
+
   var offerSection = document.getElementById("offer-section");
   var offerChannelPhoto = document.getElementById("offer-channel-photo");
   var offerChannelTitle = document.getElementById("offer-channel-title");
@@ -328,6 +351,12 @@
     settingsCompliance: { title: "Приём оплат", subtitle: "" },
     // quick task 260722-6z0.
     backgroundEdit: { title: "Фон страницы", subtitle: "" },
+    // Phase 5 Plan 06 -- white-label per-blogger bot token-handoff flow
+    // (05-UI-SPEC.md Screens A-D), reached from the "Свой бот" Settings row.
+    botSetupInstructions: { title: "Свой бот", subtitle: "Шаг 1 из 3" },
+    botSetupWaiting: { title: "Свой бот", subtitle: "Шаг 2 из 3" },
+    botSetupAdmin: { title: "Свой бот", subtitle: "Шаг 3 из 3" },
+    botSetupDone: { title: "Готово", subtitle: "" },
     offer: { title: "Оферта", subtitle: "" },
     offerFulltext: { title: "Оферта", subtitle: "Полный текст" },
     payment: { title: "Оплата и подтверждение", subtitle: "" },
@@ -378,6 +407,10 @@
     aboutEditSection.classList.add("hidden");
     settingsComplianceSection.classList.add("hidden");
     backgroundEditSection.classList.add("hidden");
+    botSetupInstructionsSection.classList.add("hidden");
+    botSetupWaitingSection.classList.add("hidden");
+    botSetupAdminSection.classList.add("hidden");
+    botSetupDoneSection.classList.add("hidden");
     offerSection.classList.add("hidden");
     offerFulltextSection.classList.add("hidden");
     paymentSection.classList.add("hidden");
@@ -392,6 +425,11 @@
 
   function showScreen(name) {
     currentScreen = name;
+    // T-05-06-03: the bot-setup status poll must never survive a navigation
+    // away from Screens B/C -- clearing unconditionally here (regardless of
+    // destination) is the single choke point that guarantees it, rather than
+    // relying on every individual navigation call site to remember.
+    clearBotSetupPoll();
     hideAllSections();
 
     var meta = SCREEN_META[name];
@@ -459,6 +497,26 @@
     } else if (name === "backgroundEdit") {
       backgroundEditSection.classList.remove("hidden");
       renderBackgroundPreview(lastSettings && lastSettings.background_image_data_uri);
+    } else if (name === "botSetupInstructions") {
+      botSetupInstructionsSection.classList.remove("hidden");
+    } else if (name === "botSetupWaiting") {
+      botSetupWaitingSection.classList.remove("hidden");
+      if (botSetupTokenError) {
+        botSetupTokenError.classList.add("hidden");
+      }
+      startBotSetupPoll();
+    } else if (name === "botSetupAdmin") {
+      botSetupAdminSection.classList.remove("hidden");
+      renderBotSetupAdminScreen();
+      startBotSetupPoll();
+    } else if (name === "botSetupDone") {
+      botSetupDoneSection.classList.remove("hidden");
+      if (botSetupDoneUsername) {
+        botSetupDoneUsername.textContent =
+          lastBotSetupStatus && lastBotSetupStatus.bot_username
+            ? "@" + lastBotSetupStatus.bot_username
+            : "—";
+      }
     } else if (name === "offer") {
       offerSection.classList.remove("hidden");
     } else if (name === "offerFulltext") {
@@ -518,6 +576,15 @@
     } else if (currentScreen === "aboutEdit") {
       showScreen("settings");
     } else if (currentScreen === "backgroundEdit") {
+      showScreen("settings");
+    } else if (
+      currentScreen === "botSetupInstructions" ||
+      currentScreen === "botSetupWaiting" ||
+      currentScreen === "botSetupAdmin" ||
+      currentScreen === "botSetupDone"
+    ) {
+      // Poll timer (Screens B/C) is already cleared inside showScreen()
+      // itself -- no separate cleanup needed here.
       showScreen("settings");
     } else if (currentScreen === "settingsCompliance") {
       showScreen("settings");
@@ -994,6 +1061,7 @@
         }
         loadSettingsChannel(data);
         renderSetupChecklist(data);
+        loadBotSetupStatus();
       })
       .catch(function () {
         if (!lastSettings) {
@@ -1002,6 +1070,241 @@
           settingsLinkValue.textContent = "—";
         }
       });
+  }
+
+  // Phase 5 Plan 06 -- populates the "Свой бот" Settings row value from the
+  // current BloggerBot state (05-UI-SPEC.md Copywriting Contract). Separate
+  // fetch from GET /api/blogger/settings (own endpoint per Plan 03) rather
+  // than folded into that response, so this row's state can be re-polled
+  // independently of the rest of Settings.
+  function renderBotSetupRow(data) {
+    lastBotSetupStatus = data;
+    if (!settingsBotValue) {
+      return;
+    }
+    settingsBotValue.style.color = "";
+    if (!data || data.status === "none" || data.status === "pending") {
+      settingsBotValue.textContent = data && data.status === "pending" ? "Настраивается" : "";
+    } else if (data.status === "active") {
+      settingsBotValue.textContent = data.bot_username ? "@" + data.bot_username : "";
+    } else if (data.status === "revoked") {
+      settingsBotValue.textContent = "Токен недействителен";
+      settingsBotValue.style.color = "var(--color-destructive)";
+    }
+  }
+
+  function loadBotSetupStatus() {
+    apiFetch("/api/blogger/bot-setup-status")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(renderBotSetupRow)
+      .catch(function () {
+        // Network/auth hiccup -- leave whatever was last rendered (or the
+        // initial empty state) rather than showing a misleading error state
+        // on a row that isn't the focus of this screen load.
+      });
+  }
+
+  if (settingsBotRow) {
+    settingsBotRow.addEventListener("click", function () {
+      hapticImpact("light");
+      // Always Screen A, including when status === "revoked" -- D-09 treats
+      // any resubmission as a fresh setup, never an in-place edit.
+      showScreen("botSetupInstructions");
+    });
+  }
+
+  // --- White-label per-blogger bot token-handoff flow (Phase 5 Plan 06,
+  // 05-UI-SPEC.md Screens A-D) -------------------------------------------
+
+  // The platform bot's own chat link, derived from the already-known
+  // page_url (shaped https://t.me/<bot_username>?startapp=<slug>, D-08) --
+  // avoids a new backend field just to link back to the chat this Mini App
+  // is already running inside (Screen B's "Открыть чат с ботом").
+  function platformBotChatLink() {
+    if (!lastSettings || !lastSettings.page_url) {
+      return null;
+    }
+    var match = lastSettings.page_url.match(/^https?:\/\/t\.me\/([^/?]+)/);
+    return match ? "https://t.me/" + match[1] : null;
+  }
+
+  // Deep-links to the blogger's own channel via Telegram's "t.me/c/<id>"
+  // convention (strips the "-100" supergroup/channel prefix) -- reliable
+  // for a user who is already a member, which the blogger always is (they
+  // are the channel's admin/creator). No dedicated invite-link endpoint
+  // exists for the blogger's own channel (unlike the subscriber-facing
+  // mint_invite_link flow), so this reuses the already-known channel_chat_id
+  // from GET /api/blogger/settings rather than adding new backend surface.
+  function channelDeepLink(chatId) {
+    if (chatId == null) {
+      return null;
+    }
+    var idStr = String(chatId);
+    return idStr.indexOf("-100") === 0 ? "https://t.me/c/" + idStr.slice(4) : null;
+  }
+
+  function clearBotSetupPoll() {
+    if (botSetupPollTimer) {
+      clearTimeout(botSetupPollTimer);
+      botSetupPollTimer = null;
+    }
+  }
+
+  function pollBotSetupStatus() {
+    apiFetch("/api/blogger/bot-setup-status")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        lastBotSetupStatus = data;
+        if (currentScreen === "botSetupWaiting" && data.status === "active") {
+          showScreen("botSetupAdmin");
+          return;
+        }
+        if (currentScreen === "botSetupAdmin" && data.bot_is_channel_admin) {
+          if (botSetupAdminBadge) {
+            botSetupAdminBadge.className = "status-badge status-badge--success";
+            botSetupAdminBadge.textContent = "Готово";
+          }
+          clearBotSetupPoll();
+          // Brief "Готово" confirmation beat before auto-advancing
+          // (05-UI-SPEC.md Screen Inventory row C), mirrors the existing
+          // hapticNotify-then-navigate rhythm used elsewhere in this file.
+          hapticNotify("success");
+          setTimeout(function () {
+            showScreen("botSetupDone");
+          }, 900);
+          return;
+        }
+        // Screen B validation-failure copy (bot-setup-status carries no
+        // distinct "invalid token" signal today -- app/api/blogger.py's
+        // BotSetupStatusOut only exposes status/bot_username/
+        // bot_is_channel_admin, and an invalid submission leaves status at
+        // "none" exactly like "not yet sent". #bot-setup-token-error stays
+        // wired for whenever a future backend revision adds such a signal;
+        // the blogger already sees the bot's own chat reply describing the
+        // failure (app/bot/handlers.py::on_bot_token, Plan 03) in the
+        // meantime, so this is a display-only gap, not a functional one.
+        if (currentScreen === "botSetupWaiting" || currentScreen === "botSetupAdmin") {
+          botSetupPollTimer = setTimeout(pollBotSetupStatus, 2500);
+        }
+      })
+      .catch(function () {
+        if (currentScreen === "botSetupWaiting" || currentScreen === "botSetupAdmin") {
+          botSetupPollTimer = setTimeout(pollBotSetupStatus, 2500);
+        }
+      });
+  }
+
+  function startBotSetupPoll() {
+    clearBotSetupPoll();
+    pollBotSetupStatus();
+  }
+
+  function renderBotSetupAdminScreen() {
+    if (botSetupAdminUsername) {
+      botSetupAdminUsername.textContent =
+        lastBotSetupStatus && lastBotSetupStatus.bot_username
+          ? "@" + lastBotSetupStatus.bot_username
+          : "@—";
+    }
+    var channelName = (lastSettings && lastSettings.channel_title) || "—";
+    if (botSetupAdminChannelName) {
+      botSetupAdminChannelName.textContent = channelName;
+    }
+    if (botSetupAdminChannelTitle) {
+      botSetupAdminChannelTitle.textContent = channelName;
+    }
+    if (botSetupAdminChannelPhoto) {
+      botSetupAdminChannelPhoto.classList.remove("invisible");
+      if (lastSettings && lastSettings.channel_photo_data_uri) {
+        botSetupAdminChannelPhoto.classList.remove("hidden");
+        botSetupAdminChannelPhoto.src = lastSettings.channel_photo_data_uri;
+      } else {
+        botSetupAdminChannelPhoto.classList.add("hidden");
+      }
+    }
+    if (botSetupAdminBadge) {
+      botSetupAdminBadge.className = "status-badge status-badge--warning";
+      botSetupAdminBadge.textContent = "Ожидаем добавления";
+    }
+  }
+
+  if (botSetupOpenBotfather) {
+    botSetupOpenBotfather.addEventListener("click", function () {
+      hapticImpact("light");
+      if (tg && tg.openTelegramLink) {
+        tg.openTelegramLink("https://t.me/BotFather");
+      } else {
+        window.open("https://t.me/BotFather", "_blank");
+      }
+    });
+  }
+
+  if (botSetupArmButton) {
+    botSetupArmButton.addEventListener("click", function () {
+      hapticImpact("medium");
+      botSetupArmButton.disabled = true;
+      apiFetch("/api/blogger/bot-setup/arm", { method: "POST" })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Request failed: " + response.status);
+          }
+          return response.json();
+        })
+        .then(function () {
+          botSetupArmButton.disabled = false;
+          showScreen("botSetupWaiting");
+        })
+        .catch(function () {
+          botSetupArmButton.disabled = false;
+          hapticNotify("error");
+          if (tg && tg.showAlert) {
+            tg.showAlert("Не удалось начать настройку. Попробуйте ещё раз.");
+          }
+        });
+    });
+  }
+
+  if (botSetupOpenBotChat) {
+    botSetupOpenBotChat.addEventListener("click", function () {
+      hapticImpact("light");
+      var link = platformBotChatLink();
+      if (link && tg && tg.openTelegramLink) {
+        tg.openTelegramLink(link);
+      } else if (tg) {
+        tg.close();
+      }
+    });
+  }
+
+  if (botSetupOpenChannel) {
+    botSetupOpenChannel.addEventListener("click", function () {
+      hapticImpact("light");
+      var link = channelDeepLink(lastSettings && lastSettings.channel_chat_id);
+      if (link && tg && tg.openTelegramLink) {
+        tg.openTelegramLink(link);
+      } else if (tg && tg.showAlert) {
+        tg.showAlert(
+          "Откройте канал «" + ((lastSettings && lastSettings.channel_title) || "") + "» в списке чатов Telegram."
+        );
+      }
+    });
+  }
+
+  if (botSetupDoneButton) {
+    botSetupDoneButton.addEventListener("click", function () {
+      hapticImpact("light");
+      showScreen("settings");
+    });
   }
 
   // Mirrors loadChannelPreview's authenticated-fetch pattern (Screen 3) so
