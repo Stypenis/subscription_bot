@@ -7,6 +7,7 @@ channels is this bot admin in" (01-RESEARCH.md Pattern 1). Gaps in listening
 create permanent, unrecoverable-without-a-manual-recheck gaps in D-04's list
 (Pitfall 1) — so this router must be live from the very first deploy.
 """
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -51,6 +52,8 @@ from app.services import (
     support_service,
 )
 from app.services import blogger_bot as blogger_bot_service
+
+logger = logging.getLogger(__name__)
 
 router = Router(name="channel_membership")
 
@@ -764,11 +767,35 @@ async def _handle_review_action(
             if action == ReviewAction.confirm:
                 await subscription_service.confirm_payment(session, payment)
                 await bot.answer_callback_query(query.id, text="Подтверждено")
-                await bot.send_message(subscriber_telegram_id, _CONFIRM_OUTCOME_MESSAGE)
+                outcome_message = _CONFIRM_OUTCOME_MESSAGE
             else:
                 await subscription_service.reject_payment(session, payment)
                 await bot.answer_callback_query(query.id, text="Отклонено")
-                await bot.send_message(subscriber_telegram_id, _REJECT_OUTCOME_MESSAGE)
+                outcome_message = _REJECT_OUTCOME_MESSAGE
+
+            # D-10: the SUBSCRIBER-facing outcome DM must go through the
+            # blogger's OWN bot, not the platform bot this callback tap
+            # arrived on (05-05-PLAN.md Task 2, the "most easily-missed"
+            # audience mismatch per 05-RESEARCH.md Pattern 4). The state
+            # mutation above already happened and is never rolled back if
+            # the blogger's bot turns out to be unresolvable -- mirrors the
+            # defensive get_blogger_bot pattern in subscription_service.py's
+            # sweep helpers: log and skip the DM rather than raise
+            # uncaught, so the callback still gets answered.
+            try:
+                blogger_bot = await blogger_bot_service.get_blogger_bot(
+                    session, payment.blogger_id
+                )
+            except (
+                blogger_bot_service.BloggerBotNotConfiguredError,
+                blogger_bot_service.CorruptTokenError,
+            ) as exc:
+                logger.warning(
+                    "_handle_review_action: skipping subscriber outcome DM, "
+                    "blogger %s bot not resolvable (%s)", payment.blogger_id, exc,
+                )
+            else:
+                await blogger_bot.send_message(subscriber_telegram_id, outcome_message)
 
         # Remove the inline keyboard so this message can't be re-actioned
         # (belt-and-braces alongside the status guard above). Editing may
