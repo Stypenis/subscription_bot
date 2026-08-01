@@ -5,16 +5,16 @@ milestone_name: milestone
 current_phase: 05
 current_phase_name: white-label-per-blogger-bots
 status: executing
-stopped_at: Completed 05-03-PLAN.md
-last_updated: "2026-08-01T20:20:40.613Z"
+stopped_at: Completed 05-04-PLAN.md
+last_updated: "2026-08-01T20:36:13.224Z"
 last_activity: 2026-08-01
 last_activity_desc: Phase 05 execution started
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 25
-  completed_plans: 21
-  percent: 84
+  completed_plans: 22
+  percent: 60
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 ## Current Position
 
 Phase: 05 (white-label-per-blogger-bots) — EXECUTING
-Plan: 4 of 6
+Plan: 5 of 6
 Status: Ready to execute
 Last activity: 2026-08-01 — Phase 05 execution started
 
@@ -120,6 +120,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P01 | 8min | 3 tasks | 6 files |
 | Phase 05 P02 | 9min | 2 tasks | 3 files |
 | Phase 05 P03 | 15min | 3 tasks | 6 files |
+| Phase 05 P04 | 14min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -148,6 +149,7 @@ Recent decisions affecting current work:
 - [Phase 05]: get_blogger_bot caches one Bot per blogger_id for process lifetime, evicted only on token replace/revocation, closed only at app shutdown -- never rebuilt per webhook request
 - [Phase 05]: Combined all three tasks' RED test coverage into a single commit (mirrors Plan 02's precedent)
 - [Phase 05]: Chat confirmation reply after token acceptance reuses 05-UI-SPEC.md's Screen C body copy verbatim, no invented prose
+- [Phase 05]: Phase 05: five renewal/grace/resubmission sweeps resolve per-blogger bot per iteration (D-10); sweep_renewals.py/sweep_resubmissions.py drop the shared platform bot + per-run session close, sweep_billing.py (D-11) untouched
 
 ### Roadmap Evolution
 
@@ -255,8 +257,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-01T20:19:48.197Z
-Stopped at: Completed 05-02-PLAN.md
+Last session: 2026-08-01T20:36:13.218Z
+Stopped at: Completed 05-04-PLAN.md
 
 1. Try to reproduce again first — note exact trigger, check if still happening
 2. If yes, check cloudflared's own log during a hang (not checked yet this session)

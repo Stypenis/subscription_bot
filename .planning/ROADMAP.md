@@ -186,7 +186,7 @@ Plans:
   4. Blogger continues to manage everything (dashboard, settings, price, support relay) from the platform bot exactly as today — nothing about the blogger-facing Mini App or its screens changes.
   5. All subscriber-facing messaging (payment instructions, receipts, reminders, renewals, invite links, kicks) is sent through that blogger's own bot instead of the shared platform bot — every current `bot.send_message` call site touching a subscriber (`handlers.py`, `subscription_service.py`, `channel_access.py`) and cron job (`sweep_renewals`, `sweep_billing`, `sweep_resubmissions`) resolves the right per-blogger bot instead of the single global singleton. Blogger-facing messages (review-queue DMs, support relay) keep using the platform bot.
 
-**Plans**: 3/6 plans executed
+**Plans**: 4/6 plans executed
 Plans:
 
 **Wave 1**
@@ -200,7 +200,7 @@ Plans:
 **Wave 3** *(blocked on Wave 2)*
 
 - [x] 05-03-PLAN.md — Onboarding backend: token-intake router (getMe validate, encrypt/store, delete message), per-blogger webhook route, arm + status API endpoints (D-03, D-04, D-05, D-06, D-07, D-09)
-- [ ] 05-04-PLAN.md — Sweep migration: 5 renewal/grace/resubmission sweeps resolve per-blogger bot per iteration; jobs drop shared bot; billing unchanged (D-02, D-10, D-11)
+- [x] 05-04-PLAN.md — Sweep migration: 5 renewal/grace/resubmission sweeps resolve per-blogger bot per iteration; jobs drop shared bot; billing unchanged (D-02, D-10, D-11)
 
 **Wave 4** *(blocked on Wave 3)*
 
@@ -218,7 +218,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 (5 is exploratory, pe
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
 | 4. Blogger Operations & Platform Billing | 3/3 | Complete   | 2026-07-13 |
-| 5. White-Label Per-Blogger Bots | 3/6 | In Progress|  |
+| 5. White-Label Per-Blogger Bots | 4/6 | In Progress|  |
 
 **Goal:** A subscriber pays and gets/loses channel access through a bot branded to their blogger, not the shared platform bot — while the blogger keeps managing everything from the one platform bot they already know.
 **Requirements**: D-01..D-11 (CONTEXT.md decisions — no REQUIREMENTS.md IDs formalized for this phase)
