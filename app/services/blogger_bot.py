@@ -130,6 +130,40 @@ async def get_by_webhook_secret(
     return result.scalar_one_or_none()
 
 
+async def get_active_bot_credentials(session: AsyncSession) -> list[tuple[int, str]]:
+    """Returns (blogger_bot_id, decrypted_token) for every BloggerBot row
+    whose status == "active" -- and ONLY "active" (Plan 05-07 gap closure:
+    app/api/deps.get_current_blogger's fallback path for a Mini App request
+    signed by a blogger's own bot token, not the platform token). A
+    "pending" or "revoked" row is never returned, so a revoked/not-yet-live
+    bot can never re-authenticate a session (T-05-07-05).
+
+    A row whose token fails to decrypt (CorruptTokenError -- wrong/rotated
+    Fernet key or corrupt bytes) is logged by blogger_bot_id only (never the
+    token bytes) and skipped, never raised out -- one corrupt row must not
+    break authentication for every request (T-05-07-06).
+
+    MVP scaling note: this is an O(n)-over-active-bots lookup executed on
+    the auth fallback path -- acceptable at this project's current scale (a
+    handful of active bloggers per PROJECT.md). This is the deliberate place
+    a future index/cache keyed by a bot identifier parsed from the request
+    would go; do NOT build that cache now (T-05-07-03, constraint: do not
+    over-engineer).
+    """
+    result = await session.execute(select(BloggerBot).where(BloggerBot.status == "active"))
+    credentials: list[tuple[int, str]] = []
+    for row in result.scalars().all():
+        try:
+            credentials.append((row.id, decrypt_token(row.encrypted_token)))
+        except CorruptTokenError:
+            logger.warning(
+                "Skipping blogger_bot %s in active-credentials lookup: token failed to "
+                "decrypt (wrong/rotated key or corrupt bytes)",
+                row.id,
+            )
+    return credentials
+
+
 async def get_row(session: AsyncSession, blogger_id: int) -> BloggerBot | None:
     """Looks up a blogger's BloggerBot row (used by Plan 03's status
     endpoint)."""
