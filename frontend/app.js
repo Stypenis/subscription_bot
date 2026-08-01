@@ -1112,8 +1112,20 @@
   if (settingsBotRow) {
     settingsBotRow.addEventListener("click", function () {
       hapticImpact("light");
-      // Always Screen A, including when status === "revoked" -- D-09 treats
-      // any resubmission as a fresh setup, never an in-place edit.
+      // status === "active": the bot is already connected and working --
+      // reopening Screen A's "create a bot from scratch" instructions here
+      // would send a working setup back through from-scratch onboarding
+      // (caught live: 05-06 checkpoint re-test). There is nothing to
+      // configure, so this reuses Screen D's success-hero as a read-only
+      // "connected" view -- its only action is "Готово" back to Settings,
+      // no forward/edit action exists in this phase's scope.
+      // status === "revoked"/"none"/"pending" still always open Screen A --
+      // D-09 treats any resubmission as a fresh setup, never an in-place
+      // edit (this path is unchanged).
+      if (lastBotSetupStatus && lastBotSetupStatus.status === "active") {
+        showScreen("botSetupDone");
+        return;
+      }
       showScreen("botSetupInstructions");
     });
   }
