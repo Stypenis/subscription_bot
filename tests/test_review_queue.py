@@ -367,38 +367,59 @@ async def test_resubmission_within_window_reenters_review_queue(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_send_review_dm_screenshot_uses_send_photo(monkeypatch):
+    """_send_review_dm no longer takes a `bot`/`file_id` -- it always sends via
+    the PLATFORM bot singleton (D-11) and re-uploads the already-downloaded
+    receipt bytes as a BufferedInputFile (05-05-PLAN.md Task 1) rather than
+    reusing a file_id, which is invalid once the receipt arrived on a
+    different (blogger's own) bot instance."""
+    from aiogram.types import BufferedInputFile
+
     from app.bot.handlers import _send_review_dm
 
     photo_mock = _mock_send_photo(monkeypatch)
     document_mock = _mock_send_document(monkeypatch)
     message_mock = _mock_send_message(monkeypatch)
 
+    file_bytes = b"fake-screenshot-bytes"
     await _send_review_dm(
-        _bot(), 12345, "FILE_ID_ABC", "screenshot", "caption text", "keyboard-marker"
+        12345, file_bytes, "image/jpeg", "screenshot", "caption text", "keyboard-marker"
     )
 
-    photo_mock.assert_awaited_once_with(
-        12345, photo="FILE_ID_ABC", caption="caption text", reply_markup="keyboard-marker"
-    )
+    photo_mock.assert_awaited_once()
+    args, kwargs = photo_mock.call_args
+    assert args[0] == 12345
+    media = kwargs["photo"]
+    assert isinstance(media, BufferedInputFile)
+    assert media.data == file_bytes
+    assert kwargs["caption"] == "caption text"
+    assert kwargs["reply_markup"] == "keyboard-marker"
     document_mock.assert_not_awaited()
     message_mock.assert_not_awaited()
 
 
 @pytest.mark.asyncio
 async def test_send_review_dm_pdf_uses_send_document(monkeypatch):
+    from aiogram.types import BufferedInputFile
+
     from app.bot.handlers import _send_review_dm
 
     photo_mock = _mock_send_photo(monkeypatch)
     document_mock = _mock_send_document(monkeypatch)
     message_mock = _mock_send_message(monkeypatch)
 
+    file_bytes = b"fake-pdf-bytes"
     await _send_review_dm(
-        _bot(), 12345, "FILE_ID_XYZ", "pdf", "caption text", "keyboard-marker"
+        12345, file_bytes, "application/pdf", "pdf", "caption text", "keyboard-marker"
     )
 
-    document_mock.assert_awaited_once_with(
-        12345, document="FILE_ID_XYZ", caption="caption text", reply_markup="keyboard-marker"
-    )
+    document_mock.assert_awaited_once()
+    args, kwargs = document_mock.call_args
+    assert args[0] == 12345
+    media = kwargs["document"]
+    assert isinstance(media, BufferedInputFile)
+    assert media.data == file_bytes
+    assert kwargs["caption"] == "caption text"
+    assert kwargs["reply_markup"] == "keyboard-marker"
     photo_mock.assert_not_awaited()
     message_mock.assert_not_awaited()
 
@@ -419,7 +440,7 @@ async def test_send_review_dm_falls_back_to_text_on_media_send_failure(monkeypat
     message_mock = _mock_send_message(monkeypatch)
 
     await _send_review_dm(
-        _bot(), 12345, "FILE_ID_ABC", "screenshot", "caption text", "keyboard-marker"
+        12345, b"fake-screenshot-bytes", "image/jpeg", "screenshot", "caption text", "keyboard-marker"
     )
 
     failing_photo.assert_awaited_once()
