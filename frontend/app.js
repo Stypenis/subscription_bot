@@ -176,6 +176,16 @@
   var settingsComplianceSave = document.getElementById("settings-compliance-save");
   var settingsPaymentRow = document.getElementById("settings-payment-row");
   var settingsProfilePreviewRow = document.getElementById("settings-profile-preview-row");
+  // Icon of the "Мой профиль" row -- gets the shared `.skeleton` pulse class
+  // (same convention as previewPhoto/settingsChannelPhoto: classList
+  // add/remove('skeleton') while a real value is pending) while
+  // enterProfilePreview() waits on the one necessary network call
+  // (loadSubscriberState) it can't avoid. Unlike those photo elements this
+  // icon already has a background color, so only the animation (opacity
+  // pulse) becomes visible -- no new CSS needed, no background flash.
+  var settingsProfilePreviewIcon = settingsProfilePreviewRow
+    ? settingsProfilePreviewRow.querySelector(".list-row__icon")
+    : null;
   var settingsSupportRow = document.getElementById("settings-support-row");
 
   // Quick task 260722-6z0: custom offer-page background upload sub-screen.
@@ -471,6 +481,13 @@
       publishedSection.classList.remove("hidden");
     } else if (name === "settings") {
       settingsSection.classList.remove("hidden");
+      // Defensive reset: guarantees the "Мой профиль" icon's loading pulse
+      // (added synchronously in enterProfilePreview()) never lingers into a
+      // later Settings visit, even though the success path already hides
+      // this whole section before the pulse would otherwise matter.
+      if (settingsProfilePreviewIcon) {
+        settingsProfilePreviewIcon.classList.remove("skeleton");
+      }
       loadSettings();
     } else if (name === "priceEdit") {
       priceEditSection.classList.remove("hidden");
@@ -3158,9 +3175,24 @@
   // The "Принимаю" button is guarded separately (see offerAcceptButton's
   // click handler) so it never mutates data while previewMode is true.
   function enterProfilePreview() {
+    // Even with the redundant /api/blogger/settings round-trip removed
+    // (quick-260802-3dd), loadSubscriberState() below still makes ONE
+    // necessary network call (GET /api/subscriber/state) -- it reflects live
+    // subscription/offer state that genuinely cannot be read from
+    // lastSettings, unlike every other Settings row which calls showScreen()
+    // synchronously with zero network wait. Pulsing this row's icon bridges
+    // that unavoidable gap with continuous feedback instead of a dead pause
+    // between tap and the screen appearing.
+    if (settingsProfilePreviewIcon) {
+      settingsProfilePreviewIcon.classList.add("skeleton");
+    }
+
     function proceed(data) {
       var slugMatch = data && data.page_url ? data.page_url.match(/[?&]startapp=([^&]+)/) : null;
       if (!data || !data.published || !slugMatch) {
+        if (settingsProfilePreviewIcon) {
+          settingsProfilePreviewIcon.classList.remove("skeleton");
+        }
         if (tg && tg.showAlert) {
           tg.showAlert("Сначала опубликуйте страницу — тогда появится, что видят подписчики.");
         }
@@ -3190,6 +3222,9 @@
       })
       .then(proceed)
       .catch(function () {
+        if (settingsProfilePreviewIcon) {
+          settingsProfilePreviewIcon.classList.remove("skeleton");
+        }
         if (tg && tg.showAlert) {
           tg.showAlert("Не удалось загрузить предпросмотр. Попробуйте ещё раз.");
         }
