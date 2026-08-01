@@ -29,6 +29,11 @@ Covers:
   Subscription leaves that Subscription row untouched (still "revoked",
   expires_at unchanged) since confirm_payment cannot itself re-grant
   channel access -- only marks the Payment "confirmed".
+- Test F (Phase 5 Plan 04, D-10): two subscriptions belonging to two
+  different bloggers in one sweep run send through two different resolved
+  bot instances, never one shared bot; and a blogger whose bot cannot be
+  resolved (BloggerBotNotConfiguredError) is skipped gracefully -- the
+  sweep still processes every other blogger in the same run.
 
 This is the RED step (TDD Task 1): sweep_three_day_reminders,
 sweep_renewal_requests, sweep_expiry_to_grace, sweep_renewal_grace, the five
@@ -37,8 +42,17 @@ renewal-extension branch do not exist yet -- these tests are expected to
 fail with an AttributeError/ImportError, not a test-internal error. Task 2
 makes them pass.
 
-All Bot API calls are mocked via monkeypatch/AsyncMock on the real `bot`
-instance (app.bot.bot.bot), mirroring tests/test_join_detection.py.
+Phase 5 Plan 04 (D-10) migration: the five sweeps no longer take a shared
+`bot: Bot` parameter -- each resolves `blogger_bot_service.get_blogger_bot`
+per iteration instead. Tests here monkeypatch
+`subscription_service.blogger_bot_service.get_blogger_bot` to resolve to the
+same mocked platform `bot` instance (app.bot.bot.bot) for every blogger
+seeded in this file, UNLESS a test specifically exercises multi-bot
+resolution (Test F) or unresolvable-bot skip (Test F) -- this keeps every
+other test's existing send/revoke assertions (mocked on `_bot()`) valid
+without needing a real per-blogger BloggerBot row + Fernet-encrypted token
+for every seed helper call in this file (that resolution path is already
+covered end-to-end by tests/test_blogger_bot.py).
 """
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
@@ -48,6 +62,7 @@ from sqlalchemy import select
 
 from app.db.models import Blogger, ChannelLink, Payment, Subscription
 from app.db.session import async_session_maker
+from app.services import blogger_bot as blogger_bot_service
 from app.services import blogger_service, subscriber_service
 
 
@@ -66,6 +81,23 @@ def _mock_send_message(monkeypatch) -> AsyncMock:
 def _mock_ban_chat_member(monkeypatch) -> AsyncMock:
     mock = AsyncMock(return_value=True)
     monkeypatch.setattr(_bot(), "ban_chat_member", mock)
+    return mock
+
+
+def _mock_get_blogger_bot(monkeypatch, resolver=None) -> AsyncMock:
+    """D-10: monkeypatches subscription_service's resolver so every sweep
+    call in this file resolves to the mocked platform `bot()` instance by
+    default (single-bot tests, unaffected by the per-blogger resolution
+    plumbing being exercised), or to a custom `resolver(session, blogger_id)`
+    coroutine function for tests that need distinct bot instances / a
+    simulated resolution failure per blogger_id (Test F)."""
+    from app.services import subscription_service
+
+    async def _default(session, blogger_id):
+        return _bot()
+
+    mock = AsyncMock(side_effect=resolver or _default)
+    monkeypatch.setattr(subscription_service.blogger_bot_service, "get_blogger_bot", mock)
     return mock
 
 
@@ -174,6 +206,7 @@ async def test_sweep_three_day_reminders_sends_by_autorenew_and_is_idempotent(mo
     from app.services import subscription_service
 
     send_mock = _mock_send_message(monkeypatch)
+    _mock_get_blogger_bot(monkeypatch)
     now = datetime.now(timezone.utc)
 
     blogger_on_id = await _seed_blogger_with_channel(
@@ -218,7 +251,7 @@ async def test_sweep_three_day_reminders_sends_by_autorenew_and_is_idempotent(mo
     )
 
     async with async_session_maker() as session:
-        await subscription_service.sweep_three_day_reminders(session, _bot(), now=now)
+        await subscription_service.sweep_three_day_reminders(session, now=now)
 
     sent_texts = {call.args[0]: call.args[1] for call in send_mock.await_args_list}
     assert sub_on_tid in sent_texts
@@ -250,6 +283,7 @@ async def test_sweep_renewal_requests_sends_only_for_autorenew_on_and_is_idempot
     from app.services import subscription_service
 
     send_mock = _mock_send_message(monkeypatch)
+    _mock_get_blogger_bot(monkeypatch)
     now = datetime.now(timezone.utc)
 
     blogger_on_id = await _seed_blogger_with_channel(
@@ -285,7 +319,7 @@ async def test_sweep_renewal_requests_sends_only_for_autorenew_on_and_is_idempot
     await _set_subscription_field(sub_already_id, renewal_requested_at=now - timedelta(hours=1))
 
     async with async_session_maker() as session:
-        await subscription_service.sweep_renewal_requests(session, _bot(), now=now)
+        await subscription_service.sweep_renewal_requests(session, now=now)
 
     sent_texts = {call.args[0]: call.args[1] for call in send_mock.await_args_list}
     assert sub_on_tid in sent_texts
@@ -310,6 +344,7 @@ async def test_sweep_expiry_to_grace_starts_grace_without_revoking(monkeypatch):
 
     send_mock = _mock_send_message(monkeypatch)
     ban_mock = _mock_ban_chat_member(monkeypatch)
+    _mock_get_blogger_bot(monkeypatch)
     now = datetime.now(timezone.utc)
 
     blogger_id = await _seed_blogger_with_channel(
@@ -324,7 +359,7 @@ async def test_sweep_expiry_to_grace_starts_grace_without_revoking(monkeypatch):
     )
 
     async with async_session_maker() as session:
-        started_ids = await subscription_service.sweep_expiry_to_grace(session, _bot(), now=now)
+        started_ids = await subscription_service.sweep_expiry_to_grace(session, now=now)
 
     assert subscription_id in started_ids
     ban_mock.assert_not_awaited()
@@ -355,6 +390,7 @@ async def test_sweep_renewal_grace_revokes_lapsed_and_leaves_in_window_untouched
 
     send_mock = _mock_send_message(monkeypatch)
     ban_mock = _mock_ban_chat_member(monkeypatch)
+    _mock_get_blogger_bot(monkeypatch)
     now = datetime.now(timezone.utc)
 
     blogger_lapsed_id = await _seed_blogger_with_channel(
@@ -382,7 +418,7 @@ async def test_sweep_renewal_grace_revokes_lapsed_and_leaves_in_window_untouched
     )
 
     async with async_session_maker() as session:
-        revoked_ids = await subscription_service.sweep_renewal_grace(session, _bot(), now=now)
+        revoked_ids = await subscription_service.sweep_renewal_grace(session, now=now)
 
     assert subscription_lapsed_id in revoked_ids
     assert subscription_window_id not in revoked_ids
@@ -525,3 +561,106 @@ async def test_confirm_payment_extends_period_for_renewal_but_not_for_initial_co
     still_revoked = await _get_subscription(subscription_revoked_id)
     assert still_revoked.status == "revoked"
     assert abs((still_revoked.expires_at - revoked_expiry).total_seconds()) < 1
+
+
+@pytest.mark.asyncio
+async def test_two_bloggers_reminders_send_through_two_different_bot_instances(monkeypatch):
+    """Test F part 1 (Phase 5 Plan 04, D-10): two subscriptions belonging to
+    two different bloggers in one sweep_three_day_reminders run send through
+    two DISTINCT resolved bot instances -- never one shared bot for the
+    whole run."""
+    from app.services import subscription_service
+
+    now = datetime.now(timezone.utc)
+
+    blogger_a_id = await _seed_blogger_with_channel(
+        telegram_user_id=820001101, slug="multibot-a", price=500,
+        chat_id=-1005555001101, channel_title="Канал Multibot A",
+    )
+    sub_a_tid = 820001201
+    await _seed_subscription(
+        blogger_id=blogger_a_id, subscriber_telegram_id=sub_a_tid, price=500,
+        status="active", auto_renew=True, expires_at=now + timedelta(days=2, hours=12),
+    )
+
+    blogger_b_id = await _seed_blogger_with_channel(
+        telegram_user_id=820001102, slug="multibot-b", price=500,
+        chat_id=-1005555001102, channel_title="Канал Multibot B",
+    )
+    sub_b_tid = 820001202
+    await _seed_subscription(
+        blogger_id=blogger_b_id, subscriber_telegram_id=sub_b_tid, price=500,
+        status="active", auto_renew=True, expires_at=now + timedelta(days=2, hours=12),
+    )
+
+    bot_a = AsyncMock(name="blogger_a_bot")
+    bot_b = AsyncMock(name="blogger_b_bot")
+    bot_by_blogger_id = {blogger_a_id: bot_a, blogger_b_id: bot_b}
+
+    async def _resolver(session, blogger_id):
+        return bot_by_blogger_id[blogger_id]
+
+    _mock_get_blogger_bot(monkeypatch, resolver=_resolver)
+
+    async with async_session_maker() as session:
+        await subscription_service.sweep_three_day_reminders(session, now=now)
+
+    bot_a.send_message.assert_awaited_once()
+    bot_b.send_message.assert_awaited_once()
+    assert bot_a.send_message.await_args.args[0] == sub_a_tid
+    assert bot_b.send_message.await_args.args[0] == sub_b_tid
+    # The two resolved bot instances are genuinely distinct objects.
+    assert bot_a is not bot_b
+
+
+@pytest.mark.asyncio
+async def test_unresolvable_blogger_bot_is_skipped_without_aborting_the_sweep(monkeypatch):
+    """Test F part 2 (T-05-04-02): a blogger whose bot cannot be resolved
+    (BloggerBotNotConfiguredError -- no active BloggerBot row / revoked) is
+    skipped gracefully (logged, no crash, no send) -- while the OTHER
+    blogger's subscription in the same run is still fully processed."""
+    from app.services import subscription_service
+
+    now = datetime.now(timezone.utc)
+
+    blogger_broken_id = await _seed_blogger_with_channel(
+        telegram_user_id=820001103, slug="multibot-broken", price=500,
+        chat_id=-1005555001103, channel_title="Канал Multibot Broken",
+    )
+    sub_broken_id = 820001203
+    broken_subscription_id = await _seed_subscription(
+        blogger_id=blogger_broken_id, subscriber_telegram_id=sub_broken_id, price=500,
+        status="active", auto_renew=True, expires_at=now + timedelta(days=2, hours=12),
+    )
+
+    blogger_ok_id = await _seed_blogger_with_channel(
+        telegram_user_id=820001104, slug="multibot-ok", price=500,
+        chat_id=-1005555001104, channel_title="Канал Multibot OK",
+    )
+    sub_ok_tid = 820001204
+    await _seed_subscription(
+        blogger_id=blogger_ok_id, subscriber_telegram_id=sub_ok_tid, price=500,
+        status="active", auto_renew=True, expires_at=now + timedelta(days=2, hours=12),
+    )
+
+    bot_ok = AsyncMock(name="blogger_ok_bot")
+
+    async def _resolver(session, blogger_id):
+        if blogger_id == blogger_broken_id:
+            raise blogger_bot_service.BloggerBotNotConfiguredError(blogger_id)
+        return bot_ok
+
+    _mock_get_blogger_bot(monkeypatch, resolver=_resolver)
+
+    async with async_session_maker() as session:
+        # Must not raise -- the sweep run completes for every other blogger.
+        reminded_ids = await subscription_service.sweep_three_day_reminders(session, now=now)
+
+    bot_ok.send_message.assert_awaited_once()
+    assert bot_ok.send_message.await_args.args[0] == sub_ok_tid
+
+    # The unresolvable blogger's subscription is still stamped/counted --
+    # sweep_three_day_reminders's own established "best-effort send, always
+    # stamp" discipline (mirrors a swallowed TelegramAPIError) -- but no send
+    # was ever attempted for it.
+    assert broken_subscription_id in reminded_ids

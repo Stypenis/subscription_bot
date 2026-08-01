@@ -29,11 +29,25 @@ subscriber_id ALONE -- never joined/filtered by blogger_id -- so the cabinet
 is genuinely cross-blogger, and IDOR-safe by construction since the caller
 identity is always resolved from validated initData (mirrors the Phase 2
 mint_invite_link precedent, never a client-supplied id).
+
+Phase 5 Plan 04 (D-10, white-label per-blogger bots): the five sweep
+functions below (sweep_expired_resubmissions, sweep_three_day_reminders,
+sweep_renewal_requests, sweep_expiry_to_grace, sweep_renewal_grace) no
+longer take a single shared `bot: Bot` parameter for the whole run --
+each resolves `blogger_bot_service.get_blogger_bot(session, blogger.id)`
+per iteration (never rebuilding, per the process-lifetime cache) so every
+subscriber-facing send/revoke goes through THAT subscriber's own blogger's
+bot, never the platform bot. A blogger whose bot cannot be resolved
+(BloggerBotNotConfiguredError / CorruptTokenError) is skipped gracefully
+this run -- logged, never a crash, never an abort of the whole sweep.
+sweep_billing.py (platform-to-blogger commission DM, D-11) is untouched
+and stays on the platform bot.
 """
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 import asyncio
+import logging
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
@@ -42,7 +56,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Blogger, ChannelLink, Payment, Subscriber, Subscription
+from app.services import blogger_bot as blogger_bot_service
 from app.services import channel_access
+
+logger = logging.getLogger(__name__)
 
 RESUBMISSION_WINDOW = timedelta(hours=24)
 
@@ -211,7 +228,7 @@ def _blogger_display_name(blogger: Blogger | None) -> str:
 
 
 async def sweep_expired_resubmissions(
-    session: AsyncSession, bot: Bot, *, now: datetime | None = None
+    session: AsyncSession, *, now: datetime | None = None
 ) -> list[int]:
     """PAY-06 terminal: for every rejected Payment whose resubmission_deadline
     has lapsed with no later valid resubmission for the same
@@ -277,12 +294,28 @@ async def sweep_expired_resubmissions(
         )
         subscriber = subscriber_result.scalar_one_or_none()
 
-        if channel_link is not None and blogger is not None and subscriber is not None:
+        blogger_bot = None
+        if blogger is not None:
+            try:
+                blogger_bot = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+            except (
+                blogger_bot_service.BloggerBotNotConfiguredError,
+                blogger_bot_service.CorruptTokenError,
+            ) as exc:
+                # D-10/T-05-04-02: this blogger's bot is unresolvable this
+                # run -- skip the revoke+notify for this subscription, never
+                # abort the whole sweep for every other blogger.
+                logger.warning(
+                    "sweep_expired_resubmissions: skipping blogger %s, bot not resolvable (%s)",
+                    blogger.id, exc,
+                )
+
+        if channel_link is not None and blogger_bot is not None and subscriber is not None:
             await channel_access.revoke(
-                bot, channel_link.chat_id, subscriber.telegram_user_id, blogger.telegram_user_id
+                blogger_bot, channel_link.chat_id, subscriber.telegram_user_id, blogger.telegram_user_id
             )
             try:
-                await bot.send_message(
+                await blogger_bot.send_message(
                     subscriber.telegram_user_id,
                     _RESUBMISSION_LAPSED_MESSAGE.format(
                         blogger_name=_blogger_display_name(blogger)
@@ -294,7 +327,7 @@ async def sweep_expired_resubmissions(
                 # retry rather than silently dropping the notification.
                 await asyncio.sleep(exc.retry_after)
                 try:
-                    await bot.send_message(
+                    await blogger_bot.send_message(
                         subscriber.telegram_user_id,
                         _RESUBMISSION_LAPSED_MESSAGE.format(
                             blogger_name=_blogger_display_name(blogger)
@@ -342,7 +375,7 @@ async def _send_with_retry_once(bot: Bot, telegram_user_id: int, text: str) -> M
 
 
 async def sweep_three_day_reminders(
-    session: AsyncSession, bot: Bot, *, now: datetime | None = None
+    session: AsyncSession, *, now: datetime | None = None
 ) -> list[int]:
     """RENEW-01: for every "active" subscription within EXPIRING_WINDOW of
     expires_at (and not yet expired) whose reminder_sent_at is still NULL,
@@ -374,16 +407,30 @@ async def sweep_three_day_reminders(
         if subscriber is None:
             continue
 
-        message = (
-            _REMINDER_3D_AUTORENEW_ON_MESSAGE
-            if subscription.auto_renew
-            else _REMINDER_3D_AUTORENEW_OFF_MESSAGE
-        )
-        text = message.format(
-            blogger_name=_cabinet_blogger_display_name(blogger),
-            price=subscription.price_paid,
-        )
-        await _send_with_retry_once(bot, subscriber.telegram_user_id, text)
+        blogger_bot = None
+        if blogger is not None:
+            try:
+                blogger_bot = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+            except (
+                blogger_bot_service.BloggerBotNotConfiguredError,
+                blogger_bot_service.CorruptTokenError,
+            ) as exc:
+                logger.warning(
+                    "sweep_three_day_reminders: skipping blogger %s, bot not resolvable (%s)",
+                    blogger.id, exc,
+                )
+
+        if blogger_bot is not None:
+            message = (
+                _REMINDER_3D_AUTORENEW_ON_MESSAGE
+                if subscription.auto_renew
+                else _REMINDER_3D_AUTORENEW_OFF_MESSAGE
+            )
+            text = message.format(
+                blogger_name=_cabinet_blogger_display_name(blogger),
+                price=subscription.price_paid,
+            )
+            await _send_with_retry_once(blogger_bot, subscriber.telegram_user_id, text)
 
         subscription.reminder_sent_at = now
         session.add(subscription)
@@ -394,7 +441,7 @@ async def sweep_three_day_reminders(
 
 
 async def sweep_renewal_requests(
-    session: AsyncSession, bot: Bot, *, now: datetime | None = None
+    session: AsyncSession, *, now: datetime | None = None
 ) -> list[int]:
     """RENEW-02: for every "active", auto_renew=True subscription within
     RENEWAL_REQUEST_WINDOW (day-before) of expires_at whose
@@ -430,13 +477,25 @@ async def sweep_renewal_requests(
         if subscriber is None or blogger is None:
             continue
 
+        try:
+            blogger_bot = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+        except (
+            blogger_bot_service.BloggerBotNotConfiguredError,
+            blogger_bot_service.CorruptTokenError,
+        ) as exc:
+            logger.warning(
+                "sweep_renewal_requests: skipping blogger %s, bot not resolvable (%s)",
+                blogger.id, exc,
+            )
+            continue
+
         price = blogger.price if blogger.price is not None else subscription.price_paid
         text = _RENEWAL_REQUEST_MESSAGE.format(
             blogger_name=_cabinet_blogger_display_name(blogger),
             price=price,
             payment_link=blogger.payment_link or "",
         )
-        await _send_with_retry_once(bot, subscriber.telegram_user_id, text)
+        await _send_with_retry_once(blogger_bot, subscriber.telegram_user_id, text)
 
         subscription.renewal_requested_at = now
         session.add(subscription)
@@ -447,7 +506,7 @@ async def sweep_renewal_requests(
 
 
 async def sweep_expiry_to_grace(
-    session: AsyncSession, bot: Bot, *, now: datetime | None = None
+    session: AsyncSession, *, now: datetime | None = None
 ) -> list[int]:
     """RENEW-03 start: for every "active" subscription whose expires_at has
     already lapsed, transition it to "grace" with
@@ -492,18 +551,31 @@ async def sweep_expiry_to_grace(
         session.add(subscription)
         started_subscription_ids.append(subscription.id)
 
-        if subscriber is not None:
+        blogger_bot = None
+        if blogger is not None:
+            try:
+                blogger_bot = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+            except (
+                blogger_bot_service.BloggerBotNotConfiguredError,
+                blogger_bot_service.CorruptTokenError,
+            ) as exc:
+                logger.warning(
+                    "sweep_expiry_to_grace: skipping blogger %s, bot not resolvable (%s)",
+                    blogger.id, exc,
+                )
+
+        if subscriber is not None and blogger_bot is not None:
             text = _GRACE_START_MESSAGE.format(
                 blogger_name=_cabinet_blogger_display_name(blogger)
             )
-            await _send_with_retry_once(bot, subscriber.telegram_user_id, text)
+            await _send_with_retry_once(blogger_bot, subscriber.telegram_user_id, text)
 
     await session.commit()
     return started_subscription_ids
 
 
 async def sweep_renewal_grace(
-    session: AsyncSession, bot: Bot, *, now: datetime | None = None
+    session: AsyncSession, *, now: datetime | None = None
 ) -> list[int]:
     """RENEW-03 terminal: mirrors sweep_expired_resubmissions exactly (query
     lapsed -> re-check no later valid activity -> revoke + notify -> commit).
@@ -557,14 +629,27 @@ async def sweep_renewal_grace(
         )
         subscriber = subscriber_result.scalar_one_or_none()
 
-        if channel_link is not None and blogger is not None and subscriber is not None:
+        blogger_bot = None
+        if blogger is not None:
+            try:
+                blogger_bot = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+            except (
+                blogger_bot_service.BloggerBotNotConfiguredError,
+                blogger_bot_service.CorruptTokenError,
+            ) as exc:
+                logger.warning(
+                    "sweep_renewal_grace: skipping blogger %s, bot not resolvable (%s)",
+                    blogger.id, exc,
+                )
+
+        if channel_link is not None and blogger_bot is not None and subscriber is not None:
             await channel_access.revoke(
-                bot, channel_link.chat_id, subscriber.telegram_user_id, blogger.telegram_user_id
+                blogger_bot, channel_link.chat_id, subscriber.telegram_user_id, blogger.telegram_user_id
             )
             text = _GRACE_LAPSED_MESSAGE.format(
                 blogger_name=_cabinet_blogger_display_name(blogger)
             )
-            await _send_with_retry_once(bot, subscriber.telegram_user_id, text)
+            await _send_with_retry_once(blogger_bot, subscriber.telegram_user_id, text)
 
         subscription.status = "revoked"
         # Phase 4 Plan 01 (DASH-02): stamp the instant access actually ended
