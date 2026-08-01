@@ -1,0 +1,260 @@
+"""Tests for app/services/blogger_bot.py (D-05, D-06, D-08, D-09) -- Plan 05-02.
+
+Covers:
+- Task 1 (Fernet encryption + BloggerBot CRUD): encrypt/decrypt round-trip,
+  CorruptTokenError on foreign bytes, create_or_replace_blogger_bot's
+  one-row-per-blogger replace discipline (D-09), get_by_webhook_secret
+  hit/miss, mark_token_revoked flipping status + notifying the blogger.
+- Task 2 (Bot-instance cache + resolver, 401-detection middleware,
+  register_webhook, close_all_blogger_bots): cache identity, missing-row
+  error, revocation-detecting middleware triggering mark_token_revoked,
+  register_webhook targeting the blogger's own bot with secret-in-path +
+  menu button, shutdown close-all emptying the cache.
+
+RED step (TDD Task 1): app/services/blogger_bot.py does not exist yet --
+this file is expected to fail collection with a ModuleNotFoundError, not a
+test-internal error. Task 1's implementation makes the Task 1 tests pass;
+Task 2's implementation makes the remaining tests pass.
+"""
+from unittest.mock import AsyncMock
+
+import pytest
+from aiogram.exceptions import TelegramUnauthorizedError
+from sqlalchemy import select
+
+from app.db.models import BloggerBot
+from app.db.session import async_session_maker
+from app.services import blogger_bot as blogger_bot_service
+from app.services import blogger_service
+
+
+async def _seed_blogger(*, telegram_user_id: int) -> int:
+    async with async_session_maker() as session:
+        blogger = await blogger_service.get_or_create_blogger(session, telegram_user_id)
+        return blogger.id
+
+
+def _bot():
+    from app.bot.bot import bot as bot_instance
+
+    return bot_instance
+
+
+# --- Task 1: encryption ---------------------------------------------------
+
+
+def test_encrypt_decrypt_round_trip():
+    token = "123456789:AAExampleFakeTokenValueForTesting"
+    encrypted = blogger_bot_service.encrypt_token(token)
+    assert isinstance(encrypted, bytes)
+    assert encrypted != token.encode()
+    assert blogger_bot_service.decrypt_token(encrypted) == token
+
+
+def test_decrypt_foreign_bytes_raises_corrupt_token_error():
+    with pytest.raises(blogger_bot_service.CorruptTokenError):
+        blogger_bot_service.decrypt_token(b"not-a-real-fernet-token")
+
+
+# --- Task 1: create_or_replace_blogger_bot / lookups / mark_token_revoked -
+
+
+@pytest.mark.asyncio
+async def test_create_or_replace_blogger_bot_creates_one_row():
+    blogger_id = await _seed_blogger(telegram_user_id=910000001)
+    async with async_session_maker() as session:
+        row = await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, "111:first-token", "first_bot"
+        )
+        await session.commit()
+        assert row.blogger_id == blogger_id
+        assert row.status == "pending"
+        assert row.bot_username == "first_bot"
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(BloggerBot).where(BloggerBot.blogger_id == blogger_id)
+        )
+        rows = result.scalars().all()
+        assert len(rows) == 1
+
+
+@pytest.mark.asyncio
+async def test_create_or_replace_blogger_bot_replaces_existing_row():
+    blogger_id = await _seed_blogger(telegram_user_id=910000002)
+    async with async_session_maker() as session:
+        first = await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, "111:first-token", "first_bot"
+        )
+        await session.commit()
+        first_secret = first.webhook_secret
+
+    async with async_session_maker() as session:
+        second = await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, "222:second-token", "second_bot"
+        )
+        await session.commit()
+        assert second.webhook_secret != first_secret
+        assert second.bot_username == "second_bot"
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(BloggerBot).where(BloggerBot.blogger_id == blogger_id)
+        )
+        rows = result.scalars().all()
+        assert len(rows) == 1
+        assert rows[0].bot_username == "second_bot"
+
+
+@pytest.mark.asyncio
+async def test_get_by_webhook_secret_hit_and_miss():
+    blogger_id = await _seed_blogger(telegram_user_id=910000003)
+    async with async_session_maker() as session:
+        row = await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, "111:some-token", "some_bot"
+        )
+        await session.commit()
+        secret = row.webhook_secret
+
+    async with async_session_maker() as session:
+        hit = await blogger_bot_service.get_by_webhook_secret(session, secret)
+        assert hit is not None
+        assert hit.blogger_id == blogger_id
+
+        miss = await blogger_bot_service.get_by_webhook_secret(session, "no-such-secret")
+        assert miss is None
+
+
+@pytest.mark.asyncio
+async def test_mark_token_revoked_flips_status_and_notifies(monkeypatch):
+    blogger_id = await _seed_blogger(telegram_user_id=910000004)
+    async with async_session_maker() as session:
+        await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, "111:some-token", "some_bot"
+        )
+        await session.commit()
+
+    mock_send = AsyncMock(return_value=None)
+    monkeypatch.setattr(_bot(), "send_message", mock_send)
+
+    await blogger_bot_service.mark_token_revoked(blogger_id)
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(BloggerBot).where(BloggerBot.blogger_id == blogger_id)
+        )
+        row = result.scalar_one()
+        assert row.status == "revoked"
+
+    mock_send.assert_awaited_once()
+    # D-08: never interpolate a secret/token into the notification text.
+    call_args = mock_send.call_args
+    notification_text = call_args.args[1] if len(call_args.args) > 1 else call_args.kwargs.get("text", "")
+    assert "111:some-token" not in notification_text
+
+
+# --- Task 2: cached Bot resolver, 401-detection middleware ----------------
+
+
+@pytest.mark.asyncio
+async def test_get_blogger_bot_returns_cached_identical_instance():
+    blogger_id = await _seed_blogger(telegram_user_id=910000005)
+    async with async_session_maker() as session:
+        await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, "111:cache-token", "cache_bot"
+        )
+        await session.commit()
+
+    async with async_session_maker() as session:
+        first = await blogger_bot_service.get_blogger_bot(session, blogger_id)
+        second = await blogger_bot_service.get_blogger_bot(session, blogger_id)
+    assert first is second
+
+    await blogger_bot_service.close_all_blogger_bots()
+
+
+@pytest.mark.asyncio
+async def test_get_blogger_bot_raises_for_missing_row():
+    blogger_id = await _seed_blogger(telegram_user_id=910000006)
+    async with async_session_maker() as session:
+        with pytest.raises(Exception):
+            await blogger_bot_service.get_blogger_bot(session, blogger_id)
+
+
+@pytest.mark.asyncio
+async def test_revocation_middleware_marks_token_revoked_and_reraises(monkeypatch):
+    blogger_id = await _seed_blogger(telegram_user_id=910000007)
+    async with async_session_maker() as session:
+        await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, "111:revoke-token", "revoke_bot"
+        )
+        await session.commit()
+
+    async with async_session_maker() as session:
+        bot_instance = await blogger_bot_service.get_blogger_bot(session, blogger_id)
+
+    mock_send = AsyncMock(return_value=None)
+    monkeypatch.setattr(_bot(), "send_message", mock_send)
+
+    async def _raise_unauthorized(*_args, **_kwargs):
+        raise TelegramUnauthorizedError(method=None, message="Unauthorized")
+
+    monkeypatch.setattr(bot_instance, "get_me", _raise_unauthorized)
+
+    with pytest.raises(TelegramUnauthorizedError):
+        await bot_instance.get_me()
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(BloggerBot).where(BloggerBot.blogger_id == blogger_id)
+        )
+        row = result.scalar_one()
+        assert row.status == "revoked"
+
+    await blogger_bot_service.close_all_blogger_bots()
+
+
+@pytest.mark.asyncio
+async def test_register_webhook_sets_secret_in_path_and_menu_button(monkeypatch):
+    blogger_id = await _seed_blogger(telegram_user_id=910000008)
+    async with async_session_maker() as session:
+        row = await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, "111:webhook-token", "webhook_bot"
+        )
+        await session.commit()
+        webhook_secret = row.webhook_secret
+
+    async with async_session_maker() as session:
+        bot_instance = await blogger_bot_service.get_blogger_bot(session, blogger_id)
+
+    mock_set_webhook = AsyncMock(return_value=True)
+    mock_set_menu_button = AsyncMock(return_value=True)
+    monkeypatch.setattr(bot_instance, "set_webhook", mock_set_webhook)
+    monkeypatch.setattr(bot_instance, "set_chat_menu_button", mock_set_menu_button)
+
+    await blogger_bot_service.register_webhook(bot_instance, webhook_secret)
+
+    mock_set_webhook.assert_awaited_once()
+    call_kwargs = mock_set_webhook.call_args.kwargs
+    assert webhook_secret in call_kwargs["url"]
+    assert call_kwargs["allowed_updates"] == blogger_bot_service.ALLOWED_UPDATES
+    mock_set_menu_button.assert_awaited_once()
+
+    await blogger_bot_service.close_all_blogger_bots()
+
+
+@pytest.mark.asyncio
+async def test_close_all_blogger_bots_empties_cache():
+    blogger_id = await _seed_blogger(telegram_user_id=910000009)
+    async with async_session_maker() as session:
+        await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, "111:close-token", "close_bot"
+        )
+        await session.commit()
+
+    async with async_session_maker() as session:
+        await blogger_bot_service.get_blogger_bot(session, blogger_id)
+
+    assert len(blogger_bot_service._bot_cache) == 1
+    await blogger_bot_service.close_all_blogger_bots()
+    assert len(blogger_bot_service._bot_cache) == 0
