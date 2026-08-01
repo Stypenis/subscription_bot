@@ -6,14 +6,14 @@ current_phase: 05
 current_phase_name: white-label-per-blogger-bots
 status: executing
 stopped_at: Completed 05-04-PLAN.md
-last_updated: "2026-08-01T20:36:13.224Z"
+last_updated: "2026-08-01T20:47:25.027Z"
 last_activity: 2026-08-01
 last_activity_desc: Phase 05 execution started
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 25
-  completed_plans: 22
+  completed_plans: 23
   percent: 60
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 ## Current Position
 
 Phase: 05 (white-label-per-blogger-bots) — EXECUTING
-Plan: 5 of 6
+Plan: 6 of 6
 Status: Ready to execute
 Last activity: 2026-08-01 — Phase 05 execution started
 
@@ -121,6 +121,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P02 | 9min | 2 tasks | 3 files |
 | Phase 05 P03 | 15min | 3 tasks | 6 files |
 | Phase 05 P04 | 14min | 2 tasks | 8 files |
+| Phase 05 P05 | 8min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -150,6 +151,8 @@ Recent decisions affecting current work:
 - [Phase 05]: Combined all three tasks' RED test coverage into a single commit (mirrors Plan 02's precedent)
 - [Phase 05]: Chat confirmation reply after token acceptance reuses 05-UI-SPEC.md's Screen C body copy verbatim, no invented prose
 - [Phase 05]: Phase 05: five renewal/grace/resubmission sweeps resolve per-blogger bot per iteration (D-10); sweep_renewals.py/sweep_resubmissions.py drop the shared platform bot + per-run session close, sweep_billing.py (D-11) untouched
+- [Phase 05]: _send_review_dm no longer takes a bot/file_id -- always platform bot, re-uploads receipt bytes as BufferedInputFile (fixes cross-bot file_id reuse, 05-RESEARCH.md Pitfall 1)
+- [Phase 05]: _handle_review_action's subscriber outcome DM resolves via blogger_bot_service.get_blogger_bot (D-10); unresolvable bot caught via (BloggerBotNotConfiguredError, CorruptTokenError), logged and skipped, mirroring Plan 04's sweep pattern
 
 ### Roadmap Evolution
 
@@ -257,7 +260,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-01T20:36:13.218Z
+Last session: 2026-08-01T20:46:21.600Z
 Stopped at: Completed 05-04-PLAN.md
 
 1. Try to reproduce again first — note exact trigger, check if still happening
