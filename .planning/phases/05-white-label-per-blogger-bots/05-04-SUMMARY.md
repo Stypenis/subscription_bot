@@ -149,3 +149,7 @@ None new for this plan. The `BLOGGER_BOT_TOKEN_ENCRYPTION_KEY` Railway env var b
 ---
 *Phase: 05-white-label-per-blogger-bots*
 *Completed: 2026-08-02*
+
+## Self-Check: PASSED
+
+All modified files (app/services/subscription_service.py, app/jobs/sweep_renewals.py, app/jobs/sweep_resubmissions.py, tests/test_renewals.py, tests/test_sweep_renewals_job.py, tests/test_sweep_job.py, tests/test_join_detection.py, tests/test_dashboard.py) and task commits (2d484e5, a19c259, 51e3e64) verified present on disk / in git log.
