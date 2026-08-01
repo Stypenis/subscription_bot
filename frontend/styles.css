@@ -64,6 +64,10 @@
   /* Quick task 260722-6z0: iOS system purple -- distinct from all 7 above
      (including --color-tile-dashboard-bg's indigo). */
   --color-tile-background-bg: #AF52DE;
+  /* Phase 5 Plan 06 (05-UI-SPEC.md Color): iOS system teal -- the only
+     system accent not already claimed by the 8 tiles above; visually
+     distinct from --color-tile-payment-bg's darker cyan at a glance. */
+  --color-tile-bot-bg: #5AC8FA;
 
   /* Spacing scale (8-point) */
   --space-xs: 4px;
@@ -884,6 +888,12 @@ html, body {
 
 .list-row__icon--background {
   background: var(--color-tile-background-bg);
+}
+
+/* Phase 5 Plan 06 -- "Свой бот" Settings row (white-label per-blogger bot
+   token-handoff entry point, 05-UI-SPEC.md). */
+.list-row__icon--bot {
+  background: var(--color-tile-bot-bg);
 }
 
 /* Tribute-inspired setup-checklist card (quick-260722-6of) -- sits above

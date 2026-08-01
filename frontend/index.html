@@ -249,6 +249,18 @@
           <span class="list-row__name">Фон страницы</span>
           <span class="list-row__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></span>
         </li>
+        <!-- Phase 5 Plan 06 -- "Свой бот" white-label bot token-handoff entry
+             point (05-UI-SPEC.md). Tapping always opens Screen A
+             (#bot-setup-instructions-section), including when
+             status=revoked (D-09: any resubmission is a fresh setup, never
+             an in-place edit). The row's value text is populated by
+             renderBotSetupRow() in app.js from GET /api/blogger/bot-setup-status. -->
+        <li class="list-row" id="settings-bot-row">
+          <span class="list-row__icon list-row__icon--bot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 2a1 1 0 0 1 1 1v1.07A7.002 7.002 0 0 1 19 11v1h1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1.06A3 3 0 0 1 17 20H7a3 3 0 0 1-1.94-2H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h1v-1a7.002 7.002 0 0 1 6-6.93V3a1 1 0 0 1 1-1zm-4 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm8 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg></span>
+          <span class="list-row__name">Свой бот</span>
+          <span class="list-row__value" id="settings-bot-value"></span>
+          <span class="list-row__chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></span>
+        </li>
         <li class="list-row" id="settings-profile-preview-row">
           <span class="list-row__icon list-row__icon--profile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.34 0-10 1.67-10 5v3h20v-3c0-3.33-6.66-5-10-5z"/></svg></span>
           <span class="list-row__name">Мой профиль</span>
@@ -357,6 +369,72 @@
       <input type="file" id="settings-background-file" accept="image/png,image/jpeg,image/webp" class="hidden" />
       <button class="cta-button" id="settings-background-upload" type="button">Загрузить фон</button>
       <button class="secondary-link secondary-link--destructive hidden" id="settings-background-remove" type="button">Удалить фон</button>
+    </section>
+
+    <!-- Phase 5 Plan 06 — white-label per-blogger bot token-handoff flow
+         (05-UI-SPEC.md Screens A-D). Reached from the new "Свой бот" row on
+         Settings above. Screen A (instructions): the token is NEVER typed
+         into a Mini App field (T-05-06-01) — it is always sent as a plain
+         chat message (D-04); this CTA only arms the awaiting-token flag
+         (POST /api/blogger/bot-setup/arm) and advances to Screen B. -->
+    <section id="bot-setup-instructions-section" class="hidden">
+      <div class="screen__label">Свой бот</div>
+      <div class="card-white">
+        <p class="offer-body">Чтобы подписчики видели бота с вашим именем и аватаркой, создайте своего бота через @BotFather. Платформа настроит его автоматически — дальше всё работает как раньше.</p>
+      </div>
+      <ol class="instruction-list">
+        <li>Откройте @BotFather в Telegram</li>
+        <li>Отправьте команду /newbot</li>
+        <li>Придумайте имя и username для бота</li>
+        <li>Скопируйте токен, который пришлёт BotFather</li>
+        <li>Вернитесь сюда и отправьте этот токен сообщением в этот чат</li>
+      </ol>
+      <button class="secondary-link" id="bot-setup-open-botfather" type="button">Открыть @BotFather</button>
+      <p class="trust-copy">Сообщение с токеном будет автоматически удалено из истории чата сразу после обработки — токен нигде не хранится в открытом виде.</p>
+      <button class="cta-button" id="bot-setup-arm-button" type="button">Готово, я скопировал токен</button>
+    </section>
+
+    <!-- Screen B — waiting for the token to arrive as a chat message. No
+         primary CTA (passive); polls GET /api/blogger/bot-setup-status and
+         auto-advances to Screen C once status becomes "active". -->
+    <section id="bot-setup-waiting-section" class="hidden">
+      <div class="success-hero__heading">Ждём токен</div>
+      <p class="offer-body">Откройте чат с этим ботом и отправьте туда токен из BotFather. Мы продолжим автоматически, как только получим его.</p>
+      <button class="secondary-link" id="bot-setup-open-bot-chat" type="button">Открыть чат с ботом</button>
+      <p class="field-error hidden" id="bot-setup-token-error">Токен не подошёл. Проверьте, что скопировали его целиком из сообщения BotFather, и отправьте ещё раз в этот чат.</p>
+    </section>
+
+    <!-- Screen C — admin recheck. Reuses the single-item .channel-list row
+         (photo/title, mirrors #settings-channel-card's already-known
+         channel identity) rather than Phase 1's multi-channel picker — this
+         is a re-grant of admin rights on an already-selected channel, not a
+         fresh channel choice. No primary CTA (passive); polls
+         bot_is_channel_admin and auto-advances to Screen D once true. -->
+    <section id="bot-setup-admin-section" class="hidden">
+      <div class="success-hero__heading">Добавьте бота администратором</div>
+      <p class="offer-body">Добавьте <span id="bot-setup-admin-username">@—</span> администратором канала «<span id="bot-setup-admin-channel-name">—</span>», чтобы подписчики могли получать доступ.</p>
+      <ul class="channel-list">
+        <li class="list-row">
+          <img id="bot-setup-admin-channel-photo" class="preview-card__photo invisible" alt="" />
+          <span class="list-row__name" id="bot-setup-admin-channel-title">—</span>
+        </li>
+      </ul>
+      <button class="secondary-link" id="bot-setup-open-channel" type="button">Открыть канал</button>
+      <div style="text-align:center;margin-top:var(--space-md);">
+        <span class="status-badge status-badge--warning" id="bot-setup-admin-badge">Ожидаем добавления</span>
+      </div>
+    </section>
+
+    <!-- Screen D — confirmation. Reuses the success-hero pattern verbatim
+         (Phase 1 Step 4 / Phase 2 Screen 4 precedent). "Готово" returns to
+         Settings, whose row now shows the bot's @username. -->
+    <section id="bot-setup-done-section" class="hidden">
+      <div class="success-hero">
+        <div class="success-hero__check" aria-hidden="true">&#10003;</div>
+        <div class="success-hero__heading">Бот подключён</div>
+      </div>
+      <p class="offer-body" style="text-align:center;">Теперь подписчики будут общаться с <span id="bot-setup-done-username">@—</span> — оплата, чек и доступ к каналу работают через него.</p>
+      <button class="cta-button" id="bot-setup-done-button" type="button">Готово</button>
     </section>
 
     <!-- Subscriber Screen 1 — Offer (OFFER-01, OFFER-02). Server-driven:
