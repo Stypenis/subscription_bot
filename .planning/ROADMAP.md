@@ -186,7 +186,7 @@ Plans:
   4. Blogger continues to manage everything (dashboard, settings, price, support relay) from the platform bot exactly as today — nothing about the blogger-facing Mini App or its screens changes.
   5. All subscriber-facing messaging (payment instructions, receipts, reminders, renewals, invite links, kicks) is sent through that blogger's own bot instead of the shared platform bot — every current `bot.send_message` call site touching a subscriber (`handlers.py`, `subscription_service.py`, `channel_access.py`) and cron job (`sweep_renewals`, `sweep_billing`, `sweep_resubmissions`) resolves the right per-blogger bot instead of the single global singleton. Blogger-facing messages (review-queue DMs, support relay) keep using the platform bot.
 
-**Plans**: 1/6 plans executed
+**Plans**: 2/6 plans executed
 Plans:
 
 **Wave 1**
@@ -195,7 +195,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1)*
 
-- [ ] 05-02-PLAN.md — blogger_bot service: Fernet encrypt/decrypt, CRUD, cached per-blogger Bot resolver, 401→revoke middleware, webhook+menu registration, shutdown close-all (D-05, D-06, D-08, D-09)
+- [x] 05-02-PLAN.md — blogger_bot service: Fernet encrypt/decrypt, CRUD, cached per-blogger Bot resolver, 401→revoke middleware, webhook+menu registration, shutdown close-all (D-05, D-06, D-08, D-09)
 
 **Wave 3** *(blocked on Wave 2)*
 
@@ -218,7 +218,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 (5 is exploratory, pe
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
 | 4. Blogger Operations & Platform Billing | 3/3 | Complete   | 2026-07-13 |
-| 5. White-Label Per-Blogger Bots | 1/6 | In Progress|  |
+| 5. White-Label Per-Blogger Bots | 2/6 | In Progress|  |
 
 **Goal:** A subscriber pays and gets/loses channel access through a bot branded to their blogger, not the shared platform bot — while the blogger keeps managing everything from the one platform bot they already know.
 **Requirements**: D-01..D-11 (CONTEXT.md decisions — no REQUIREMENTS.md IDs formalized for this phase)
@@ -227,7 +227,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 (5 is exploratory, pe
 
 Plans:
 
-- [ ] 05-01-PLAN.md — Dependency + schema foundation
+- [x] 05-01-PLAN.md — Dependency + schema foundation
 - [ ] 05-02-PLAN.md — blogger_bot service (encryption, cache, 401 middleware, registration)
 - [ ] 05-03-PLAN.md — Onboarding backend (token intake, webhook route, API)
 - [ ] 05-04-PLAN.md — Sweep migration (per-blogger bot resolution)

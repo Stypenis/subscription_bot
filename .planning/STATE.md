@@ -5,15 +5,15 @@ milestone_name: milestone
 current_phase: 05
 current_phase_name: white-label-per-blogger-bots
 status: executing
-stopped_at: Phase 5 UI-SPEC approved
-last_updated: "2026-08-01T13:49:38.158Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-08-01T14:01:07.971Z"
 last_activity: 2026-08-01
 last_activity_desc: Phase 05 execution started
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 25
-  completed_plans: 19
+  completed_plans: 20
   percent: 60
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 ## Current Position
 
 Phase: 05 (white-label-per-blogger-bots) — EXECUTING
-Plan: 2 of 6
+Plan: 3 of 6
 Status: Ready to execute
 Last activity: 2026-08-01 — Phase 05 execution started
 
@@ -118,6 +118,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02 P07 | 5min | 1 tasks | 2 files |
 | Phase 02 P08 | 10min | 2 tasks | 3 files |
 | Phase 05 P01 | 8min | 3 tasks | 6 files |
+| Phase 05 P02 | 9min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -142,6 +143,8 @@ Recent decisions affecting current work:
 - [Phase 05]: cryptography==50.0.0 install approved after blocking-human package-legitimacy checkpoint (PyCA library, false-positive SUS flag)
 - [Phase 05]: blogger_bot_token_encryption_key is a required (no-default) setting, mirroring bot_token's boot-blocking discipline
 - [Phase 05]: single-bot constraint line in CLAUDE.md/PROJECT.md reworded (not deleted) to reflect the two-bot direction
+- [Phase 05]: revocation-detecting middleware catches TelegramUnauthorizedError specifically (401), attached once per cached Bot instance via aiogram session middleware -- not scattered per-call-site try/except
+- [Phase 05]: get_blogger_bot caches one Bot per blogger_id for process lifetime, evicted only on token replace/revocation, closed only at app shutdown -- never rebuilt per webhook request
 
 ### Roadmap Evolution
 
@@ -249,12 +252,12 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-01T13:49:22.367Z
-Stopped at: Phase 5 UI-SPEC approved
+Last session: 2026-08-01T14:01:07.965Z
+Stopped at: Completed 05-02-PLAN.md
 
 1. Try to reproduce again first — note exact trigger, check if still happening
 2. If yes, check cloudflared's own log during a hang (not checked yet this session)
 3. If still unclear, stop debugging the tunnel and do a real Railway deploy instead — removes the tunnel as a variable entirely, and Phase 2 UAT test 5 needs one anyway
 4. Once resolved (or deployed to Railway): finish 04-UAT.md's 3 remaining live tests (dashboard/support/billing)
 
-Resume file: .planning/phases/05-white-label-per-blogger-bots/05-UI-SPEC.md
+Resume file: None
