@@ -3,7 +3,7 @@ onboarding-details + channel preview (ONBD-02/03/05, Plan 02), publish
 (ONBD-04, COMP-01 capture, Plan 03), and the operations dashboard
 (DASH-01..04, D-01, Phase 4 Plan 01)."""
 import asyncio
-from datetime import datetime
+from datetime import datetime, timezone
 
 from aiogram.exceptions import (
     TelegramAPIError,
@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import AuthenticatedBlogger, get_current_blogger
 from app.api.schemas import (
     BloggerSupportMessageIn,
+    BotSetupArmOut,
+    BotSetupStatusOut,
     ChannelPreviewOut,
     ComplianceUpdateIn,
     DashboardListItemOut,
@@ -42,6 +44,7 @@ from app.services import (
     subscribers_service,
     support_service,
 )
+from app.services import blogger_bot as blogger_bot_service
 
 blogger_router = APIRouter(prefix="/api/blogger", tags=["blogger"])
 media_router = APIRouter(tags=["media"])
@@ -241,6 +244,65 @@ async def _refresh_channel_cache(
         )
     except Exception:
         pass
+
+
+@blogger_router.post("/bot-setup/arm", response_model=BotSetupArmOut)
+async def arm_bot_setup(
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> BotSetupArmOut:
+    """Screen A CTA ("Готово, я скопировал токен", Phase 5 Plan 03, D-04):
+    arms the short-TTL awaiting-token flag that gates
+    app/bot/handlers.py::_blogger_awaiting_bot_token. Resolves ownership
+    FIRST (Security V4) -- never a client-supplied blogger id."""
+    blogger = await _resolve_owned_blogger(session, auth)
+    blogger.bot_setup_started_at = datetime.now(timezone.utc)
+    session.add(blogger)
+    await session.commit()
+    return BotSetupArmOut(armed=True)
+
+
+async def _live_bot_is_channel_admin(session: AsyncSession, blogger: Blogger) -> bool:
+    """Fail-safe live re-check for the bot-setup-status poll (Screens C/D),
+    mirroring _live_bot_is_admin's exact bucket shape but pointed at the
+    blogger's OWN resolved Bot (get_blogger_bot) rather than the platform
+    bot. Only called once status == "active" and a channel is linked --
+    otherwise there is no usable bot/channel pair to check yet."""
+    try:
+        blogger_bot_instance = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+        return await asyncio.wait_for(
+            channel_service.is_still_admin(blogger_bot_instance, blogger.channel_chat_id),
+            timeout=3.0,
+        )
+    except (TelegramForbiddenError, TelegramNotFound, TelegramBadRequest):
+        return False
+    except Exception:
+        return True
+
+
+@blogger_router.get("/bot-setup-status", response_model=BotSetupStatusOut)
+async def get_bot_setup_status(
+    auth: AuthenticatedBlogger = Depends(get_current_blogger),
+    session: AsyncSession = Depends(get_session),
+) -> BotSetupStatusOut:
+    """Mini App Screens B/C/D poll target (Phase 5 Plan 03). Resolves
+    ownership FIRST (Security V4) -- never a client-supplied blogger id.
+    Does not make a live Telegram call unless status is already "active"
+    and a channel is linked -- no usable bot to check otherwise."""
+    blogger = await _resolve_owned_blogger(session, auth)
+    row = await blogger_bot_service.get_row(session, blogger.id)
+    status_value = row.status if row is not None else "none"
+    bot_username = row.bot_username if row is not None else None
+
+    bot_is_channel_admin = False
+    if status_value == "active" and blogger.channel_chat_id is not None:
+        bot_is_channel_admin = await _live_bot_is_channel_admin(session, blogger)
+
+    return BotSetupStatusOut(
+        status=status_value,
+        bot_username=bot_username,
+        bot_is_channel_admin=bot_is_channel_admin,
+    )
 
 
 @blogger_router.get("/settings", response_model=SettingsOut)

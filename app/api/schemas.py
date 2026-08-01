@@ -338,3 +338,30 @@ class DashboardOut(BaseModel):
     joined: list[DashboardListItemOut]
     left: list[DashboardListItemOut]
     expiring_soon: list[DashboardListItemOut]
+
+
+class BotSetupArmOut(BaseModel):
+    """POST /api/blogger/bot-setup/arm response (Phase 5 Plan 03, D-04):
+    arms the short-TTL awaiting-token flag app/bot/handlers.py's
+    _blogger_awaiting_bot_token filter gates on."""
+
+    armed: bool
+
+
+class BotSetupStatusOut(BaseModel):
+    """GET /api/blogger/bot-setup-status response (Phase 5 Plan 03) --
+    Mini App Screens B/C/D poll target.
+
+    status mirrors BloggerBot.status ("pending" | "active" | "revoked"),
+    or "none" when no BloggerBot row exists yet for this blogger.
+    bot_username is populated once a row exists, regardless of status.
+    bot_is_channel_admin is a live, fail-safe re-check of the blogger's OWN
+    bot's admin status on their linked channel (mirrors _live_bot_is_admin's
+    exact fail-safe bucket shape) -- always False until status == "active"
+    (no usable bot to check yet), so no live Telegram round-trip is made
+    before then.
+    """
+
+    status: str
+    bot_username: str | None = None
+    bot_is_channel_admin: bool = False
