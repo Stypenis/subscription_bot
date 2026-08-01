@@ -75,6 +75,15 @@ class Blogger(Base):
     background_image: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     background_image_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
+    # Phase 5 (D-04/D-09): armed by the Mini App's "Готово, я скопировал
+    # токен" CTA to a short-TTL timestamp that gates the token-intake filter
+    # (app/bot/handlers.py) -- only a message from this blogger, arriving
+    # while this timestamp is recent, is treated as a bot-token submission.
+    # Nullable: unset until the blogger starts the bot-setup flow.
+    bot_setup_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     __table_args__ = (UniqueConstraint("telegram_user_id", name="uq_bloggers_telegram_user_id"),)
 
 
@@ -97,6 +106,43 @@ class BotChannelMembership(Base):
         UniqueConstraint(
             "chat_id", "added_by_user_id", name="uq_bot_channel_memberships_chat_added_by"
         ),
+    )
+
+
+class BloggerBot(Base):
+    """Phase 5 (D-05/D-07/D-08/D-09): one row per blogger's own
+    subscriber-facing bot -- the token is stored Fernet-encrypted
+    (`encrypted_token`), never in plaintext, using
+    `settings.blogger_bot_token_encryption_key` (app/services/blogger_bot.py,
+    Plan 02). `webhook_secret` is the sole per-blogger webhook authenticator
+    (Plan 03 route lookup) -- a distinct value from the token itself, never
+    the token, so a leaked webhook path can never be replayed to control the
+    bot. `status` is a string state machine ("pending"|"active"|"revoked"),
+    mirroring Payment.status/Subscription.status/PlatformInvoice.status --
+    no Enum type anywhere else in this codebase.
+    """
+
+    __tablename__ = "blogger_bots"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    blogger_id: Mapped[int] = mapped_column(ForeignKey("bloggers.id"), nullable=False)
+    encrypted_token: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    webhook_secret: Mapped[str] = mapped_column(String, nullable=False)
+    bot_username: Mapped[str | None] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, server_default="pending")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("blogger_id", name="uq_blogger_bots_blogger_id"),
+        UniqueConstraint("webhook_secret", name="uq_blogger_bots_webhook_secret"),
     )
 
 
