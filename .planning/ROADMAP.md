@@ -185,7 +185,26 @@ Plans:
   4. Blogger continues to manage everything (dashboard, settings, price, support relay) from the platform bot exactly as today — nothing about the blogger-facing Mini App or its screens changes.
   5. All subscriber-facing messaging (payment instructions, receipts, reminders, renewals, invite links, kicks) is sent through that blogger's own bot instead of the shared platform bot — every current `bot.send_message` call site touching a subscriber (`handlers.py`, `subscription_service.py`, `channel_access.py`) and cron job (`sweep_renewals`, `sweep_billing`, `sweep_resubmissions`) resolves the right per-blogger bot instead of the single global singleton. Blogger-facing messages (review-queue DMs, support relay) keep using the platform bot.
 
-**Plans**: 0 plans — not yet planned
+**Plans**: 6 plans
+Plans:
+
+**Wave 1**
+
+- [ ] 05-01-PLAN.md — Dependency + schema foundation: cryptography, encryption-key config, BloggerBot table + bot_setup_started_at, doc correction (D-05, D-07, D-08, D-09)
+
+**Wave 2** *(blocked on Wave 1)*
+
+- [ ] 05-02-PLAN.md — blogger_bot service: Fernet encrypt/decrypt, CRUD, cached per-blogger Bot resolver, 401→revoke middleware, webhook+menu registration, shutdown close-all (D-05, D-06, D-08, D-09)
+
+**Wave 3** *(blocked on Wave 2)*
+
+- [ ] 05-03-PLAN.md — Onboarding backend: token-intake router (getMe validate, encrypt/store, delete message), per-blogger webhook route, arm + status API endpoints (D-03, D-04, D-05, D-06, D-07, D-09)
+- [ ] 05-04-PLAN.md — Sweep migration: 5 renewal/grace/resubmission sweeps resolve per-blogger bot per iteration; jobs drop shared bot; billing unchanged (D-02, D-10, D-11)
+
+**Wave 4** *(blocked on Wave 3)*
+
+- [ ] 05-05-PLAN.md — handlers call-site fixes: _send_review_dm (platform bot + BufferedInputFile), _handle_review_action (subscriber DM via blogger bot) (D-01, D-10, D-11)
+- [ ] 05-06-PLAN.md — Frontend: "Свой бот" Settings row + 4-screen token-handoff flow + status poll (D-01, D-03, D-04, D-06, D-08, D-09)
 
 ## Progress
 
@@ -198,13 +217,18 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 (5 is exploratory, pe
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
 | 4. Blogger Operations & Platform Billing | 3/3 | Complete   | 2026-07-13 |
-| 5. White-Label Per-Blogger Bots | 0/? | Not planned (exploratory, unconfirmed) |  |
+| 5. White-Label Per-Blogger Bots | 0/6 | Planned | |
 
-**Goal:** [To be planned]
-**Requirements**: TBD
+**Goal:** A subscriber pays and gets/loses channel access through a bot branded to their blogger, not the shared platform bot — while the blogger keeps managing everything from the one platform bot they already know.
+**Requirements**: D-01..D-11 (CONTEXT.md decisions — no REQUIREMENTS.md IDs formalized for this phase)
 **Depends on:** Phase 4
-**Plans:** 0 plans
+**Plans:** 6 plans (4 waves)
 
 Plans:
 
-- [ ] TBD (run /gsd-plan-phase 5 to break down)
+- [ ] 05-01-PLAN.md — Dependency + schema foundation
+- [ ] 05-02-PLAN.md — blogger_bot service (encryption, cache, 401 middleware, registration)
+- [ ] 05-03-PLAN.md — Onboarding backend (token intake, webhook route, API)
+- [ ] 05-04-PLAN.md — Sweep migration (per-blogger bot resolution)
+- [ ] 05-05-PLAN.md — handlers call-site fixes (D-11 tricky sites)
+- [ ] 05-06-PLAN.md — Frontend (Settings row + 4-screen flow)
