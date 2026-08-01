@@ -13,6 +13,15 @@ class Settings(BaseSettings):
     bot_username: str
     webhook_secret: str
     database_url: str
+    # Phase 5 (D-05/D-07/D-09): the Fernet key used to encrypt each blogger's
+    # own bot token (BloggerBot.encrypted_token) before it is stored -- a
+    # Fernet.generate_key() value held only in the env, never hardcoded,
+    # never logged. Required (no default): once app/services/blogger_bot.py
+    # (Plan 02) constructs Fernet(key.encode()) at import, the app must not
+    # boot without it. Treat as a critical, back-up-worthy secret in the
+    # same tier as database_url -- if lost, every blogger must re-send their
+    # token (D-09 recovery path).
+    blogger_bot_token_encryption_key: str
     platform_commission: float = 10.0
     # Phase 4 Plan 03 (BILL-02, D-02): the platform's own payment link (same
     # scheme subscribers already use for a blogger -- a link + receipt, no
