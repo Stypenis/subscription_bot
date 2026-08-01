@@ -7,13 +7,14 @@ channels is this bot admin in" (01-RESEARCH.md Pattern 1). Gaps in listening
 create permanent, unrecoverable-without-a-manual-recheck gaps in D-04's list
 (Pitfall 1) — so this router must be live from the very first deploy.
 """
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramUnauthorizedError
 from aiogram.filters import CommandStart
 from aiogram.filters.callback_data import CallbackData
 from aiogram.filters.chat_member_updated import (
@@ -37,7 +38,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
 
 from app.config import settings
-from app.db.models import Blogger, ChannelLink, PlatformInvoice, Subscriber, Subscription
+from app.db.models import Blogger, BloggerBot, ChannelLink, PlatformInvoice, Subscriber, Subscription
 from app.db.session import async_session_maker
 from app.services import (
     billing_service,
@@ -48,6 +49,7 @@ from app.services import (
     subscription_service,
     support_service,
 )
+from app.services import blogger_bot as blogger_bot_service
 
 router = Router(name="channel_membership")
 
@@ -772,3 +774,134 @@ async def on_review_confirm(query: CallbackQuery, callback_data: ReviewCallback,
 @review_router.callback_query(ReviewCallback.filter(F.action == ReviewAction.reject))
 async def on_review_reject(query: CallbackQuery, callback_data: ReviewCallback, bot: Bot) -> None:
     await _handle_review_action(query, callback_data, bot, action=ReviewAction.reject)
+
+
+# --- Bot-setup token intake (D-03/D-04/D-05/D-06/D-07/D-09, Phase 5 Plan 03) -
+#
+# A blogger who armed the flow (Blogger.bot_setup_started_at set via the Mini
+# App's POST /api/blogger/bot-setup/arm, Screen A's "Готово, я скопировал
+# токен" CTA) sends their own BotFather token as a plain chat message to the
+# platform bot. This router recognizes that message via a short-TTL armed
+# filter (mirrors _blogger_has_open_commission_invoice's custom-filter shape
+# above), validates the token via a throwaway getMe() call -- shape-matching
+# alone is never treated as proof (Security V5) -- stores it encrypted
+# (D-05), deletes the token message from chat history on BOTH the success
+# and failure paths (a secret must never linger in history), and on success
+# immediately registers the blogger's own webhook + Mini App menu button
+# (D-06) before advancing the blogger to the admin-rights step (D-03: that
+# next step targets the blogger's OWN bot, since only it can hold
+# channel-admin rights). No migration/opt-in branch exists here (D-07):
+# every blogger who arms the flow goes through this exact path.
+
+bot_token_router = Router(name="bot_token_intake")
+
+_BOT_TOKEN_ARM_TTL = timedelta(minutes=30)
+
+_TOKEN_SHAPE_RE = re.compile(r"^\d+:[A-Za-z0-9_-]{30,}$")
+
+_TOKEN_INVALID_MESSAGE = (
+    "Токен не подошёл. Проверьте, что скопировали его целиком из сообщения "
+    "BotFather, и отправьте ещё раз в этот чат."
+)
+
+# D-03: advances the blogger to the admin-rights step targeting THEIR OWN
+# bot -- reuses 05-UI-SPEC.md's Screen C body copy verbatim (template
+# placeholders filled in, no invented prose beyond what UI-SPEC specifies).
+_BOT_TOKEN_ACCEPTED_MESSAGE = (
+    "Добавьте @{bot_username} администратором канала «{channel_name}», "
+    "чтобы подписчики могли получать доступ."
+)
+
+
+async def _blogger_awaiting_bot_token(message: Message) -> bool:
+    """Custom aiogram filter: True only when the sending Telegram user is a
+    Blogger whose bot_setup_started_at is set AND within the short TTL
+    window -- everything else (a genuine subscriber, an unrelated message, or
+    a stale/expired arm) falls through unaffected to other routers. Identity
+    is always message.from_user.id -- never a client-supplied blogger id
+    (Security Domain V4, T-05-03-03)."""
+    if message.from_user is None:
+        return False
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == message.from_user.id)
+        )
+        blogger = result.scalar_one_or_none()
+        if blogger is None or blogger.bot_setup_started_at is None:
+            return False
+        started_at = blogger.bot_setup_started_at
+        if started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) - started_at <= _BOT_TOKEN_ARM_TTL
+
+
+@bot_token_router.message(F.text, _blogger_awaiting_bot_token)
+async def on_bot_token(message: Message) -> None:
+    """Validates+stores an armed blogger's candidate bot token (D-04/D-05/
+    D-06/D-09). Never logs or echoes the candidate token text."""
+    candidate = (message.text or "").strip()
+
+    if not _TOKEN_SHAPE_RE.match(candidate):
+        # Cheap pre-filter only -- getMe is the authoritative check (V5).
+        # Leaves the flow armed so the blogger can resend.
+        await message.answer(_TOKEN_INVALID_MESSAGE)
+        return
+
+    throwaway_bot = Bot(token=candidate)
+    try:
+        me = await throwaway_bot.get_me()
+    except (TelegramUnauthorizedError, TelegramAPIError):
+        # Invalid/garbage token: never leave a secret in chat history even
+        # on failure, tell the blogger to resend, leave the flow armed --
+        # no BloggerBot row is created.
+        try:
+            await message.delete()
+        except TelegramAPIError:
+            pass
+        await message.answer(_TOKEN_INVALID_MESSAGE)
+        return
+    finally:
+        await throwaway_bot.session.close()
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == message.from_user.id)
+        )
+        blogger = result.scalar_one_or_none()
+        if blogger is None:
+            # Defensive only -- the filter above already confirmed this
+            # blogger exists at dispatch time.
+            return
+
+        # D-09: always a fresh setup, never an in-place patch -- replaces
+        # any existing (e.g. revoked) row.
+        await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger.id, token=candidate, bot_username=me.username
+        )
+        blogger.bot_setup_started_at = None
+        session.add(blogger)
+        await session.commit()
+
+        # D-05: delete the token message from chat history now that it has
+        # been persisted encrypted -- never left lingering in history.
+        try:
+            await message.delete()
+        except TelegramAPIError:
+            pass
+
+        # D-06: register the blogger's own webhook + Mini App menu button,
+        # then flip status to "active" only once that registration call has
+        # been made.
+        blogger_bot_instance = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+        row = await blogger_bot_service.get_row(session, blogger.id)
+        await blogger_bot_service.register_webhook(blogger_bot_instance, row.webhook_secret)
+        row.status = "active"
+        session.add(row)
+        await session.commit()
+
+        channel_name = blogger.channel_title or ""
+        bot_username = me.username or ""
+
+    await message.answer(
+        _BOT_TOKEN_ACCEPTED_MESSAGE.format(bot_username=bot_username, channel_name=channel_name)
+    )
