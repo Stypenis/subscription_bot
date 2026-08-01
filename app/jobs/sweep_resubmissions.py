@@ -12,11 +12,19 @@ Per STACK.md's "Railway Cron Job, not an in-process APScheduler loop"
 decision, this module runs the sweep exactly ONCE and exits -- Railway Cron
 Jobs must exit on completion, and recurrence is owned by the external cron
 schedule, not by a loop in this process.
+
+Phase 5 Plan 04 (D-10): this job no longer imports or passes the platform
+`bot` singleton, and no longer closes any bot session after the run --
+sweep_expired_resubmissions resolves its own per-blogger bot internally,
+and that per-blogger Bot cache is process-lifetime, closed only on app
+shutdown (app/services/blogger_bot.py::close_all_blogger_bots, wired into
+app/main.py's lifespan). sweep_billing.py (D-11) is the contrast case that
+correctly KEEPS its platform-bot import and session-close -- do not copy
+that shape here.
 """
 import asyncio
 import logging
 
-from app.bot.bot import bot
 from app.db.session import async_session_maker
 from app.services import subscription_service
 
@@ -24,17 +32,12 @@ logger = logging.getLogger(__name__)
 
 
 async def run_sweep() -> list[int]:
-    """Open one session, run the sweep once, close the bot session, return
-    the revoked Subscription ids. Called by `main()` (real Cron Job runs)
-    and directly by tests (with `subscription_service.sweep_expired_resubmissions`
+    """Open one session, run the sweep once, return the revoked
+    Subscription ids. Called by `main()` (real Cron Job runs) and directly
+    by tests (with `subscription_service.sweep_expired_resubmissions`
     monkeypatched) to prove the wiring without hitting Telegram/DB for real."""
-    try:
-        async with async_session_maker() as session:
-            revoked = await subscription_service.sweep_expired_resubmissions(
-                session, bot
-            )
-    finally:
-        await bot.session.close()
+    async with async_session_maker() as session:
+        revoked = await subscription_service.sweep_expired_resubmissions(session)
 
     logger.info("Resubmission sweep revoked %d subscription(s)", len(revoked))
     return revoked

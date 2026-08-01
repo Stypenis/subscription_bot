@@ -1,8 +1,12 @@
 """Proves the Railway-Cron-Job entry point (app.jobs.sweep_renewals) is
-wired to all four Plan 03 subscription_service sweeps with a real session
-and the shared bot -- this is the WIRING test only. Each sweep's own
-send/revoke behavior is already covered by tests/test_renewals.py; this
-plan does not retest it.
+wired to all four Plan 03 subscription_service sweeps with a real session --
+this is the WIRING test only. Each sweep's own send/revoke behavior is
+already covered by tests/test_renewals.py; this plan does not retest it.
+
+Phase 5 Plan 04 (D-10): the four subscription_service sweep calls no longer
+take a shared `bot` argument (each resolves its own per-blogger bot
+internally), and this job no longer imports/closes the platform bot
+session -- both assertions below are updated accordingly.
 """
 from unittest.mock import AsyncMock
 
@@ -26,18 +30,17 @@ def _patch_all_sweeps(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_run_sweep_invokes_all_four_sweeps_with_live_session_and_bot(monkeypatch):
+async def test_run_sweep_invokes_all_four_sweeps_with_live_session_and_no_bot_arg(monkeypatch):
     mocks = _patch_all_sweeps(monkeypatch)
 
     await sweep_renewals.run_sweep()
 
-    from app.bot.bot import bot as shared_bot
-
     for mock in mocks.values():
         mock.assert_awaited_once()
-        args, _ = mock.await_args
+        args, kwargs = mock.await_args
+        assert len(args) == 1
         assert isinstance(args[0], AsyncSession)
-        assert args[1] is shared_bot
+        assert kwargs == {}
 
 
 def test_main_runs_the_sweep_coroutine_to_completion_and_exits_cleanly(monkeypatch):
@@ -47,3 +50,14 @@ def test_main_runs_the_sweep_coroutine_to_completion_and_exits_cleanly(monkeypat
 
     for mock in mocks.values():
         mock.assert_awaited_once()
+
+
+def test_no_shared_bot_import_or_session_close():
+    """D-10: this job must not import the platform bot singleton or close
+    any bot session after a run -- the per-blogger Bot cache is
+    process-lifetime and closes only on app shutdown (app/main.py)."""
+    import inspect
+
+    source = inspect.getsource(sweep_renewals)
+    assert "from app.bot.bot import bot" not in source
+    assert "bot.session.close" not in source

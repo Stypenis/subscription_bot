@@ -62,6 +62,22 @@ def _mock_ban_chat_member(monkeypatch) -> AsyncMock:
     return mock
 
 
+def _mock_get_blogger_bot(monkeypatch) -> AsyncMock:
+    """Phase 5 Plan 04 (D-10): sweep_renewal_grace/sweep_expired_resubmissions
+    no longer take a shared `bot` argument -- each resolves its own
+    per-blogger bot internally. Monkeypatched here to resolve to the
+    already-mocked platform `_bot()` instance so this file's existing
+    send/ban mocks stay valid (per-blogger resolution itself is covered
+    end-to-end by tests/test_blogger_bot.py)."""
+
+    async def _default(session, blogger_id):
+        return _bot()
+
+    mock = AsyncMock(side_effect=_default)
+    monkeypatch.setattr(subscription_service.blogger_bot_service, "get_blogger_bot", mock)
+    return mock
+
+
 def _month_bounds(now: datetime) -> tuple[datetime, datetime]:
     """First-of-month 00:00 -> next-month-first 00:00 for `now`, mirrors the
     default month _resolve_period is expected to compute."""
@@ -298,6 +314,7 @@ async def test_ended_at_is_stamped_on_both_revoke_transitions(monkeypatch):
     subscription is left with ended_at NULL."""
     _mock_send_message(monkeypatch)
     _mock_ban_chat_member(monkeypatch)
+    _mock_get_blogger_bot(monkeypatch)
     now = datetime.now(timezone.utc)
 
     blogger_grace_id = await _seed_blogger_with_channel(
@@ -339,9 +356,9 @@ async def test_ended_at_is_stamped_on_both_revoke_transitions(monkeypatch):
     )
 
     async with async_session_maker() as session:
-        await subscription_service.sweep_renewal_grace(session, _bot(), now=now)
+        await subscription_service.sweep_renewal_grace(session, now=now)
     async with async_session_maker() as session:
-        await subscription_service.sweep_expired_resubmissions(session, _bot(), now=now)
+        await subscription_service.sweep_expired_resubmissions(session, now=now)
 
     grace_sub = await _get_subscription(grace_sub_id)
     assert grace_sub.status == "revoked"

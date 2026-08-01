@@ -39,6 +39,26 @@ from app.db.models import Payment, Subscription
 from app.db.session import async_session_maker
 from app.services import blogger_service, subscriber_service
 
+# Phase 5 Plan 04 (D-10): subscription_service.sweep_expired_resubmissions no
+# longer takes a shared `bot` argument -- it resolves each subscription's own
+# blogger's bot internally via blogger_bot_service.get_blogger_bot. This test
+# file monkeypatches that resolver to return the already-mocked platform
+# `_bot()` instance so this file's existing send/revoke mocks stay valid
+# without needing a real per-blogger BloggerBot row for every seeded
+# blogger here (that resolution path is covered end-to-end by
+# tests/test_blogger_bot.py).
+
+
+def _mock_get_blogger_bot(monkeypatch) -> AsyncMock:
+    from app.services import subscription_service
+
+    async def _default(session, blogger_id):
+        return _bot()
+
+    mock = AsyncMock(side_effect=_default)
+    monkeypatch.setattr(subscription_service.blogger_bot_service, "get_blogger_bot", mock)
+    return mock
+
 _VALID_PNG_BYTES = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
     "+A8AAQUBAScY42YAAAAASUVORK5CYII="
@@ -294,10 +314,11 @@ async def test_sweep_revokes_lapsed_resubmission_and_leaves_in_window_payment_un
 
     ban_mock = _mock_ban_chat_member(monkeypatch)
     _mock_send_message(monkeypatch)
+    _mock_get_blogger_bot(monkeypatch)
 
     async with async_session_maker() as session:
         revoked_ids = await subscription_service.sweep_expired_resubmissions(
-            session, _bot(), now=datetime.now(timezone.utc)
+            session, now=datetime.now(timezone.utc)
         )
 
     ban_mock.assert_awaited_once()
