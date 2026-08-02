@@ -319,7 +319,7 @@ async def get_settings(
     blogger = await _resolve_owned_blogger(session, auth)
     if blogger.channel_chat_id is not None:
         await _refresh_channel_cache(session, blogger, blogger.channel_chat_id)
-    payload = blogger_service.get_settings(blogger)
+    payload = await blogger_service.get_settings(session, blogger)
     if blogger.channel_chat_id is not None:
         payload["channel_bot_is_admin"] = await _live_bot_is_admin(
             blogger.channel_chat_id
@@ -338,7 +338,7 @@ async def change_price(
     guaranteed by the snapshot data model, not by this route."""
     blogger = await _resolve_owned_blogger(session, auth)
     blogger = await blogger_service.change_price(session, blogger, payload.price)
-    return SettingsOut(**blogger_service.get_settings(blogger))
+    return SettingsOut(**await blogger_service.get_settings(session, blogger))
 
 
 @blogger_router.patch("/compliance", response_model=SettingsOut)
@@ -359,7 +359,7 @@ async def update_compliance(
         payment_link=payload.payment_link,
         recipient_full_name=payload.recipient_full_name,
     )
-    return SettingsOut(**blogger_service.get_settings(blogger))
+    return SettingsOut(**await blogger_service.get_settings(session, blogger))
 
 
 @blogger_router.post("/background", response_model=SettingsOut)
@@ -385,7 +385,7 @@ async def upload_background(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
-    return SettingsOut(**blogger_service.get_settings(blogger))
+    return SettingsOut(**await blogger_service.get_settings(session, blogger))
 
 
 @blogger_router.delete("/background", response_model=SettingsOut)
@@ -397,7 +397,7 @@ async def remove_background(
     offer page to the default background."""
     blogger = await _resolve_owned_blogger(session, auth)
     blogger = await blogger_service.clear_background(session, blogger)
-    return SettingsOut(**blogger_service.get_settings(blogger))
+    return SettingsOut(**await blogger_service.get_settings(session, blogger))
 
 
 @blogger_router.get("/dashboard", response_model=DashboardOut)

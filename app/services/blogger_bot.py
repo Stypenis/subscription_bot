@@ -173,6 +173,18 @@ async def get_row(session: AsyncSession, blogger_id: int) -> BloggerBot | None:
     return result.scalar_one_or_none()
 
 
+async def get_active_row(session: AsyncSession, blogger_id: int) -> BloggerBot | None:
+    """Plan 05-08 gap closure (D-02): this blogger's BloggerBot row, gated on
+    status == "active" -- a pending/revoked bot's row is never returned, so
+    it can never be treated as live (mirrors get_active_bot_credentials'
+    active-only discipline). Reuses get_row rather than duplicating the
+    query."""
+    row = await get_row(session, blogger_id)
+    if row is not None and row.status == "active":
+        return row
+    return None
+
+
 async def mark_token_revoked(blogger_id: int) -> None:
     """D-08: flips the blogger's BloggerBot.status to "revoked", evicts any
     cached Bot instance, and DMs the owning blogger via the PLATFORM bot

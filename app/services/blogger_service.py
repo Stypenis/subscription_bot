@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.models import Blogger, ChannelLink
+from app.services import blogger_bot as blogger_bot_service
 
 INN_VALID_LENGTHS = (10, 12)
 
@@ -281,14 +282,35 @@ def _photo_data_uri(blogger: Blogger) -> str | None:
     return f"data:{content_type};base64,{encoded}"
 
 
-def get_settings(blogger: Blogger) -> dict:
+async def resolve_page_bot_username(session: AsyncSession, blogger: Blogger) -> str:
+    """Plan 05-08 gap closure (D-02): the SINGLE source both page_url
+    construction sites (get_settings + publish) must call, so they can never
+    diverge. Returns the blogger's own bot_username once they've provisioned
+    an ACTIVE white-label bot (D-02: subscriber pays through a bot branded to
+    their blogger); falls back to the platform bot_username for a blogger who
+    hasn't adopted white-label yet, whose only BloggerBot row is
+    pending/revoked, or whose active row has no bot_username on record
+    (cannot build a valid t.me link without one)."""
+    active_row = await blogger_bot_service.get_active_row(session, blogger.id)
+    if active_row is not None and active_row.bot_username:
+        return active_row.bot_username
+    return settings.bot_username
+
+
+async def get_settings(session: AsyncSession, blogger: Blogger) -> dict:
     """Assemble the settings-screen payload (Screen 5): current price/about,
     compliance/payment-link state (for pre-filling the compliance edit
     fields), the live page_url, the server-computed payments_ready gate, and
     the connected channel's title/chat_id so Settings can render the same
-    photo+title preview card as onboarding Screen 3 (Closes 01-UAT.md test 6)."""
+    photo+title preview card as onboarding Screen 3 (Closes 01-UAT.md test 6).
+
+    Plan 05-08 gap closure: page_url now resolves the blogger's own bot
+    username via resolve_page_bot_username (D-02) instead of hardcoding the
+    platform bot_username -- this is why get_settings became async/gained a
+    session parameter."""
+    bot_username = await resolve_page_bot_username(session, blogger)
     page_url = (
-        f"https://t.me/{settings.bot_username}?startapp={blogger.slug}"
+        f"https://t.me/{bot_username}?startapp={blogger.slug}"
         if blogger.slug
         else None
     )
@@ -500,5 +522,9 @@ async def publish(
     await session.commit()
     await session.refresh(blogger)
 
-    page_url = f"https://t.me/{settings.bot_username}?startapp={blogger.slug}"
+    # Plan 05-08 gap closure (D-02): resolves the blogger's own active bot
+    # username via the SAME helper get_settings uses, so the two page_url
+    # sites can never diverge.
+    bot_username = await resolve_page_bot_username(session, blogger)
+    page_url = f"https://t.me/{bot_username}?startapp={blogger.slug}"
     return page_url, blogger.slug
