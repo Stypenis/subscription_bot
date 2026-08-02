@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 Phase: 05 (white-label-per-blogger-bots) — EXECUTING
 Plan: 9 of 9 (05-09 complete)
 Status: Phase complete — ready for verification
-Last activity: 2026-08-02 — Completed 05-09-PLAN.md (get_invite_link resolves blogger's own bot, D-02/D-10)
+Last activity: 2026-08-03 - Completed quick task 260803-48l: per-blogger bot Mini App routing fix (marker + subscriber-preview routing)
 
 1. **260720-mrg**: fixed the visual seam between the new Dashboard hero and the month-switcher row below it (user circled it) — added `margin-bottom` on the hero + matched the switcher's radius to 14px.
 2. **260720-off**: the subscriber-facing offer screen never sent the channel's photo/title or the blogger's About text — confirmed via reading `SubscriberStateOut` (only had `screen`/`status`/`invite_link`). Added `channel_title`/`channel_photo_data_uri`/`about` to that response and `GET /api/subscriber/state`, replaced the generic "💎 Присоединяйтесь к закрытому каналу" hero with the real channel identity (reusing the existing `.preview-card`/`.invisible` anti-layout-shift pattern), added the About text as a description (omitted entirely when empty — no "not filled in" placeholder shown to a subscriber). Existing compact oferta summary + "Открыть полный текст" link + "Принимаю" button unchanged.
@@ -189,6 +189,7 @@ None yet.
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
+| 260803-48l | Per-blogger bot Mini App now marks its menu-button URL (src=blogger_bot) and routes into subscriber preview instead of blogger admin Settings | 2026-08-03 | 3baca48 | [260803-48l-phase-5-mini-app-url-initapp-frontend-ap](./quick/260803-48l-phase-5-mini-app-url-initapp-frontend-ap/) |
 | 260802-3dd | "Мой профиль" preview 2-3s delay + follow-up transition polish | 2026-08-02 | 426bb78 | [260802-3dd-mini-app-2-3-5-white-label](./quick/260802-3dd-mini-app-2-3-5-white-label/) |
 | 260716-r1d | Onboarding Screen 3 channel preview photo-skeleton flash (mirrors quick-260713-tr4 for loadChannelPreview) | 2026-07-16 | 8984fa6 | [260716-r1d-onboarding-screen-3-channel-preview-show](./quick/260716-r1d-onboarding-screen-3-channel-preview-show/) |
 | 260716-r7d | Live-refresh channel title/photo on every Settings load (was permanent cache-once; mirrors quick-260715-lgf's fail-safe pattern) | 2026-07-16 | ad50191 | [260716-r7d-currently-blogger-service-fetch-and-cach](./quick/260716-r7d-currently-blogger-service-fetch-and-cach/) |
