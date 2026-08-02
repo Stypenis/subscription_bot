@@ -51,6 +51,22 @@ TOKEN_REVOKED_MESSAGE = (
 # Never rebuilt per webhook request (RESEARCH.md Anti-Patterns to Avoid).
 _bot_cache: dict[int, Bot] = {}
 
+# Quick Task 260803-48l: query param appended to the per-blogger bot's Mini
+# App menu button URL so the frontend can tell a per-blogger-bot session
+# apart from a platform-bot session (initApp() has no other signal -- both
+# bots otherwise open the identical settings.public_base_url).
+MINI_APP_SOURCE_PARAM = "src=blogger_bot"
+
+
+def blogger_bot_mini_app_url() -> str:
+    """Returns settings.public_base_url with MINI_APP_SOURCE_PARAM appended,
+    picking `?` or `&` depending on whether the configured base URL already
+    has a query string. Used only for the per-blogger bot's menu button --
+    the platform bot's on_start button keeps passing the bare base URL."""
+    base_url = settings.public_base_url
+    separator = "&" if "?" in base_url else "?"
+    return f"{base_url}{separator}{MINI_APP_SOURCE_PARAM}"
+
 
 class CorruptTokenError(Exception):
     """Raised when decrypt_token is given bytes that don't decrypt with the
@@ -268,13 +284,15 @@ async def register_webhook(bot_instance: Bot, webhook_secret: str) -> None:
     """D-06: sets the per-blogger webhook URL (secret-in-path, mirrors
     app/main.py's _register_webhook pattern) and the Mini App menu button on
     the blogger's own bot. Wrapped in try/except -- never raises out, mirrors
-    _register_webhook's startup-safe discipline."""
+    _register_webhook's startup-safe discipline. The menu button URL carries
+    MINI_APP_SOURCE_PARAM, which is what lets the Mini App tell a
+    per-blogger-bot session apart from a platform-bot session."""
     url = f"{settings.public_base_url}/webhook/telegram/blogger/{webhook_secret}"
     try:
         await bot_instance.set_webhook(url=url, allowed_updates=ALLOWED_UPDATES)
         await bot_instance.set_chat_menu_button(
             menu_button=MenuButtonWebApp(
-                text="Открыть", web_app=WebAppInfo(url=settings.public_base_url)
+                text="Открыть", web_app=WebAppInfo(url=blogger_bot_mini_app_url())
             )
         )
     except TelegramAPIError:

@@ -246,6 +246,11 @@ async def test_register_webhook_sets_secret_in_path_and_menu_button(monkeypatch)
     assert webhook_secret in call_kwargs["url"]
     assert call_kwargs["allowed_updates"] == blogger_bot_service.ALLOWED_UPDATES
     mock_set_menu_button.assert_awaited_once()
+    menu_button = mock_set_menu_button.call_args.kwargs["menu_button"]
+    assert (
+        menu_button.web_app.url
+        == f"https://example.com?{blogger_bot_service.MINI_APP_SOURCE_PARAM}"
+    )
 
     await blogger_bot_service.close_all_blogger_bots()
 
