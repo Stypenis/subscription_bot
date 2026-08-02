@@ -8,6 +8,8 @@ and payment-eligibility gates are enforced here, not merely reflected in the
 UI (T-02-01-02): payment-info re-checks offer_accepted_at itself, and never
 trusts a client-side "accepted" flag.
 """
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,9 +31,11 @@ from app.bot.bot import bot
 from app.db.models import Blogger
 from app.db.session import get_session
 from app.services import blogger_service, subscriber_service, subscription_service, support_service
+from app.services import blogger_bot as blogger_bot_service
 from app.services.blogger_service import _photo_data_uri
 
 subscriber_router = APIRouter(prefix="/api/subscriber", tags=["subscriber"])
+logger = logging.getLogger(__name__)
 
 
 async def _resolve_blogger_by_slug(session: AsyncSession, blogger_slug: str) -> Blogger:
@@ -159,8 +163,30 @@ async def get_invite_link(
         last_name=auth.last_name,
         username=auth.username,
     )
+    # D-02/D-10: this mint must run on the blogger's OWN bot -- the account
+    # Telegram actually recognises as channel admin under white-label
+    # (D-03) -- never the platform bot. Unlike subscription_service's sweep
+    # skip-and-continue pattern, there is no "next blogger" to fall through
+    # to on a single subscriber's request, and unlike
+    # _live_bot_is_channel_admin (a status poll that can safely return a
+    # bool fallback), this route has no correct value to return -- so an
+    # unresolvable bot fails loudly with 503, never a silent platform-bot
+    # fallback (which would reintroduce this exact bug) and never a 500.
     try:
-        result = await subscriber_service.mint_invite_link(session, bot, subscriber, blogger)
+        blogger_bot = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+    except (
+        blogger_bot_service.BloggerBotNotConfiguredError,
+        blogger_bot_service.CorruptTokenError,
+    ) as exc:
+        logger.warning(
+            "get_invite_link: blogger %s bot not resolvable (%s)", blogger.id, exc
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Blogger bot unavailable",
+        ) from exc
+    try:
+        result = await subscriber_service.mint_invite_link(session, blogger_bot, subscriber, blogger)
     except (
         subscriber_service.NoActiveSubscriptionError,
         subscriber_service.NoLinkedChannelError,
