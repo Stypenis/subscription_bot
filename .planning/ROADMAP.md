@@ -55,7 +55,7 @@ Plans:
 
 **Gap closure** *(from real-device UAT — 01-UAT.md)*
 
-- [ ] 01-05-PLAN.md — Fix about paste-clamp + settings about-edit screen (ONBD-02)
+- [x] 01-05-PLAN.md — Fix about paste-clamp + settings about-edit screen (ONBD-02)
 
 **UI hint**: yes
 
