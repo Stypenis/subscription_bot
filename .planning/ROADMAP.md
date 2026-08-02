@@ -211,6 +211,10 @@ Plans:
 
 - [x] 05-07-PLAN.md — Make `get_current_blogger` bot-aware: platform-token fast path + O(n) fallback over active blogger bot tokens, so Mini App sessions opened via a blogger's own bot authenticate (was a silent 401 breaking the whole subscriber-facing white-label path) (D-02, D-05, D-10)
 
+**Wave 6** *(gap closure — bot-aware subscription page link; found via real-device UAT)*
+
+- [ ] 05-08-PLAN.md — Make both `page_url` construction sites in `blogger_service.py` resolve the blogger's own active bot username (falling back to the platform bot when unadopted/revoked/pending), so the shared subscription link actually routes subscribers to the blogger's branded bot; plus a code-grounded CHAT_ADMIN_REQUIRED revoke-failure investigation (D-02, D-10)
+
 ## Progress
 
 **Execution Order:**
