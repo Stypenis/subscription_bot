@@ -5,15 +5,15 @@ milestone_name: milestone
 current_phase: 05
 current_phase_name: white-label-per-blogger-bots
 status: verifying
-stopped_at: Completed 05-04-PLAN.md
-last_updated: "2026-08-02T01:28:10.059Z"
+stopped_at: Completed 05-08-PLAN.md (page_url bot mismatch fix + CHAT_ADMIN_REQUIRED investigation)
+last_updated: "2026-08-02T02:01:26.654Z"
 last_activity: 2026-08-01
 last_activity_desc: Phase 05 execution started
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 26
-  completed_plans: 24
+  total_plans: 27
+  completed_plans: 25
   percent: 60
 ---
 
@@ -124,6 +124,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P05 | 8min | 2 tasks | 3 files |
 | Phase 05 P07 | 12min | 2 tasks | 4 files |
 | Phase 260802-42z P01 | 3min | 2 tasks | 4 files |
+| Phase 05 P08 | 20min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -158,6 +159,8 @@ Recent decisions affecting current work:
 - [Phase 05-07]: get_current_blogger tries platform bot token first (fast path), then falls back to iterating ACTIVE blogger bot tokens only -- first HMAC match wins; resolved_blogger_bot_id threaded onto AuthenticatedBlogger (additive, defaulted)
 - [Phase 05-07]: get_active_bot_credentials reuses existing decrypt_token verbatim, skips a row whose token fails to decrypt (CorruptTokenError) via id-only log rather than raising -- one corrupt row cannot break auth for every request
 - [Quick 260802-42z]: query-side fix only for ChannelLink multi-row 500 -- order_by(created_at desc, id desc) + scalars().first() at all four blogger_id-scoped call sites, no migration/dedupe/UNIQUE constraint
+- [Phase 05-08]: resolve_page_bot_username is the single source both get_settings and publish call for page_url's bot username -- active-row-with-null-username falls back to platform bot alongside no-bot/pending/revoked
+- [Phase 05-08]: CHAT_ADMIN_REQUIRED investigation confirmed sweep revoke sites already resolve the blogger's own bot correctly (downstream symptom of the page_url gap, not a bug); found a separate unfixed bug in app/api/subscriber.py's get_invite_link (hardcodes platform bot instead of resolving blogger_bot_service.get_blogger_bot), flagged for its own follow-up plan
 
 ### Roadmap Evolution
 
@@ -266,8 +269,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-02T01:26:20.869Z
-Stopped at: Completed 05-04-PLAN.md
+Last session: 2026-08-02T02:01:26.648Z
+Stopped at: Completed 05-08-PLAN.md (page_url bot mismatch fix + CHAT_ADMIN_REQUIRED investigation)
 
 1. Try to reproduce again first — note exact trigger, check if still happening
 2. If yes, check cloudflared's own log during a hang (not checked yet this session)
