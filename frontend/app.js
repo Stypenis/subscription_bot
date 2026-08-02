@@ -302,6 +302,18 @@
   var lastSettings = null;
   var subscriberSlug = null; // blogger_slug this subscriber session is scoped to
   var previewMode = false; // true only while a blogger is viewing their own offer/payment screens read-only
+  // Quick Task 260803-48l: read once at load time from the URL's query
+  // string. Telegram puts its own payload in the URL HASH (#tgWebAppData=...),
+  // never the query string, so window.location.search stays clean here even
+  // though tg.initDataUnsafe carries the same session. Regex is bounded by
+  // ?/& on the left and &/end on the right so it matches the marker as a
+  // whole parameter, not a substring of some other value.
+  var openedViaBloggerBot = /[?&]src=blogger_bot(&|$)/.test(window.location.search);
+  // Which entry point started the CURRENT preview: "settings" (the Settings
+  // row, Quick Task 260720-prv) or "bloggerBot" (the per-blogger bot's Menu
+  // Button, Quick Task 260803-48l) or null when not previewing. Determines
+  // where goBack() and showScreen() route preview-exit/back-button.
+  var previewEntry = null;
   var supportContext = "subscriber"; // "subscriber" (default, 3 existing entry points) | "blogger" (Settings row, quick task 260721-kxc)
   var lastSubscriberState = null; // last GET /api/subscriber/state response
   var lastCabinetData = null; // last GET /api/subscriber/cabinet response
@@ -461,10 +473,15 @@
       // the native Telegram button above (fixes 260721-3ow: it was always
       // visible, so tapping it on an entry-point screen fell through goBack()
       // to tg.close() and silently closed the whole Mini App). Kept visible
-      // while previewMode is true — it is the ONLY control that exits "Мой
-      // профиль" preview (the preview banner has no exit button), so hiding it
-      // there would break preview-exit (see goBack()'s previewMode branch).
-      backButton.classList.toggle("hidden", !!NO_BACK_SCREENS[name] && !previewMode);
+      // while previewEntry === "settings" — it is the ONLY control that exits
+      // the Settings-row "Мой профиль" preview (the preview banner has no
+      // exit button), so hiding it there would break preview-exit (see
+      // goBack()'s previewMode branch). Quick Task 260803-48l: a
+      // "bloggerBot"-entered preview (per-blogger bot Menu Button) shows NO
+      // back button on offer/payment/status — matching what a real
+      // subscriber sees on those entry screens, since there is no Settings
+      // screen behind it to return to.
+      backButton.classList.toggle("hidden", !!NO_BACK_SCREENS[name] && previewEntry !== "settings");
     }
 
     if (name === "channels") {
@@ -639,13 +656,22 @@
           renderChannels([]);
           showScreen("channels");
         });
-    } else if (previewMode && (currentScreen === "offer" || currentScreen === "payment" || currentScreen === "status")) {
+    } else if (
+      previewMode &&
+      previewEntry === "settings" &&
+      (currentScreen === "offer" || currentScreen === "payment" || currentScreen === "status")
+    ) {
       // Quick Task 260720-prv: exits the "Мой профиль" preview cleanly back
       // to Settings. Must be checked BEFORE the offerFulltext branch below --
       // offerFulltext itself still always routes back to "offer" (reached
       // from the "Открыть полный текст →" link in both real and preview use)
-      // and must stay unaffected by preview mode.
+      // and must stay unaffected by preview mode. Quick Task 260803-48l:
+      // narrowed to previewEntry === "settings" only -- a "bloggerBot"
+      // preview (entered via the per-blogger bot's Menu Button) has no
+      // Settings screen behind it, so it falls through the remaining
+      // else-if chain to the terminal tg.close() instead.
       previewMode = false;
+      previewEntry = null;
       subscriberSlug = null;
       showScreen("settings");
     } else if (currentScreen === "offerFulltext") {
@@ -3165,8 +3191,21 @@
     // never leak into a real subscriber's view if the same WebView instance
     // were somehow reused.
     previewMode = false;
+    previewEntry = null;
     subscriberSlug = slug;
     loadSubscriberState();
+  }
+
+  // Quick Task 260803-48l: shared by enterProfilePreview() and
+  // enterBloggerBotEntry() -- returns the decoded startapp slug from a
+  // GET /api/blogger/settings body when the blogger is published and has a
+  // usable page_url, otherwise null.
+  function previewSlugFromSettings(data) {
+    var slugMatch = data && data.page_url ? data.page_url.match(/[?&]startapp=([^&]+)/) : null;
+    if (!data || !data.published || !slugMatch) {
+      return null;
+    }
+    return decodeURIComponent(slugMatch[1]);
   }
 
   // Quick Task 260720-prv: lets a blogger preview exactly what a subscriber
@@ -3188,8 +3227,8 @@
     }
 
     function proceed(data) {
-      var slugMatch = data && data.page_url ? data.page_url.match(/[?&]startapp=([^&]+)/) : null;
-      if (!data || !data.published || !slugMatch) {
+      var slug = previewSlugFromSettings(data);
+      if (!slug) {
         if (settingsProfilePreviewIcon) {
           settingsProfilePreviewIcon.classList.remove("skeleton");
         }
@@ -3199,7 +3238,8 @@
         return;
       }
       previewMode = true;
-      subscriberSlug = decodeURIComponent(slugMatch[1]);
+      previewEntry = "settings";
+      subscriberSlug = slug;
       loadSubscriberState();
     }
 
@@ -3265,6 +3305,38 @@
       });
   }
 
+  // Quick Task 260803-48l: the Menu Button entry point for a blogger's OWN
+  // per-blogger (subscriber-facing) bot. Never routes to showScreen("settings")
+  // and never falls through to resolveNonBloggerEntry() -- the channel-picker
+  // branch there is blogger ONBOARDING, which has no place inside a bot whose
+  // whole purpose is to face subscribers. loadCabinet() is the single
+  // fallback for every non-preview outcome (non-ok response, unpublished/
+  // missing body, parse failure, network rejection) because it already
+  // renders its own empty state for a user with no subscriptions.
+  function enterBloggerBotEntry() {
+    apiFetch("/api/blogger/settings")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("Request failed: " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        var slug = previewSlugFromSettings(data);
+        if (slug) {
+          previewMode = true;
+          previewEntry = "bloggerBot";
+          subscriberSlug = slug;
+          loadSubscriberState();
+        } else {
+          loadCabinet();
+        }
+      })
+      .catch(function () {
+        loadCabinet();
+      });
+  }
+
   function initApp() {
     var startParam = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
     if (!startParam) {
@@ -3286,6 +3358,17 @@
       // has-bot-admin-channels (channel picker) from no-channels (subscriber
       // cabinet). A non-ok response or a network/parse error also falls
       // through to resolveNonBloggerEntry(), exactly as before.
+      //
+      // Quick Task 260803-48l: checked INSIDE this no-start_param branch,
+      // not above it -- a start_param present means a real subscriber
+      // arrived at the blogger's page_url deep link, and that routing must
+      // stay exactly as today regardless of which bot served the session.
+      // Only the Menu Button entry (no start_param) needs to distinguish
+      // per-blogger-bot from platform-bot.
+      if (openedViaBloggerBot) {
+        enterBloggerBotEntry();
+        return;
+      }
       apiFetch("/api/blogger/settings")
         .then(function (response) {
           if (!response.ok) {
