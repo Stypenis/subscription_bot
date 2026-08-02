@@ -1,17 +1,20 @@
 ---
 phase: 04-blogger-operations-platform-billing
 verified: 2026-07-13T21:15:00Z
-status: human_needed
+status: passed
 score: 9/9 must-haves verified
 behavior_unverified: 0
 overrides_applied: 0
 human_verification:
+
   - test: "Open the Mini App as a published blogger, tap Settings -> Дашборд. Confirm the current month's revenue matches the sum of confirmed test payments, joined/left/expiring lists are correct, the month switcher re-scopes (next disabled on current month), and 'Свой период' picks a custom range that re-scopes the figures. Confirm a second Telegram account cannot reach another blogger's dashboard."
     expected: "Dashboard renders real numbers matching seeded payments/subscriptions; period controls re-scope every figure; a non-owner account gets no access."
     why_human: "Visual rendering, month-switcher interaction, and live cross-account access denial require a real Telegram client session; not observable via static code/test inspection (04-01-PLAN.md Task 3 human-check)."
+
   - test: "With two Telegram accounts on a test bot: as a subscriber open Payment/Status/Subscription -> 'Написать в поддержку', send a message; confirm the blogger account receives it with the sender named. Reply to that forwarded message (swipe -> Ответить) from the blogger account; confirm the subscriber receives 'Ответ от блогера ...'. Send a second support message immediately; confirm the inline 'подождите N минут' error and that the blogger does NOT receive it."
     expected: "Forward reaches blogger chat with sender identified; native reply relays back to the correct subscriber; second immediate message is blocked client-side with inline error and never forwarded."
     why_human: "Requires two real Telegram accounts exchanging live messages and a native swipe-to-reply gesture; not automatable in the backend test environment (04-02-PLAN.md Task 3 human-check)."
+
   - test: "On a test bot: seed a confirmed payment, run `python -m app.jobs.sweep_billing`, confirm the blogger receives the invoice DM with the platform link and correct amount. Send a commission receipt from the blogger account; confirm the platform-admin account receives the review-queue DM with inline buttons; tap 'Подтверждаю' and confirm the blogger gets the commission-confirmed message."
     expected: "Invoice DM delivered with correct amount/link; commission receipt review DM reaches ONLY the platform admin; confirm tap notifies the blogger with commission-specific copy."
     why_human: "Requires a live Telegram bot/chat exchange across two real accounts (blogger + platform admin) and an inline-button tap; not automatable in this backend-only test environment (04-03-PLAN.md Task 3 human-check)."
