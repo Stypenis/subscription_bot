@@ -17,6 +17,7 @@ Test 2 exercises the full `submit_receipt()` flow end-to-end, confirming a
 real subscriber gets a normal SubmitOutcome (not an exception) and that the
 grant targets the newest link's chat_id.
 """
+import base64
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
@@ -26,10 +27,11 @@ from app.db.models import ChannelLink
 from app.db.session import async_session_maker
 from app.services import blogger_service, receipt_service, subscriber_service
 
-_VALID_PNG_BYTES = (
-    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
-    b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0"
-    b"\x00\x00\x03\x01\x01\x00\x18\xdd\x8d\xb0\x00\x00\x00\x00IEND\xaeB`\x82"
+# Same minimal valid 1x1 transparent PNG fixture as test_receipt_flow.py --
+# real image bytes so Pillow's Image.verify() genuinely succeeds.
+_VALID_PNG_BYTES = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
+    "+A8AAQUBAScY42YAAAAASUVORK5CYII="
 )
 
 

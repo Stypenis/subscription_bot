@@ -282,9 +282,11 @@ async def sweep_expired_resubmissions(
             continue  # nothing to revoke, or already revoked by a prior sweep
 
         channel_link_result = await session.execute(
-            select(ChannelLink).where(ChannelLink.blogger_id == payment.blogger_id)
+            select(ChannelLink)
+            .where(ChannelLink.blogger_id == payment.blogger_id)
+            .order_by(ChannelLink.created_at.desc(), ChannelLink.id.desc())
         )
-        channel_link = channel_link_result.scalar_one_or_none()
+        channel_link = channel_link_result.scalars().first()
         blogger_result = await session.execute(
             select(Blogger).where(Blogger.id == payment.blogger_id)
         )
@@ -617,9 +619,11 @@ async def sweep_renewal_grace(
             continue  # a resubmitted or confirmed renewal landed after grace started
 
         channel_link_result = await session.execute(
-            select(ChannelLink).where(ChannelLink.blogger_id == subscription.blogger_id)
+            select(ChannelLink)
+            .where(ChannelLink.blogger_id == subscription.blogger_id)
+            .order_by(ChannelLink.created_at.desc(), ChannelLink.id.desc())
         )
-        channel_link = channel_link_result.scalar_one_or_none()
+        channel_link = channel_link_result.scalars().first()
         blogger_result = await session.execute(
             select(Blogger).where(Blogger.id == subscription.blogger_id)
         )

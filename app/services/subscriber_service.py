@@ -231,9 +231,11 @@ async def mint_invite_link(
         raise NoActiveSubscriptionError()
 
     channel_result = await session.execute(
-        select(ChannelLink).where(ChannelLink.blogger_id == blogger.id)
+        select(ChannelLink)
+        .where(ChannelLink.blogger_id == blogger.id)
+        .order_by(ChannelLink.created_at.desc(), ChannelLink.id.desc())
     )
-    channel_link = channel_result.scalar_one_or_none()
+    channel_link = channel_result.scalars().first()
     if channel_link is None:
         raise NoLinkedChannelError(blogger.id)
 

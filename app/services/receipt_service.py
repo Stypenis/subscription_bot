@@ -103,10 +103,16 @@ async def _resolve_blogger(
 
 
 async def _resolve_channel_link(session: AsyncSession, blogger_id: int) -> ChannelLink | None:
+    # blogger_id is indexed but NOT unique -- a blogger can accumulate more
+    # than one ChannelLink row (repeated publish() across sessions), so pick
+    # the newest defensively (created_at desc, id tie-break) rather than
+    # asserting exactly one row exists.
     result = await session.execute(
-        select(ChannelLink).where(ChannelLink.blogger_id == blogger_id)
+        select(ChannelLink)
+        .where(ChannelLink.blogger_id == blogger_id)
+        .order_by(ChannelLink.created_at.desc(), ChannelLink.id.desc())
     )
-    return result.scalar_one_or_none()
+    return result.scalars().first()
 
 
 async def existing_chek_numbers(
