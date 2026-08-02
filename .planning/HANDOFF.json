@@ -1,0 +1,44 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-08-02T02:06:55.369Z",
+  "phase": "05",
+  "phase_name": "white-label-per-blogger-bots",
+  "phase_dir": ".planning/phases/05-white-label-per-blogger-bots",
+  "plan": 8,
+  "task": null,
+  "total_tasks": 8,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": "05-01", "name": "Dependency + schema foundation (cryptography, BloggerBot table)", "status": "done", "commit": "95c4294"},
+    {"id": "05-02", "name": "blogger_bot service (Fernet, CRUD, per-blogger Bot cache, 401 detection, webhook registration)", "status": "done", "commit": "01a6b97"},
+    {"id": "05-03", "name": "Onboarding backend (token-intake router, per-blogger webhook route, arm/status API)", "status": "done", "commit": "b081f64"},
+    {"id": "05-04", "name": "Sweep migration (renewal/grace/resubmission resolve per-blogger bot)", "status": "done", "commit": "2f96df7"},
+    {"id": "05-05", "name": "handlers.py call-site fixes (_send_review_dm, _handle_review_action audience correctness)", "status": "done", "commit": "d17c85c"},
+    {"id": "05-06", "name": "Frontend: Settings row + 4-screen token-handoff flow", "status": "done", "commit": "b88033c (SUMMARY.md added retroactively e2aa841)"},
+    {"id": "05-07", "name": "Gap closure: bot-aware Mini App initData auth (was hardcoded to platform bot token)", "status": "done", "commit": "1e2e443"},
+    {"id": "05-08", "name": "Gap closure: page_url bot mismatch (page_url always pointed to platform bot)", "status": "done", "commit": "e4c37e7"}
+  ],
+  "remaining_tasks": [
+    {"id": "05-09-candidate", "name": "Fix app/api/subscriber.py::get_invite_link (lines ~28, ~163) — hardcodes platform bot instead of resolving blogger's own bot via blogger_bot_service.get_blogger_bot. Found during 05-08's investigation, explicitly NOT fixed there (out of scope for that plan).", "status": "not_started"},
+    {"id": "vova-log", "name": "Log Вова's verbatim confirmation for Phase 5 in /Users/tema/vova_instructions_log.md — still only paraphrased in STATE.md/ROADMAP.md per project convention (paraphrasing has caused scope misreads before on this project)", "status": "not_started"},
+    {"id": "live-uat-continue", "name": "Continue live UAT of the subscriber flow with the corrected page_url (05-08) — user had only tested payment/confirm/cancel through the WRONG (platform) bot before 05-08 shipped; the actual white-label bot path (subscriber reaching the blogger's own bot via the now-fixed page_url) has not yet been walked end-to-end on a real device", "status": "not_started"},
+    {"id": "phase-verify", "name": "Run formal phase-level verification (e.g. /gsd-verify-work or /gsd-progress) once the get_invite_link fix and a clean live-UAT pass are done, before marking Phase 5 Complete in ROADMAP.md", "status": "not_started"}
+  ],
+  "blockers": [
+    {"description": "get_invite_link still uses platform bot for a subscriber-facing action (D-10 violation)", "type": "technical", "workaround": "known, scoped, not yet fixed — see remaining_tasks"}
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {"action": "Log Вова's verbatim Phase 5 approval in vova_instructions_log.md", "context": "Project convention broken this phase — only paraphrased so far, and paraphrasing has caused scope misreads before", "blocking": false}
+  ],
+  "decisions": [
+    {"decision": "Two-bot split: platform bot = blogger control panel (unchanged), blogger's own bot = subscriber-facing only", "rationale": "D-01/D-02, resolved in discuss-phase before planning started", "phase": "05"},
+    {"decision": "No migration/dual-mode for existing bloggers", "rationale": "D-07 — no bloggers were live in production when Phase 5 started", "phase": "05"},
+    {"decision": "Token resubmission after revocation is a fresh setup, never an in-place patch", "rationale": "D-08/D-09", "phase": "05"},
+    {"decision": "Mini App initData auth tries platform bot token first, then falls back to iterating active BloggerBot tokens (O(n), acceptable at current scale)", "rationale": "05-07 gap-closure fix — no caching/indexing layer added, noted as a known scaling limit for later", "phase": "05"},
+    {"decision": "page_url resolution centralized in blogger_service.resolve_page_bot_username(), used by both get_settings and publish()", "rationale": "05-08 gap-closure fix — avoids the two call sites diverging again", "phase": "05"}
+  ],
+  "uncommitted_files": [],
+  "next_action": "Read .planning/phases/05-white-label-per-blogger-bots/.continue-here.md, then either (a) plan+execute a 05-09 gap-closure fix for app/api/subscriber.py::get_invite_link, or (b) resume live UAT of the subscriber flow now that page_url (05-08) is fixed, to find any remaining gaps before formal phase verification.",
+  "context_notes": "This was a very long single session: discuss-phase -> plan-phase (6 plans) -> execute-phase (all 6) -> extensive live UAT on Railway production that found 3 real bugs (ChannelLink duplicate-row crash, bot-unaware Mini App auth, bot-unaware page_url), each fixed as its own gap-closure plan (05-07, 05-08) or quick task, tested, and deployed. All fixes are live on Railway (build marker 20260802d at time of pause). The user is actively hands-on testing via a real second Telegram account and a real BotFather-created test bot (@Plata_sub_test_bot) against a real test channel (\"Тест\") -- distinguish this from the PLATFORM bot's own Telegram username, which is confusingly ALSO 'Plata'-prefixed (Plata_Subscription_test_bot / display name 'Plata'). Session paused primarily due to context budget (66%+ used), not because work reached a natural end -- there is very likely at least one more real bug to find in the subscriber-facing invite-link re-mint path (get_invite_link) given the pattern established by 05-07/05-08."
+}
