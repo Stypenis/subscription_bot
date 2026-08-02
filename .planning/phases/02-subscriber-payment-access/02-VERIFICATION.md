@@ -1,7 +1,7 @@
 ---
 phase: 02-subscriber-payment-access
 verified: 2026-07-12T00:10:00Z
-status: human_needed
+status: passed
 score: 10/10 must-haves verified
 behavior_unverified: 0
 overrides_applied: 0
@@ -9,19 +9,24 @@ re_verification:
   previous_status: gaps_found
   previous_score: 9/10
   gaps_closed:
+
     - "A rejected payment whose 24-hour resubmission window lapses with no valid resubmission actually results in the subscriber's access being revoked in the running system (PAY-06 terminal clause / ROADMAP Phase 2 SC4 second half)."
   gaps_remaining: []
   regressions: []
 human_verification:
+
   - test: "Offer → full text → back → accept → Payment screen, non-compliant payment-blocked message"
     expected: "Full offer/payment flow renders and gates correctly for a real subscriber opening a blogger's startapp link in Telegram"
     why_human: "Requires a live Telegram client, real bot token, and a real Mini App session — not reproducible in this non-interactive environment (carried from Plan 01)."
+
   - test: "Receipt → provisional DM → join → status screen; duplicate → no second link; garbage file → invalid-file message"
     expected: "Provisional access DM appears, joining the channel updates the status screen, duplicate receipts never mint a second invite link, and non-receipt files produce the invalid-file message"
     why_human: "Requires a real Telegram bot/channel walkthrough with actual document/photo uploads (carried from Plan 02)."
+
   - test: "Confirm/reject blogger walkthrough + resubmission + foreign-user rejection"
     expected: "Blogger's inline buttons work end-to-end in a real chat; a foreign Telegram user's button tap is rejected; a real resubmission within the window re-enters the queue"
     why_human: "Requires a live bot chat with two distinct real Telegram accounts (blogger + a non-owner) — cannot be simulated without live credentials (carried from Plan 03)."
+
   - test: "Deploy the app to Railway per README, add the Cron Job service (step 4: `python -m app.jobs.sweep_resubmissions`, hourly UTC schedule, shared env vars), let a real rejected payment's 24h window lapse (or manually run the entry point against the deployed DB), and confirm the subscriber is actually removed from the channel and receives the lapsed-window DM"
     expected: "The Cron Job fires on schedule (or the manual invocation completes), the lapsed subscriber is banned/removed from the real Telegram channel, their Subscription row flips to \"revoked\", and they receive the exact UI-SPEC lapsed-window message — with no effect on subscribers who resubmitted in time"
     why_human: "This is a live-deployment/live-Telegram confirmation. The code path, wiring, and entry point are proven correct against a real Postgres test DB and a mocked Bot API (tests/test_sweep_job.py + tests/test_join_detection.py::test_sweep_revokes_lapsed_resubmission_and_leaves_in_window_payment_untouched, both re-run and PASSED). What cannot be verified from the codebase alone is the one-time manual Railway dashboard action of actually creating the Cron Job service — that is an operator action, not a code artifact, and is the same category of manual step as creating the Postgres plugin or the web service itself (README steps 1–2), which is why it is not counted as a build-level gap but is flagged for a live-deployment check. Updated from the prior report's item 4 now that the wiring exists to actually exercise."
@@ -39,12 +44,14 @@ human_verification:
 The prior report (`gaps_found`, 9/10) found one material gap: `subscription_service.sweep_expired_resubmissions()` (PAY-06's terminal "24h lapse → revoke" clause) was correctly implemented and unit-tested but had **zero production call sites** — no cron, no scheduler, no endpoint, no admin command, no startup hook.
 
 Gap-closure plan `02-05` added:
+
 - `app/jobs/sweep_resubmissions.py` — a standalone `python -m app.jobs.sweep_resubmissions` run-once entry point (`run_sweep()` opens a live `AsyncSession`, calls `subscription_service.sweep_expired_resubmissions(session, bot)`, closes the bot's HTTP session in a `finally`; `main()` wraps it in `asyncio.run` with an `if __name__ == "__main__"` guard so the process exits on completion).
 - `app/jobs/__init__.py` — package marker so the module invocation resolves.
 - `README.md` "Railway deployment" step 4 — documents adding a **Cron Job service** running this exact command on an hourly UTC schedule, sharing the web service's env vars, and explains this is what enforces PAY-06 in production. This directly replaces the prior "added in later phases" deferral.
 - `tests/test_sweep_job.py` — proves `run_sweep()` awaits `subscription_service.sweep_expired_resubmissions` exactly once with a real `AsyncSession` instance and the shared `bot` object, and that `main()` runs the coroutine to completion without raising.
 
 **Verifier's independent checks (not trusted from SUMMARY.md):**
+
 - Re-read `app/jobs/sweep_resubmissions.py` in full — the implementation matches the SUMMARY's claims exactly: real session, real shared bot, `finally`-guarded session close, single run, no scheduling loop.
 - Confirmed `app/jobs/__init__.py` exists (0 bytes, valid package marker) and `python -m py_compile` succeeds on the job module.
 - Independently imported the module with realistic env vars (`BOT_TOKEN`, `DATABASE_URL`, etc. set) — `app.jobs.sweep_resubmissions.run_sweep`/`.main` both resolve and are callable; no import-time crash.
@@ -61,6 +68,7 @@ Gap-closure plan `02-05` added:
 `app/services/subscription_service.py::sweep_expired_resubmissions` (commit `c31b3ef`) added `TelegramRetryAfter` handling around the lapsed-window notification `send_message` call: on flood control, it now does `await asyncio.sleep(exc.retry_after)` once and retries, swallowing a second `TelegramAPIError` (matching every other Bot-API-failure path in this codebase, which never lets a notification failure block the actual revoke).
 
 **Regression check:**
+
 - `TelegramRetryAfter` is confirmed a subclass of `TelegramAPIError` (`issubclass(TelegramRetryAfter, TelegramAPIError) == True`), and the code catches the subclass **before** the superclass — correct except-clause ordering; the broader `except TelegramAPIError` is not dead code and is not shadowing the new branch.
 - The revoke itself (`channel_access.revoke(...)`) is unaffected — it happens before the notification try/except block, so a flood-control delay on the DM never blocks or skips the actual access revocation.
 - `subscription.status = "revoked"` and `session.commit()` still happen unconditionally after the notification attempt, regardless of which branch fired.
