@@ -17,6 +17,17 @@ Covers:
   (there is no subscriber/subscription id parameter to forge in the first
   place) -- and the original confirmed subscriber's own request still
   succeeds.
+- Test 4 (unban-before-mint for a previously kicked subscriber, below).
+- Test 5 (05-09, D-02/D-10): the fresh link is minted by the BLOGGER'S OWN
+  bot -- resolved via blogger_bot_service.get_blogger_bot -- never by the
+  platform bot, closing the gap 05-08's investigation found.
+- Test 6/7 (05-09): an unresolvable blogger bot (not configured / corrupt
+  token) returns 503, never a silent platform-bot fallback and never a 500.
+
+Note (05-09): the four original tests above now mock the per-blogger bot
+resolver via `_mock_get_blogger_bot`, returning the platform bot instance --
+this route now resolves the blogger's own bot before minting, so a real
+BloggerBot row (or an explicit resolver mock) is required for every request.
 
 Mirrors tests/test_join_detection.py's structure and mocking conventions
 exactly (per-file duplication of small AsyncMock helpers is this codebase's
@@ -24,6 +35,7 @@ established convention).
 """
 import base64
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -32,6 +44,7 @@ from sqlalchemy import select
 
 from app.db.models import Subscription
 from app.db.session import async_session_maker
+from app.services import blogger_bot as blogger_bot_service
 from app.services import blogger_service, subscriber_service, subscription_service
 
 _VALID_PNG_BYTES = base64.b64decode(
@@ -44,6 +57,25 @@ def _bot():
     from app.bot.bot import bot as bot_instance
 
     return bot_instance
+
+
+def _mock_get_blogger_bot(monkeypatch) -> AsyncMock:
+    """05-09 (D-02/D-10): get_invite_link now resolves the blogger's own bot
+    via blogger_bot_service.get_blogger_bot before minting. This file's
+    existing method-level mocks (on the platform bot instance returned by
+    _bot()) only stay valid if the resolver hands back that same instance --
+    no real BloggerBot row has to be seeded per test. The real resolution
+    path itself is covered end-to-end by tests/test_blogger_bot.py. Mirrors
+    tests/test_join_detection.py's _mock_get_blogger_bot exactly, retargeted
+    at the subscriber API module."""
+    from app.api import subscriber as subscriber_api
+
+    async def _default(session, blogger_id):
+        return _bot()
+
+    mock = AsyncMock(side_effect=_default)
+    monkeypatch.setattr(subscriber_api.blogger_bot_service, "get_blogger_bot", mock)
+    return mock
 
 
 def _mock_not_a_member(monkeypatch, bot_user_id: int = 999999999) -> AsyncMock:
@@ -151,6 +183,7 @@ async def test_invite_link_mints_fresh_link_for_non_member_confirmed_subscriber(
 
     _mock_not_a_member(monkeypatch)
     _mock_create_invite_link(monkeypatch, invite_link="https://t.me/+freshlink")
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.post(
         "/api/subscriber/invite-link",
@@ -190,6 +223,7 @@ async def test_invite_link_reports_already_member_without_minting(
 
     _mock_already_a_member(monkeypatch)
     create_link_mock = _mock_create_invite_link(monkeypatch)
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.post(
         "/api/subscriber/invite-link",
@@ -223,6 +257,7 @@ async def test_invite_link_scoped_to_callers_own_subscription(
     )
 
     subscriber_b_telegram_id = 701000666
+    _mock_get_blogger_bot(monkeypatch)
     response_b = await client.post(
         "/api/subscriber/invite-link",
         params={"blogger_slug": "invite-link-c"},
@@ -231,6 +266,7 @@ async def test_invite_link_scoped_to_callers_own_subscription(
     assert response_b.status_code == 404
 
     _mock_already_a_member(monkeypatch)
+    _mock_get_blogger_bot(monkeypatch)
 
     response_a = await client.post(
         "/api/subscriber/invite-link",
@@ -284,6 +320,7 @@ async def test_invite_link_unbans_kicked_subscriber_before_minting(
     _mock_banned(monkeypatch)
     unban_mock = _mock_unban_chat_member(monkeypatch)
     _mock_create_invite_link(monkeypatch, invite_link="https://t.me/+unbannedlink")
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.post(
         "/api/subscriber/invite-link",
@@ -295,3 +332,129 @@ async def test_invite_link_unbans_kicked_subscriber_before_minting(
     assert response.json() == {"invite_link": "https://t.me/+unbannedlink", "already_member": False}
     unban_mock.assert_awaited_once()
     assert unban_mock.await_args.kwargs["only_if_banned"] is True
+
+
+@pytest.mark.asyncio
+async def test_invite_link_mints_via_bloggers_own_bot_not_platform_bot(
+    monkeypatch, client, valid_init_data
+):
+    """Test 5 (05-09, D-02/D-10): the fresh link is minted by the resolved
+    per-blogger bot -- a DISTINCT stand-in object, never the platform bot.
+    This is the actual point of this plan: a test that only checks the 200
+    would pass against the unfixed (platform-bot-hardcoded) code, so this
+    also asserts the platform bot's create_chat_invite_link is NOT awaited."""
+    await _seed_blogger_with_channel(
+        telegram_user_id=701000555, slug="invite-link-e", price=500,
+        inn="1234567890", chat_id=-1003333111115,
+    )
+    subscriber_telegram_id = 701000998
+    await _seed_subscriber(subscriber_telegram_id)
+
+    await _grant_confirmed_subscription(
+        monkeypatch, blogger_slug="invite-link-e", subscriber_telegram_id=subscriber_telegram_id
+    )
+
+    # Arm the platform bot too, so a call to the WRONG bot would still
+    # "succeed" -- proving the assertion below is meaningful, not vacuous.
+    platform_create_link_mock = _mock_create_invite_link(monkeypatch)
+
+    own_bot = SimpleNamespace(
+        get_chat_member=AsyncMock(
+            return_value=ChatMemberLeft(
+                user=User(id=999999999, is_bot=False, first_name="Sub")
+            )
+        ),
+        create_chat_invite_link=AsyncMock(
+            return_value=SimpleNamespace(invite_link="https://t.me/+ownbotlink")
+        ),
+    )
+
+    from app.api import subscriber as subscriber_api
+
+    monkeypatch.setattr(
+        subscriber_api.blogger_bot_service,
+        "get_blogger_bot",
+        AsyncMock(return_value=own_bot),
+    )
+
+    response = await client.post(
+        "/api/subscriber/invite-link",
+        params={"blogger_slug": "invite-link-e"},
+        headers={"X-Telegram-Init-Data": valid_init_data(user_id=subscriber_telegram_id)},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"invite_link": "https://t.me/+ownbotlink", "already_member": False}
+    own_bot.create_chat_invite_link.assert_awaited_once()
+    platform_create_link_mock.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_invite_link_returns_503_when_blogger_bot_not_configured(
+    monkeypatch, client, valid_init_data
+):
+    """Test 6 (05-09): an unresolvable blogger bot (no BloggerBot row)
+    fails loudly with 503 -- never a silent platform-bot fallback, never a
+    500. Seeds a full blogger+channel+confirmed subscription first so the
+    failure is unambiguously the bot resolution, not a missing subscription
+    masquerading as one."""
+    await _seed_blogger_with_channel(
+        telegram_user_id=701000556, slug="invite-link-f", price=500,
+        inn="1234567890", chat_id=-1003333111116,
+    )
+    subscriber_telegram_id = 701000997
+    await _seed_subscriber(subscriber_telegram_id)
+
+    await _grant_confirmed_subscription(
+        monkeypatch, blogger_slug="invite-link-f", subscriber_telegram_id=subscriber_telegram_id
+    )
+
+    from app.api import subscriber as subscriber_api
+
+    monkeypatch.setattr(
+        subscriber_api.blogger_bot_service,
+        "get_blogger_bot",
+        AsyncMock(side_effect=blogger_bot_service.BloggerBotNotConfiguredError(1)),
+    )
+
+    response = await client.post(
+        "/api/subscriber/invite-link",
+        params={"blogger_slug": "invite-link-f"},
+        headers={"X-Telegram-Init-Data": valid_init_data(user_id=subscriber_telegram_id)},
+    )
+
+    assert response.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_invite_link_returns_503_when_blogger_bot_token_corrupt(
+    monkeypatch, client, valid_init_data
+):
+    """Test 7 (05-09): a corrupt-token resolution failure hits the same 503
+    path as an unconfigured bot -- both exceptions share one except clause."""
+    await _seed_blogger_with_channel(
+        telegram_user_id=701000557, slug="invite-link-g", price=500,
+        inn="1234567890", chat_id=-1003333111117,
+    )
+    subscriber_telegram_id = 701000996
+    await _seed_subscriber(subscriber_telegram_id)
+
+    await _grant_confirmed_subscription(
+        monkeypatch, blogger_slug="invite-link-g", subscriber_telegram_id=subscriber_telegram_id
+    )
+
+    from app.api import subscriber as subscriber_api
+
+    monkeypatch.setattr(
+        subscriber_api.blogger_bot_service,
+        "get_blogger_bot",
+        AsyncMock(side_effect=blogger_bot_service.CorruptTokenError()),
+    )
+
+    response = await client.post(
+        "/api/subscriber/invite-link",
+        params={"blogger_slug": "invite-link-g"},
+        headers={"X-Telegram-Init-Data": valid_init_data(user_id=subscriber_telegram_id)},
+    )
+
+    assert response.status_code == 503
