@@ -6,7 +6,7 @@ current_phase: 05
 current_phase_name: white-label-per-blogger-bots
 status: verifying
 stopped_at: Completed 05-04-PLAN.md
-last_updated: "2026-08-01T22:44:36.054Z"
+last_updated: "2026-08-02T01:28:10.059Z"
 last_activity: 2026-08-01
 last_activity_desc: Phase 05 execution started
 progress:
@@ -123,6 +123,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P04 | 14min | 2 tasks | 8 files |
 | Phase 05 P05 | 8min | 2 tasks | 3 files |
 | Phase 05 P07 | 12min | 2 tasks | 4 files |
+| Phase 260802-42z P01 | 3min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -156,6 +157,7 @@ Recent decisions affecting current work:
 - [Phase 05]: _handle_review_action's subscriber outcome DM resolves via blogger_bot_service.get_blogger_bot (D-10); unresolvable bot caught via (BloggerBotNotConfiguredError, CorruptTokenError), logged and skipped, mirroring Plan 04's sweep pattern
 - [Phase 05-07]: get_current_blogger tries platform bot token first (fast path), then falls back to iterating ACTIVE blogger bot tokens only -- first HMAC match wins; resolved_blogger_bot_id threaded onto AuthenticatedBlogger (additive, defaulted)
 - [Phase 05-07]: get_active_bot_credentials reuses existing decrypt_token verbatim, skips a row whose token fails to decrypt (CorruptTokenError) via id-only log rather than raising -- one corrupt row cannot break auth for every request
+- [Quick 260802-42z]: query-side fix only for ChannelLink multi-row 500 -- order_by(created_at desc, id desc) + scalars().first() at all four blogger_id-scoped call sites, no migration/dedupe/UNIQUE constraint
 
 ### Roadmap Evolution
 
@@ -263,7 +265,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-01T22:43:52.734Z
+Last session: 2026-08-02T01:26:20.869Z
 Stopped at: Completed 05-04-PLAN.md
 
 1. Try to reproduce again first — note exact trigger, check if still happening
