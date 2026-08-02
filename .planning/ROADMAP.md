@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Subscriber Payment & Access** - Subscriber accepts the offer, pays via the blogger's link, submits a receipt, and gets automatic (provisional + reviewed) channel access (completed 2026-07-11)
 - [x] **Phase 3: Subscription Lifecycle & Cabinet** - Subscriber self-manages their subscription; renewal reminders, grace period, and revocation run automatically (completed 2026-07-12)
 - [x] **Phase 4: Blogger Operations & Platform Billing** - Blogger sees revenue/churn dashboard and gets support messages; platform bills its own commission monthly (completed 2026-07-13)
-- [ ] **Phase 5: White-Label Per-Blogger Bots** *(exploratory, not confirmed with Вова)* - Blogger runs their own branded bot instead of sharing the platform bot
+- [x] **Phase 5: White-Label Per-Blogger Bots** *(exploratory, not confirmed with Вова)* - Blogger runs their own branded bot instead of sharing the platform bot (completed 2026-08-02)
 
 ## Phase Details
 
@@ -186,7 +186,7 @@ Plans:
   4. Blogger continues to manage everything (dashboard, settings, price, support relay) from the platform bot exactly as today — nothing about the blogger-facing Mini App or its screens changes.
   5. All subscriber-facing messaging (payment instructions, receipts, reminders, renewals, invite links, kicks) is sent through that blogger's own bot instead of the shared platform bot — every current `bot.send_message` call site touching a subscriber (`handlers.py`, `subscription_service.py`, `channel_access.py`) and cron job (`sweep_renewals`, `sweep_billing`, `sweep_resubmissions`) resolves the right per-blogger bot instead of the single global singleton. Blogger-facing messages (review-queue DMs, support relay) keep using the platform bot.
 
-**Plans**: 8/9 plans executed
+**Plans**: 9/9 plans complete
 Plans:
 
 **Wave 1**
@@ -205,7 +205,7 @@ Plans:
 **Wave 4** *(blocked on Wave 3)*
 
 - [x] 05-05-PLAN.md — handlers call-site fixes: _send_review_dm (platform bot + BufferedInputFile), _handle_review_action (subscriber DM via blogger bot) (D-01, D-10, D-11)
-- [ ] 05-06-PLAN.md — Frontend: "Свой бот" Settings row + 4-screen token-handoff flow + status poll (D-01, D-03, D-04, D-06, D-08, D-09)
+- [x] 05-06-PLAN.md — Frontend: "Свой бот" Settings row + 4-screen token-handoff flow + status poll (D-01, D-03, D-04, D-06, D-08, D-09)
 
 **Wave 5** *(gap closure — bot-aware Mini App auth; found via real-device testing)*
 
@@ -217,7 +217,7 @@ Plans:
 
 **Wave 7** *(gap closure — bot-aware invite-link mint; found by 05-08's own CHAT_ADMIN_REQUIRED investigation)*
 
-- [ ] 05-09-PLAN.md — Make `app/api/subscriber.py`'s `get_invite_link` route resolve the blogger's own bot via `blogger_bot_service.get_blogger_bot` instead of passing the platform bot singleton into `mint_invite_link`, with an explicit 503 (never a silent platform-bot fallback) when the bot is unresolvable; extends tests/test_invite_link.py (D-02, D-10)
+- [x] 05-09-PLAN.md — Make `app/api/subscriber.py`'s `get_invite_link` route resolve the blogger's own bot via `blogger_bot_service.get_blogger_bot` instead of passing the platform bot singleton into `mint_invite_link`, with an explicit 503 (never a silent platform-bot fallback) when the bot is unresolvable; extends tests/test_invite_link.py (D-02, D-10)
 
 ## Progress
 
@@ -230,7 +230,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 (5 is exploratory, pe
 | 2. Subscriber Payment & Access | 6/8 | In Progress|  |
 | 3. Subscription Lifecycle & Cabinet | 3/3 | Complete   | 2026-07-12 |
 | 4. Blogger Operations & Platform Billing | 3/3 | Complete   | 2026-07-13 |
-| 5. White-Label Per-Blogger Bots | 8/9 | In Progress|  |
+| 5. White-Label Per-Blogger Bots | 9/9 | Complete   | 2026-08-02 |
 
 **Goal:** A subscriber pays and gets/loses channel access through a bot branded to their blogger, not the shared platform bot — while the blogger keeps managing everything from the one platform bot they already know.
 **Requirements**: D-01..D-11 (CONTEXT.md decisions — no REQUIREMENTS.md IDs formalized for this phase)
