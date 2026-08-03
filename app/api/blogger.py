@@ -114,8 +114,15 @@ async def channel_preview(
         )
 
     blogger = await blogger_service.get_or_create_blogger(session, auth.telegram_user_id)
+    # Quick task 260803-ng7 (T-ng7-01): resolved AFTER the membership
+    # ownership check above, never before -- that check is the
+    # authorization boundary, not this bot resolution. Under the reordered
+    # onboarding, Portal is never a member of the channel at all, so this
+    # must be the blogger's OWN bot (D-01: no fallback-to-platform-bot
+    # branch -- an active BloggerBot row is assumed to exist by now).
+    blogger_bot_instance = await blogger_bot_service.get_blogger_bot(session, blogger.id)
     title, photo_url = await blogger_service.fetch_and_cache_channel(
-        session, bot, blogger, chat_id
+        session, blogger_bot_instance, blogger, chat_id
     )
     return ChannelPreviewOut(
         title=title,
@@ -173,6 +180,9 @@ async def publish(
         # Non-blocking proactive DM (T-lmk-01): the publish is already
         # committed, so a Telegram-side send failure must never turn this
         # into an HTTP error for the caller.
+        # Quick task 260803-ng7: deliberately left on the PLATFORM bot --
+        # this is a control-panel-bot DM to the blogger, not a channel
+        # operation. Do not repoint this to the blogger's own bot.
         try:
             await bot.send_message(
                 auth.telegram_user_id, _COMPLIANCE_INCOMPLETE_DM_MESSAGE
@@ -204,10 +214,12 @@ async def _resolve_owned_blogger(
         ) from exc
 
 
-async def _live_bot_is_admin(chat_id: int) -> bool:
+async def _live_bot_is_admin(session: AsyncSession, blogger: Blogger) -> bool:
     """Fail-safe live re-check of bot-admin status for the Settings screen
-    (Quick Task 260715-lgf, T-lgf-01/T-lgf-03; refined 260716-rgz). Two
-    buckets:
+    (Quick Task 260715-lgf, T-lgf-01/T-lgf-03; refined 260716-rgz; repointed
+    at the blogger's OWN bot 260803-ng7 -- under the reordered onboarding
+    Portal is never a member of the channel, so the platform bot singleton
+    can no longer answer this). Two buckets:
 
     - Definitive: TelegramForbiddenError / TelegramNotFound /
       TelegramBadRequest from is_still_admin's single well-formed
@@ -217,12 +229,17 @@ async def _live_bot_is_admin(chat_id: int) -> bool:
       and let the #channel-admin-banner show.
     - Transient/ambiguous: asyncio.wait_for's own TimeoutError,
       TelegramNetworkError, TelegramServerError (5xx), TelegramRetryAfter
-      (flood), and anything else unexpected must never stall, 500, or
-      fabricate a false "bot removed" warning -- these fail safe to True.
+      (flood), a get_blogger_bot resolution failure, and anything else
+      unexpected must never stall, 500, or fabricate a false "bot removed"
+      warning -- these fail safe to True. A resolution failure landing in
+      this broad bucket is the correct fail-safe here: it suppresses a
+      false "bot removed" banner rather than fabricating one.
     """
     try:
+        blogger_bot_instance = await blogger_bot_service.get_blogger_bot(session, blogger.id)
         return await asyncio.wait_for(
-            channel_service.is_still_admin(bot, chat_id), timeout=3.0
+            channel_service.is_still_admin(blogger_bot_instance, blogger.channel_chat_id),
+            timeout=3.0,
         )
     except (TelegramForbiddenError, TelegramNotFound, TelegramBadRequest):
         return False
@@ -244,14 +261,77 @@ async def _refresh_channel_cache(
     sync_profile_photo in the same window. The wrapper is already fail-safe
     (falls back to cache on timeout), so the widened budget only affects the
     rare pass where the photo actually changed; nothing else about this
-    wrapper's bare-except fall-back-to-cache behavior changes."""
+    wrapper's bare-except fall-back-to-cache behavior changes.
+
+    Quick Task 260803-ng7: repointed at the blogger's OWN bot -- Portal is no
+    longer a member of the channel under the reordered onboarding. A
+    get_blogger_bot resolution failure is just another swallowed error here,
+    already the documented contract (falls back to the cached title/photo)."""
     try:
+        blogger_bot_instance = await blogger_bot_service.get_blogger_bot(session, blogger.id)
         await asyncio.wait_for(
-            blogger_service.refresh_channel_cache(session, bot, blogger, chat_id),
+            blogger_service.refresh_channel_cache(session, blogger_bot_instance, blogger, chat_id),
             timeout=6.0,
         )
     except Exception:
         pass
+
+
+async def _live_bot_is_admin_of_any_promoted_channel(
+    session: AsyncSession, blogger: Blogger, telegram_user_id: int
+) -> bool:
+    """Onboarding-phase sibling of _live_bot_is_channel_admin (Quick Task
+    260803-ng7): answers "is this blogger's own bot a live administrator of
+    ANY channel this Telegram user promoted it in?" -- used only while no
+    channel is linked yet (blogger.channel_chat_id is NULL), where
+    _live_bot_is_channel_admin has nothing to check. This is what unblocks
+    Шаг 3 during onboarding under the new bot-before-channel order.
+
+    IMPORTANT -- error polarity here is INVERTED relative to
+    _live_bot_is_admin / _live_bot_is_channel_admin: this value gates the
+    Шаг 3 onboarding advance, so a spurious True would walk the blogger past
+    a step they have not actually completed, whereas a spurious False only
+    costs one more 2.5-second poll (the Screen C UI already polls on a
+    timer). Every branch below therefore fails CLOSED (False) -- the
+    opposite of those two helpers' fail-OPEN (True) discipline.
+
+    The live is_still_admin call per candidate row -- not the mere
+    existence of a BotChannelMembership row -- is what prevents a stale
+    Portal-era membership from satisfying this gate: upsert_membership's
+    uniqueness key is (chat_id, added_by_user_id), with no notion of which
+    bot was promoted, so a row alone cannot prove the blogger's OWN bot is
+    currently an admin of that channel.
+    """
+    result = await session.execute(
+        select(BotChannelMembership).where(
+            BotChannelMembership.added_by_user_id == telegram_user_id,
+            BotChannelMembership.status == "administrator",
+        )
+    )
+    candidates = result.scalars().all()
+    if not candidates:
+        # Cheap path: zero candidate rows means there is nothing to check --
+        # no Bot resolution, no Telegram call at all.
+        return False
+
+    try:
+        blogger_bot_instance = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+    except Exception:
+        return False
+
+    for candidate in candidates:
+        try:
+            is_admin = await asyncio.wait_for(
+                channel_service.is_still_admin(blogger_bot_instance, candidate.chat_id),
+                timeout=3.0,
+            )
+        except Exception:
+            # Swallow this candidate's failure and try the next one -- a
+            # single bad/stale row must not sink the whole check.
+            continue
+        if is_admin:
+            return True
+    return False
 
 
 @blogger_router.post("/bot-setup/arm", response_model=BotSetupArmOut)
@@ -295,16 +375,25 @@ async def get_bot_setup_status(
 ) -> BotSetupStatusOut:
     """Mini App Screens B/C/D poll target (Phase 5 Plan 03). Resolves
     ownership FIRST (Security V4) -- never a client-supplied blogger id.
-    Does not make a live Telegram call unless status is already "active"
-    and a channel is linked -- no usable bot to check otherwise."""
+    Does not make a live Telegram call unless status is already "active" --
+    no usable bot to check otherwise. Quick task 260803-ng7: once "active",
+    branches on whether a channel is linked yet -- the existing
+    channel-linked check when it is, the new no-channel-linked
+    any-promoted-channel check when it isn't (this is what unblocks Шаг 3
+    under the reordered bot-before-channel onboarding)."""
     blogger = await _resolve_owned_blogger(session, auth)
     row = await blogger_bot_service.get_row(session, blogger.id)
     status_value = row.status if row is not None else "none"
     bot_username = row.bot_username if row is not None else None
 
     bot_is_channel_admin = False
-    if status_value == "active" and blogger.channel_chat_id is not None:
-        bot_is_channel_admin = await _live_bot_is_channel_admin(session, blogger)
+    if status_value == "active":
+        if blogger.channel_chat_id is not None:
+            bot_is_channel_admin = await _live_bot_is_channel_admin(session, blogger)
+        else:
+            bot_is_channel_admin = await _live_bot_is_admin_of_any_promoted_channel(
+                session, blogger, auth.telegram_user_id
+            )
 
     return BotSetupStatusOut(
         status=status_value,
@@ -329,9 +418,7 @@ async def get_settings(
         await _refresh_channel_cache(session, blogger, blogger.channel_chat_id)
     payload = await blogger_service.get_settings(session, blogger)
     if blogger.channel_chat_id is not None:
-        payload["channel_bot_is_admin"] = await _live_bot_is_admin(
-            blogger.channel_chat_id
-        )
+        payload["channel_bot_is_admin"] = await _live_bot_is_admin(session, blogger)
     # Quick task 260803-9td: inject the PLATFORM bot's own username (global
     # static config, not per-blogger data) here at the route layer rather
     # than in blogger_service.get_settings(), whose dict feeds four other
@@ -501,7 +588,11 @@ async def post_blogger_support_message(
     Unlike the subscriber /support endpoint this takes no blogger_slug
     (the caller IS the blogger, resolved via auth.telegram_user_id inside
     support_service.submit_blogger_support_message) and has no rate limit
-    (admin-directed, low volume)."""
+    (admin-directed, low volume).
+
+    Quick task 260803-ng7: deliberately left on the PLATFORM bot -- this is
+    a blogger-to-platform-admin control-panel message, not a channel
+    operation. Do not repoint this to the blogger's own bot."""
     try:
         await support_service.submit_blogger_support_message(
             session,
