@@ -18,6 +18,25 @@ from sqlalchemy import select
 from app.db.session import async_session_maker
 
 
+def _mock_get_blogger_bot(monkeypatch):
+    """Quick task 260803-ng7: _live_bot_is_admin / _refresh_channel_cache now
+    resolve the blogger's OWN bot via blogger_bot_service.get_blogger_bot
+    before making their Telegram call. Repoints that resolution at the
+    already-mocked platform bot instance so the is_still_admin/get_chat/
+    get_file/download_file mocks installed elsewhere in this file stay the
+    ones actually exercised (pattern established at
+    tests/test_dashboard.py:77)."""
+    from unittest.mock import AsyncMock
+
+    import app.api.blogger as blogger_api
+    from app.bot.bot import bot as bot_instance
+
+    monkeypatch.setattr(
+        blogger_api.blogger_bot_service, "get_blogger_bot", AsyncMock(return_value=bot_instance)
+    )
+    return bot_instance
+
+
 @pytest.mark.asyncio
 async def test_price_change_updates_and_settings_reflects_it(client, valid_init_data):
     """Test A (PRICE-01): PATCH price updates Blogger.price; a subsequent
@@ -226,6 +245,7 @@ async def test_settings_reports_bot_admin_true_when_still_admin(
 
     mock_is_still_admin = AsyncMock(return_value=True)
     monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
@@ -251,6 +271,7 @@ async def test_settings_reports_bot_admin_false_when_not_admin(
 
     mock_is_still_admin = AsyncMock(return_value=False)
     monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
@@ -277,6 +298,7 @@ async def test_settings_bot_admin_failsafe_true_on_api_error(
 
     mock_is_still_admin = AsyncMock(side_effect=Exception("telegram down"))
     monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
@@ -309,6 +331,7 @@ async def test_settings_bot_admin_false_on_forbidden_error(
     )
     mock_is_still_admin = AsyncMock(side_effect=error)
     monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
@@ -340,6 +363,7 @@ async def test_settings_bot_admin_false_on_bad_request_error(
     )
     mock_is_still_admin = AsyncMock(side_effect=error)
     monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
@@ -369,6 +393,7 @@ async def test_settings_bot_admin_false_on_not_found_error(
     error = TelegramNotFound(method=object(), message="Not Found: chat not found")
     mock_is_still_admin = AsyncMock(side_effect=error)
     monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
@@ -396,6 +421,7 @@ async def test_settings_bot_admin_failsafe_true_on_timeout(
 
     mock_is_still_admin = AsyncMock(side_effect=asyncio.TimeoutError())
     monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
@@ -426,6 +452,152 @@ async def test_settings_no_channel_skips_admin_check(client, valid_init_data, mo
     )
     assert response.status_code == 200
     assert response.json()["channel_bot_is_admin"] is True
+    mock_is_still_admin.assert_not_awaited()
+
+
+# --- Quick task 260803-ng7: onboarding-phase bot-setup-status gate --------
+#
+# GET /api/blogger/bot-setup-status' new no-channel-linked branch
+# (_live_bot_is_admin_of_any_promoted_channel) is what unblocks Шаг 3 under
+# the reordered bot-before-channel onboarding, where blogger.channel_chat_id
+# is still NULL. Covers the three behaviours from the plan's <behavior>
+# block: true when a live admin check on a promoted channel succeeds, false
+# (never the fail-safe true used elsewhere) when the live check errors, and
+# false with zero Telegram calls when there are no candidate rows at all.
+
+
+async def _seed_active_blogger_bot(telegram_user_id: int) -> int:
+    """Seeds an ACTIVE BloggerBot row for telegram_user_id's Blogger (the
+    blogger must already exist -- e.g. via a prior GET /api/blogger/channels
+    call). Returns the blogger id. Mirrors
+    tests/test_blogger_bot.py::_seed_blogger_with_bot's status-setting
+    pattern."""
+    from app.db.models import Blogger
+    from app.services import blogger_bot as blogger_bot_service
+
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(Blogger).where(Blogger.telegram_user_id == telegram_user_id)
+        )
+        blogger_id = result.scalar_one().id
+        row = await blogger_bot_service.create_or_replace_blogger_bot(
+            session, blogger_id, f"{telegram_user_id}:ng7-test-token", "ng7_own_bot"
+        )
+        row.status = "active"
+        session.add(row)
+        await session.commit()
+    return blogger_id
+
+
+async def _seed_promoted_channel_membership(
+    telegram_user_id: int, chat_id: int, *, title: str = "Promoted Channel"
+) -> None:
+    """Records chat_id as a channel this Telegram user promoted a bot into
+    as administrator (BotChannelMembership) -- mirrors
+    tests/test_onboarding_details.py::_seed_membership."""
+    from app.services import channel_service
+
+    async with async_session_maker() as session:
+        await channel_service.upsert_membership(
+            session,
+            chat_id=chat_id,
+            title=title,
+            added_by_user_id=telegram_user_id,
+            status="administrator",
+        )
+
+
+@pytest.mark.asyncio
+async def test_bot_setup_status_true_when_no_channel_linked_but_live_admin_of_promoted_channel(
+    client, valid_init_data, monkeypatch
+):
+    """Quick task 260803-ng7 (Task 1 behavior 1): an active own bot with NO
+    channel linked yet (channel_chat_id NULL) whose live is_still_admin
+    check succeeds True for a channel this user promoted it into -->
+    bot_is_channel_admin=true. This is what unblocks Шаг 3 during
+    onboarding, where today's channel-linked-only check would return false
+    forever."""
+    from unittest.mock import AsyncMock
+
+    import app.services.channel_service as channel_service
+
+    telegram_user_id = 333002111
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_active_blogger_bot(telegram_user_id)
+    await _seed_promoted_channel_membership(telegram_user_id, -1005552111)
+
+    mock_is_still_admin = AsyncMock(return_value=True)
+    monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+
+    response = await client.get(
+        "/api/blogger/bot-setup-status", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["bot_is_channel_admin"] is True
+
+
+@pytest.mark.asyncio
+async def test_bot_setup_status_false_when_no_channel_linked_and_live_check_errors(
+    client, valid_init_data, monkeypatch
+):
+    """Quick task 260803-ng7 (Task 1 behavior 2): same blogger/candidate row
+    as above, but the live is_still_admin check raises
+    TelegramForbiddenError --> bot_is_channel_admin=false. This is the
+    INVERTED polarity from _live_bot_is_admin/_live_bot_is_channel_admin's
+    fail-safe true: a spurious true here would walk the blogger past a step
+    they have not actually completed."""
+    from unittest.mock import AsyncMock
+
+    from aiogram.exceptions import TelegramForbiddenError
+    import app.services.channel_service as channel_service
+
+    telegram_user_id = 333002222
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_active_blogger_bot(telegram_user_id)
+    await _seed_promoted_channel_membership(telegram_user_id, -1005552222)
+
+    error = TelegramForbiddenError(
+        method=object(), message="Forbidden: bot is not a member of the channel chat"
+    )
+    mock_is_still_admin = AsyncMock(side_effect=error)
+    monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+
+    response = await client.get(
+        "/api/blogger/bot-setup-status", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["bot_is_channel_admin"] is False
+
+
+@pytest.mark.asyncio
+async def test_bot_setup_status_false_and_no_telegram_call_with_zero_administrator_rows(
+    client, valid_init_data, monkeypatch
+):
+    """Quick task 260803-ng7 (Task 1 behavior 3): same active own bot, but
+    ZERO BotChannelMembership administrator rows for this Telegram user -->
+    bot_is_channel_admin=false, and NO Telegram call is made at all -- the
+    cheap-path guarantee an assertion on the response body alone would not
+    catch."""
+    from unittest.mock import AsyncMock
+
+    import app.services.channel_service as channel_service
+
+    telegram_user_id = 333002333
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+    await _seed_active_blogger_bot(telegram_user_id)
+    # No BotChannelMembership rows seeded at all.
+
+    mock_is_still_admin = AsyncMock(return_value=True)
+    monkeypatch.setattr(channel_service, "is_still_admin", mock_is_still_admin)
+
+    response = await client.get(
+        "/api/blogger/bot-setup-status", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    assert response.json()["bot_is_channel_admin"] is False
     mock_is_still_admin.assert_not_awaited()
 
 
@@ -483,6 +655,7 @@ async def test_settings_refreshes_channel_title_on_load(client, valid_init_data,
     mock_get_chat = AsyncMock(return_value=types.SimpleNamespace(title="Новое имя", photo=None))
     monkeypatch.setattr(bot, "get_chat", mock_get_chat)
     monkeypatch.setattr(channel_service, "is_still_admin", AsyncMock(return_value=True))
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
@@ -537,6 +710,7 @@ async def test_settings_skips_photo_download_when_unique_id_unchanged(
     monkeypatch.setattr(bot, "get_file", mock_get_file)
     monkeypatch.setattr(bot, "download_file", mock_download_file)
     monkeypatch.setattr(channel_service, "is_still_admin", AsyncMock(return_value=True))
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
@@ -587,6 +761,7 @@ async def test_settings_downloads_and_persists_when_unique_id_changed(
     monkeypatch.setattr(bot, "get_file", mock_get_file)
     monkeypatch.setattr(bot, "download_file", mock_download_file)
     monkeypatch.setattr(channel_service, "is_still_admin", AsyncMock(return_value=True))
+    _mock_get_blogger_bot(monkeypatch)
 
     response = await client.get(
         "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}

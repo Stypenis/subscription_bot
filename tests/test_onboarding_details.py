@@ -22,6 +22,7 @@ def _install_mock_get_chat(monkeypatch, *, title: str, chat_id: int, with_photo:
     """Mock bot.get_chat / get_file / download_file for a channel preview fetch."""
     from unittest.mock import AsyncMock
 
+    import app.api.blogger as blogger_api
     from app.bot.bot import bot as bot_instance
 
     photo = (
@@ -45,6 +46,16 @@ def _install_mock_get_chat(monkeypatch, *, title: str, chat_id: int, with_photo:
 
     download_file_mock = AsyncMock(return_value=io.BytesIO(b"fake-jpeg-bytes"))
     monkeypatch.setattr(bot_instance, "download_file", download_file_mock)
+
+    # Quick task 260803-ng7: channel_preview now resolves the blogger's OWN
+    # bot via blogger_bot_service.get_blogger_bot rather than the platform
+    # bot singleton -- repoint that resolution at the already-mocked
+    # platform bot instance so this helper's get_chat/get_file/download_file
+    # mocks stay the ones actually exercised (pattern established at
+    # tests/test_dashboard.py:77).
+    monkeypatch.setattr(
+        blogger_api.blogger_bot_service, "get_blogger_bot", AsyncMock(return_value=bot_instance)
+    )
 
     return get_chat_mock, get_file_mock, download_file_mock
 
@@ -249,6 +260,13 @@ async def test_reselecting_same_channel_preserves_compliance_data(
         user_id, channel_chat_id=chat_id_a
     )
     await _seed_membership(user_id, chat_id_a)
+    # Quick task 260803-ng7: channel_preview resolves the blogger's OWN bot
+    # unconditionally before calling fetch_and_cache_channel, even though
+    # this test's same-chat_id cache-hit never actually reaches Telegram --
+    # the resolution itself must still succeed, so install the same
+    # get_blogger_bot mock the helper sets up (get_chat/get_file/
+    # download_file stay unused here, matching the cache-hit early return).
+    _install_mock_get_chat(monkeypatch, title="Existing Channel", chat_id=chat_id_a)
 
     response = await client.get(
         "/api/blogger/channel-preview",
