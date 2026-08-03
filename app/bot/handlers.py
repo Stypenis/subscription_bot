@@ -129,19 +129,21 @@ def _blogger_welcome_text(blogger: Blogger) -> str:
                 cut = cut[:last_space]
             about = cut.rstrip() + "…"
         about_escaped = html.escape(about)
-        # The italic wrapper is built by concatenating literal tag strings
-        # around the already-escaped value -- never itself passed through
-        # html.escape (T-7ja-02) -- and the emoji marker stays outside it,
-        # plain, matching the emoji-marker pattern from quick-260803-667.
-        blocks.append("\U0001f4dd <i>" + about_escaped + "</i>")
+        # The blockquote wrapper is built by concatenating literal tag
+        # strings around the already-escaped value -- never itself passed
+        # through html.escape (T-8ed-01) -- so escaping-before-wrapping
+        # still holds.
+        blocks.append("<blockquote>" + about_escaped + "</blockquote>")
 
-    if blogger.price is not None:
-        blocks.append(f"\U0001f4b3 Стоимость подписки: {blogger.price} ₽ в месяц")
-
-    blocks.append(
-        "\U0001f513 Доступ к каналу открывается сразу после оплаты и закрывается при "
-        "отмене или просрочке. Нажмите «Открыть», чтобы оформить подписку."
+    access_clause = (
+        "доступ к каналу открывается сразу после оплаты и закрывается при "
+        "отмене или просрочке"
     )
+    if blogger.price is not None:
+        blocks.append(f"\U0001f4b3 <b>{blogger.price} ₽</b> в месяц — {access_clause}.")
+    else:
+        blocks.append(f"\U0001f513 Доступ к каналу открывается сразу после оплаты и закрывается при "
+                       f"отмене или просрочке.")
 
     text = "\n\n".join(blocks)
     if len(text) > _GREETING_CAPTION_LIMIT:
