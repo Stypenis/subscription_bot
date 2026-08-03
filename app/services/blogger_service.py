@@ -392,6 +392,13 @@ async def fetch_and_cache_channel(
         photo_bytes = file_bytes_io.read()
         content_type = "image/jpeg"
 
+    # Quick Task 260803-5eg: this path covers a blogger switching their
+    # linked channel after their bot is already connected. Fail-safe by
+    # construction (sync_profile_photo never raises); guarded on having
+    # actually downloaded fresh bytes.
+    if photo_bytes:
+        await blogger_bot_service.sync_profile_photo(session, blogger, photo_bytes)
+
     blogger.channel_chat_id = chat_id
     blogger.channel_title = title
     blogger.channel_photo = photo_bytes
@@ -426,7 +433,12 @@ async def refresh_channel_cache(
     changed) completes into locals BEFORE any DB write, so a mid-fetch
     failure or cancellation (e.g. the caller's asyncio.wait_for timing out)
     leaves the cached title/photo/uid intact rather than persisting a
-    partial/corrupt state (T-r7d-02)."""
+    partial/corrupt state (T-r7d-02).
+
+    Quick Task 260803-5eg: blogger_bot_service.sync_profile_photo is called
+    in this same pre-DB-write phase, immediately after a changed photo is
+    downloaded -- see the inline comment at that call site for why placement
+    before the DB write (not after) is deliberate."""
     chat = await bot.get_chat(chat_id)
     title = chat.title or f"Канал {chat_id}"
 
@@ -440,6 +452,16 @@ async def refresh_channel_cache(
         file_bytes_io = await bot.download_file(file.file_path)
         photo_bytes = file_bytes_io.read()
         content_type = "image/jpeg"
+
+        # Quick Task 260803-5eg: MUST run before the early-return/DB writes
+        # below, mirroring this function's own network-before-writes
+        # invariant. If the caller's asyncio.wait_for cancels right here,
+        # channel_photo_file_unique_id is never persisted, so the next
+        # Settings load re-detects the change and retries the sync -- doing
+        # this after the commit would let one cancelled upload strand the
+        # bot on its old photo forever, since the uid would already say
+        # "up to date".
+        await blogger_bot_service.sync_profile_photo(session, blogger, photo_bytes)
 
     title_changed = blogger.channel_title != title
     if not title_changed and not photo_changed:

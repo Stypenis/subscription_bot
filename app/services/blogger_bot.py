@@ -18,7 +18,12 @@ from aiogram import Bot
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError, TelegramUnauthorizedError
-from aiogram.types import MenuButtonWebApp, WebAppInfo
+from aiogram.types import (
+    BufferedInputFile,
+    InputProfilePhotoStatic,
+    MenuButtonWebApp,
+    WebAppInfo,
+)
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -297,6 +302,53 @@ async def register_webhook(bot_instance: Bot, webhook_secret: str) -> None:
         )
     except TelegramAPIError:
         logger.exception("Failed to register webhook/menu button for blogger bot")
+
+
+async def sync_profile_photo(
+    session: AsyncSession, blogger: Blogger, photo_bytes: bytes | None
+) -> None:
+    """Fail-safe sync of a blogger's own bot's Telegram profile photo to the
+    blogger's cached channel photo (Quick Task 260803-5eg). Called from both
+    channel-photo write paths (blogger_service.refresh_channel_cache and
+    fetch_and_cache_channel) and from token intake (handlers.on_bot_token),
+    so the profile photo follows every channel-photo change, not only the
+    first connect.
+
+    Deliberately does NOT delete an existing profile photo when a channel
+    loses its photo (photo_bytes falsy) -- calling Telegram's delete-profile-
+    photo method for that transition is out of scope for this task (recorded
+    decision, not an oversight): the channel-photo-removed transition is
+    rare and the failure mode (a stale but valid photo) is purely cosmetic.
+
+    Reuses get_active_row's established active-only discipline instead of
+    inventing a second status check -- a blogger with no bot, or a
+    pending/revoked one, has nothing to sync.
+
+    Mirrors register_webhook's fail-safe shape exactly: every resolution/API
+    step is wrapped in try/except, logged via logger.exception, and NEVER
+    re-raised. A 401 still reaches _revocation_detecting_middleware first --
+    it wraps every outbound call made through the cached Bot instance,
+    attached once at construction time -- so a revoked token still flips the
+    row to "revoked" and DMs the blogger BEFORE the resulting
+    TelegramAPIError is swallowed here. Any other Telegram-side rejection of
+    this method degrades to "profile photo unchanged" -- it must never
+    surface as a broken channel-connect or Settings load.
+    """
+    if not photo_bytes:
+        return
+
+    row = await get_active_row(session, blogger.id)
+    if row is None:
+        return
+
+    try:
+        bot_instance = await get_blogger_bot(session, blogger.id)
+        photo = BufferedInputFile(photo_bytes, filename="profile_photo.jpg")
+        await bot_instance.set_my_profile_photo(photo=InputProfilePhotoStatic(photo=photo))
+    except (TelegramAPIError, BloggerBotNotConfiguredError, CorruptTokenError):
+        logger.exception(
+            "Failed to sync profile photo for blogger %s's own bot", blogger.id
+        )
 
 
 async def close_all_blogger_bots() -> None:

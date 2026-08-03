@@ -236,11 +236,18 @@ async def _refresh_channel_cache(
     Settings screen (Quick Task 260716-r7d, T-r7d-01). A slow/failing/timing-
     out Telegram call must never stall or 500 the settings endpoint -- on
     timeout/error we silently keep serving the existing cached title/photo
-    (fall back to cache), mirroring _live_bot_is_admin's shape exactly."""
+    (fall back to cache), mirroring _live_bot_is_admin's shape exactly.
+
+    Quick Task 260803-5eg: timeout widened from 3.0 to 6.0 seconds -- the
+    wrapped call may now also upload a changed photo to Telegram via
+    sync_profile_photo in the same window. The wrapper is already fail-safe
+    (falls back to cache on timeout), so the widened budget only affects the
+    rare pass where the photo actually changed; nothing else about this
+    wrapper's bare-except fall-back-to-cache behavior changes."""
     try:
         await asyncio.wait_for(
             blogger_service.refresh_channel_cache(session, bot, blogger, chat_id),
-            timeout=3.0,
+            timeout=6.0,
         )
     except Exception:
         pass

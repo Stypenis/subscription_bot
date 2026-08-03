@@ -1039,6 +1039,13 @@ async def on_bot_token(message: Message) -> None:
         session.add(row)
         await session.commit()
 
+        # Quick Task 260803-5eg: sync the bot's own profile photo to the
+        # blogger's currently-cached channel photo at first connect too --
+        # without this the bot would keep BotFather's default photo until
+        # the channel photo next changes, making the feature invisible on
+        # the primary flow. Fail-safe by construction (never raises).
+        await blogger_bot_service.sync_profile_photo(session, blogger, blogger.channel_photo)
+
         channel_name = blogger.channel_title or ""
         bot_username = me.username or ""
 
