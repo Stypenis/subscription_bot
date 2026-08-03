@@ -124,6 +124,19 @@ class SettingsOut(BaseModel):
     PATCH /price and PATCH /compliance, which build this response from
     get_settings()'s dict (which DOES include this key), keep working
     unchanged.
+
+    platform_bot_username (quick task 260803-9td) is the PLATFORM bot's
+    own @username (app/config.py's settings.bot_username) -- global static
+    config, identical in every response, not per-blogger data. It is
+    injected at the route layer (GET /settings only) so the Mini App's
+    add-admin instructions can name the exact bot the user must grant
+    channel-admin rights to, instead of a vague "этого бота". Defaults to
+    None so PATCH /price and PATCH /compliance, which build this response
+    from blogger_service.get_settings()'s dict (which does NOT include this
+    key), keep working unchanged. This is a wholly different concept from
+    BotSetupStatusOut.bot_username above, which is the per-blogger
+    CONNECTED white-label bot (Phase 5) -- that field and endpoint are
+    untouched by this change.
     """
 
     about: str | None
@@ -141,6 +154,7 @@ class SettingsOut(BaseModel):
     channel_bot_is_admin: bool = True
     channel_photo_data_uri: str | None = None
     background_image_data_uri: str | None = None
+    platform_bot_username: str | None = None
     published: bool
 
 

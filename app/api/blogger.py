@@ -35,6 +35,7 @@ from app.api.schemas import (
     SupportMessageOut,
 )
 from app.bot.bot import bot
+from app.config import settings
 from app.db.models import Blogger, BotChannelMembership
 from app.db.session import get_session
 from app.services import (
@@ -331,6 +332,13 @@ async def get_settings(
         payload["channel_bot_is_admin"] = await _live_bot_is_admin(
             blogger.channel_chat_id
         )
+    # Quick task 260803-9td: inject the PLATFORM bot's own username (global
+    # static config, not per-blogger data) here at the route layer rather
+    # than in blogger_service.get_settings(), whose dict feeds four other
+    # endpoints (PATCH /price, PATCH /compliance, etc.) that must not gain
+    # this key. Unconditional -- there is no blogger state under which the
+    # platform's own username is unknown.
+    payload["platform_bot_username"] = settings.bot_username
     return SettingsOut(**payload)
 
 
