@@ -89,6 +89,11 @@ _START_BANNER_PATH = Path(__file__).resolve().parent.parent / "assets" / "start_
 # pre-existing platform-copy assertion).
 _GREETING_CAPTION_LIMIT = 1024
 
+# Deliberately tighter than the About field's own 300-char limit (unchanged
+# everywhere else) -- applies only to this chat greeting, where a wall of
+# text reads worse than it does on a Mini App screen with cards/spacing.
+_GREETING_ABOUT_LIMIT = 150
+
 
 def _blogger_welcome_text(blogger: Blogger) -> str:
     """Pure, side-effect-free caption builder for a blogger's own bot's
@@ -113,7 +118,18 @@ def _blogger_welcome_text(blogger: Blogger) -> str:
 
     about = (blogger.about or "").strip()
     if about:
-        blocks.append("\U0001f4dd " + html.escape(about))
+        # Truncate the RAW string first, THEN escape -- this order is
+        # load-bearing, not stylistic. Escaping first and cutting second
+        # can slice an HTML entity in half (e.g. "&am" + "p;"), emitting a
+        # malformed fragment into an HTML-parsed message (T-7ja-01).
+        if len(about) > _GREETING_ABOUT_LIMIT:
+            about = about[:_GREETING_ABOUT_LIMIT].rstrip() + "…"
+        about_escaped = html.escape(about)
+        # The italic wrapper is built by concatenating literal tag strings
+        # around the already-escaped value -- never itself passed through
+        # html.escape (T-7ja-02) -- and the emoji marker stays outside it,
+        # plain, matching the emoji-marker pattern from quick-260803-667.
+        blocks.append("\U0001f4dd <i>" + about_escaped + "</i>")
 
     if blogger.price is not None:
         blocks.append(f"\U0001f4b3 Стоимость подписки: {blogger.price} ₽ в месяц")

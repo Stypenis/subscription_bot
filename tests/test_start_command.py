@@ -250,3 +250,66 @@ async def test_on_start_falls_back_to_platform_greeting_for_unmatched_blogger_id
     _, kwargs = message.answer_photo.call_args
     caption = kwargs.get("caption")
     assert caption == handlers._WELCOME_TEXT
+
+
+@pytest.mark.asyncio
+async def test_on_start_truncates_long_about_in_greeting(monkeypatch):
+    monkeypatch.setattr(handlers.settings, "public_base_url", "https://example.com")
+    blogger_id = await _seed_blogger(
+        960000007,
+        channel_title="Длинное описание",
+        about="я" * 300,
+        price=None,
+        channel_photo=b"PHOTO",
+    )
+
+    message = AsyncMock()
+    await handlers.on_start(message, webhook_blogger_id=blogger_id)
+
+    _, kwargs = message.answer_photo.call_args
+    caption = kwargs.get("caption")
+    assert "я" * 150 in caption
+    assert "я" * 151 not in caption
+    assert "…" in caption
+
+
+@pytest.mark.asyncio
+async def test_on_start_italicizes_and_escapes_about(monkeypatch):
+    monkeypatch.setattr(handlers.settings, "public_base_url", "https://example.com")
+    blogger_id = await _seed_blogger(
+        960000008,
+        channel_title=None,
+        about="<b>жирный</b>",
+        price=None,
+        channel_photo=b"PHOTO",
+    )
+
+    message = AsyncMock()
+    await handlers.on_start(message, webhook_blogger_id=blogger_id)
+
+    _, kwargs = message.answer_photo.call_args
+    caption = kwargs.get("caption")
+    assert "&lt;b&gt;жирный&lt;/b&gt;" in caption
+    assert "<b>жирный</b>" not in caption
+    assert "<i>" in caption
+    assert "</i>" in caption
+
+
+@pytest.mark.asyncio
+async def test_on_start_truncation_cannot_split_an_escaped_entity(monkeypatch):
+    monkeypatch.setattr(handlers.settings, "public_base_url", "https://example.com")
+    blogger_id = await _seed_blogger(
+        960000009,
+        channel_title=None,
+        about=("я" * 149) + "<b>опасно</b>" + ("x" * 100),
+        price=None,
+        channel_photo=b"PHOTO",
+    )
+
+    message = AsyncMock()
+    await handlers.on_start(message, webhook_blogger_id=blogger_id)
+
+    _, kwargs = message.answer_photo.call_args
+    caption = kwargs.get("caption")
+    assert caption.count("<") == 2
+    assert "&lt;" in caption
