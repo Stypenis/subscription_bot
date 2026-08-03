@@ -7,6 +7,7 @@ channels is this bot admin in" (01-RESEARCH.md Pattern 1). Gaps in listening
 create permanent, unrecoverable-without-a-manual-recheck gaps in D-04's list
 (Pitfall 1) — so this router must be live from the very first deploy.
 """
+import html
 import logging
 import re
 from datetime import datetime, timedelta, timezone
@@ -58,12 +59,17 @@ logger = logging.getLogger(__name__)
 router = Router(name="channel_membership")
 
 
-# --- First-touch greeting (QUICK-START-01) ----------------------------------
+# --- First-touch greeting (QUICK-START-01, personalized by Quick Task
+# 260803-5eg) -----------------------------------------------------------------
 #
-# A dedicated router for the /start entry point -- no blogger-vs-subscriber
-# detection here (server-driven Mini App routing already resolves the first
-# screen once the user taps the button), so this handler stays a pure,
-# identity-agnostic greeting.
+# Two branches, split on whether bot identity arrived as dispatcher data from
+# the per-blogger webhook route (app/main.py::blogger_telegram_webhook) --
+# NEVER from any field of the update payload itself, so a subscriber cannot
+# influence which blogger's branding they are shown:
+#   - webhook_blogger_id is None: platform-bot traffic -- today's generic
+#     Portal greeting, byte-for-byte unchanged.
+#   - webhook_blogger_id is set: a blogger's own bot -- the greeting is built
+#     from that blogger's channel identity (title/about/price/photo) instead.
 
 start_router = Router(name="start_command")
 
@@ -79,23 +85,114 @@ _WELCOME_TEXT = (
 
 _START_BANNER_PATH = Path(__file__).resolve().parent.parent / "assets" / "start_banner.jpg"
 
+# Telegram's photo-caption limit (mirrors tests/test_start_command.py's
+# pre-existing platform-copy assertion).
+_GREETING_CAPTION_LIMIT = 1024
+
+
+def _blogger_welcome_text(blogger: Blogger) -> str:
+    """Pure, side-effect-free caption builder for a blogger's own bot's
+    /start greeting. Assembles identity/about/price/closing blocks, joining
+    only the present ones with blank lines -- an empty About produces no
+    placeholder and no blank paragraph (matches the precedent Quick Task
+    260720-off already set for the subscriber offer screen).
+
+    channel_title and about are both blogger-controlled free text passed
+    through html.escape before interpolation: the bot's default parse mode
+    is HTML (app/bot/bot.py, app/services/blogger_bot.py), so unescaped text
+    either fails the send with a Telegram parse error or injects markup into
+    a subscriber's chat.
+    """
+    blocks: list[str] = []
+
+    title = (blogger.channel_title or "").strip()
+    if title:
+        blocks.append(f"\U0001f44b <b>{html.escape(title)}</b>")
+    else:
+        blocks.append("\U0001f44b Добро пожаловать!")
+
+    about = (blogger.about or "").strip()
+    if about:
+        blocks.append(html.escape(about))
+
+    if blogger.price is not None:
+        blocks.append(f"Стоимость подписки: {blogger.price} ₽ в месяц")
+
+    blocks.append(
+        "Доступ к каналу открывается сразу после оплаты и закрывается при "
+        "отмене или просрочке. Нажмите «Открыть», чтобы оформить подписку."
+    )
+
+    text = "\n\n".join(blocks)
+    if len(text) > _GREETING_CAPTION_LIMIT:
+        text = text[: _GREETING_CAPTION_LIMIT - 1] + "…"
+    return text
+
 
 @start_router.message(CommandStart())
-async def on_start(message: Message) -> None:
+async def on_start(message: Message, webhook_blogger_id: int | None = None) -> None:
+    blogger: Blogger | None = None
+    if webhook_blogger_id is not None:
+        async with async_session_maker() as session:
+            result = await session.execute(
+                select(Blogger).where(Blogger.id == webhook_blogger_id)
+            )
+            blogger = result.scalar_one_or_none()
+        if blogger is None:
+            # A deleted blogger against a still-live bot -- a subscriber
+            # must always get SOME reply, so fall through to the platform
+            # branch below rather than raising.
+            logger.warning(
+                "on_start: webhook_blogger_id %s matched no Blogger row; "
+                "falling back to the platform greeting",
+                webhook_blogger_id,
+            )
+
+    if blogger is None:
+        # Platform bot path -- unchanged from before this task.
+        keyboard = None
+        if settings.public_base_url:
+            keyboard = InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [
+                        InlineKeyboardButton(
+                            text="Открыть", web_app=WebAppInfo(url=settings.public_base_url)
+                        )
+                    ]
+                ]
+            )
+        banner_bytes = _START_BANNER_PATH.read_bytes()
+        banner = BufferedInputFile(banner_bytes, filename="start_banner.jpg")
+        await message.answer_photo(photo=banner, caption=_WELCOME_TEXT, reply_markup=keyboard)
+        return
+
+    # Blogger's own bot path.
+    caption = _blogger_welcome_text(blogger)
     keyboard = None
     if settings.public_base_url:
+        # blogger_bot_mini_app_url() carries Quick Task 260803-48l's
+        # MINI_APP_SOURCE_PARAM marker -- without it, a blogger tapping
+        # their own bot's /start button would land in the blogger admin
+        # screen instead of the subscriber-facing Mini App flow.
         keyboard = InlineKeyboardMarkup(
             inline_keyboard=[
                 [
                     InlineKeyboardButton(
-                        text="Открыть", web_app=WebAppInfo(url=settings.public_base_url)
+                        text="Открыть",
+                        web_app=WebAppInfo(url=blogger_bot_service.blogger_bot_mini_app_url()),
                     )
                 ]
             ]
         )
-    banner_bytes = _START_BANNER_PATH.read_bytes()
-    banner = BufferedInputFile(banner_bytes, filename="start_banner.jpg")
-    await message.answer_photo(photo=banner, caption=_WELCOME_TEXT, reply_markup=keyboard)
+
+    if blogger.channel_photo:
+        banner = BufferedInputFile(blogger.channel_photo, filename="channel_photo.jpg")
+        await message.answer_photo(photo=banner, caption=caption, reply_markup=keyboard)
+    else:
+        # Deliberately NOT the platform banner file -- showing platform
+        # artwork inside a blogger's own bot is the exact problem this task
+        # removes.
+        await message.answer(caption, reply_markup=keyboard)
 
 
 @router.my_chat_member(
