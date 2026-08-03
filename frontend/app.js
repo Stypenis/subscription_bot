@@ -2792,13 +2792,13 @@
         var date = formatCabinetExpiryDate(item.expires_at);
         if (item.auto_renew) {
           return (
-            "Подписка продлится автоматически " + date +
-            ". Мы пришлём запрос на оплату за день до окончания."
+            "Подписка действует до " + date +
+            ". За день до окончания мы пришлём напоминание — продлить нужно вручную."
           );
         }
         return (
           "Подписка заканчивается " + date +
-          ". Автопродление выключено — чтобы сохранить доступ, продлите вручную."
+          ". Напоминание выключено — чтобы сохранить доступ, продлите вручную."
         );
       },
       toggleVisible: true,
@@ -2836,7 +2836,7 @@
       badgeClass: "status-badge--neutral",
       showHero: false,
       body: function (item) {
-        return "Автопродление выключено. Доступ сохранится до " + formatCabinetExpiryDate(item.expires_at) + ".";
+        return "Напоминание о продлении выключено. Доступ сохранится до " + formatCabinetExpiryDate(item.expires_at) + " — чтобы продолжить, продлите вручную.";
       },
       toggleVisible: true,
       toggleEnabled: true,
@@ -2975,7 +2975,7 @@
           subscriptionToggle.classList.toggle("toggle--on", previousValue);
           subscriptionToggle.setAttribute("aria-checked", String(previousValue));
           if (tg && tg.showAlert) {
-            tg.showAlert("Не удалось изменить автопродление. Попробуйте ещё раз.");
+            tg.showAlert("Не удалось изменить напоминание. Попробуйте ещё раз.");
           }
         });
     });
@@ -2991,7 +2991,7 @@
       var message =
         "Отменить подписку на канал «" + (lastSubscriptionDetail.blogger_name || "") +
         "»? Доступ сохранится до " + formatCabinetExpiryDate(lastSubscriptionDetail.expires_at) +
-        ", но подписка не продлится автоматически.";
+        ", дальше он закроется — напоминание об оплате мы больше не пришлём.";
 
       if (!(tg && tg.showPopup)) {
         return;
@@ -3026,7 +3026,7 @@
             .catch(function () {
               hapticNotify("error");
               if (tg && tg.showAlert) {
-                tg.showAlert("Не удалось изменить автопродление. Попробуйте ещё раз.");
+                tg.showAlert("Не удалось отменить подписку. Попробуйте ещё раз.");
               }
             });
         }
