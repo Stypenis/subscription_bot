@@ -189,6 +189,7 @@ None yet.
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
+| — | Word-boundary truncation for greeting About text (was cutting mid-word); honest cancelled-state copy (no longer implies a renew button that doesn't exist/wouldn't count as a renewal anyway per confirm_payment's is_renewal gate) | 2026-08-03 | b685b2f | — |
 | 260803-7ja | Truncated+italicized About block in per-blogger /start greeting (150 chars, correct escape order); renamed reminder toggle "Напоминать о продлении" → "Присылать ссылку на оплату" to match actual behavior; rewrote 3-day reminder DM copy and synced 03-UI-SPEC.md, closing the drift 260803-667 deferred | 2026-08-03 | e14ec5f | [260803-7ja-ux-1-app-bot-handlers-py-blogger-welcome](./quick/260803-7ja-ux-1-app-bot-handlers-py-blogger-welcome/) |
 | 260803-667 | Removed misleading "автопродление"/"Отменена" copy across dashboard/cabinet/detail (product never auto-charges, only reminds) + emoji block markers for per-blogger /start greeting readability | 2026-08-03 | 19f1600 | [260803-667-frontend-app-js-app-bot-handlers-py-1-mi](./quick/260803-667-frontend-app-js-app-bot-handlers-py-1-mi/) |
 | 260803-5eg | Personalized /start in a blogger's own bot (channel title/photo/price/about instead of platform "Portal" copy) + bot profile photo synced to channel photo on every change | 2026-08-03 | a3d0a95 | [260803-5eg-start-portal-app-bot-handlers-py-on-star](./quick/260803-5eg-start-portal-app-bot-handlers-py-on-star/) |
