@@ -105,6 +105,7 @@
   var listEl = document.getElementById("channel-list");
   var emptySection = document.getElementById("empty-state-section");
   var addAdminRow = document.getElementById("add-admin-row");
+  var addAdminRowEmpty = document.getElementById("add-admin-row-empty");
   var channelContinueButton = document.getElementById("channel-continue");
   var channelsCabinetLink = document.getElementById("channels-cabinet-link");
   var channelsEmptyCabinetLink = document.getElementById("channels-empty-cabinet-link");
@@ -301,6 +302,10 @@
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
   var lastSettings = null;
+  // Quick task 260803-9td: the PLATFORM bot's own username, as reported by
+  // GET /api/blogger/settings. Stays null when that response never arrived
+  // or was not ok. Read only to make the add-admin instructions concrete.
+  var platformBotUsername = null;
   var subscriberSlug = null; // blogger_slug this subscriber session is scoped to
   var previewMode = false; // true only while a blogger is viewing their own offer/payment screens read-only
   // Quick Task 260803-48l: read once at load time from the URL's query
@@ -785,14 +790,24 @@
 
   function openAddAdminInstructions() {
     if (tg && tg.showAlert) {
-      tg.showAlert(
-        "Откройте настройки вашего канала в Telegram → Администраторы → Добавить администратора → выберите этого бота."
-      );
+      var prefix =
+        "Откройте настройки вашего канала в Telegram → Администраторы → Добавить администратора → ";
+      var suffix = platformBotUsername
+        ? "выберите @" + platformBotUsername + "."
+        : "выберите этого бота.";
+      tg.showAlert(prefix + suffix);
     }
   }
 
   if (addAdminRow) {
     addAdminRow.addEventListener("click", function () {
+      hapticImpact("light");
+      openAddAdminInstructions();
+    });
+  }
+
+  if (addAdminRowEmpty) {
+    addAdminRowEmpty.addEventListener("click", function () {
       hapticImpact("light");
       openAddAdminInstructions();
     });
@@ -3377,6 +3392,17 @@
           response
             .json()
             .then(function (data) {
+              // Quick task 260803-9td: capture the platform bot's own
+              // username so the add-admin instructions can name it. Guarded
+              // to a non-empty string; strips a leading "@" defensively
+              // (the backend stores it bare) so a doubled "@@" can never
+              // reach the alert. resolveNonBloggerEntry() below is invoked
+              // from inside this same callback, so the assignment always
+              // runs before the channels screen can render either button.
+              var rawPlatformBotUsername = data && data.platform_bot_username;
+              if (typeof rawPlatformBotUsername === "string" && rawPlatformBotUsername) {
+                platformBotUsername = rawPlatformBotUsername.replace(/^@/, "");
+              }
               if (data && data.published) {
                 showScreen("settings");
               } else {

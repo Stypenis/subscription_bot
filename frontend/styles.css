@@ -280,6 +280,16 @@ html, body {
   font-weight: 600;
 }
 
+/* Quick task 260803-9td: .empty-state is a centred flex column
+   (align-items: center; text-align: center) while .add-admin-row sets
+   width: 100%, so without this the reused row stretches edge to edge
+   with its icon/label pinned to the left of an otherwise centred
+   placeholder. Scoped to .empty-state only -- #channel-list-section's
+   left-aligned row under the channel list is correct and untouched. */
+.empty-state .add-admin-row {
+  justify-content: center;
+}
+
 /* Empty state (D-05) — heading + body, no empty list rendered */
 .empty-state {
   display: flex;

@@ -704,3 +704,27 @@ async def test_settings_no_channel_skips_refresh(client, valid_init_data, monkey
     )
     assert response.status_code == 200
     mock_get_chat.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_settings_exposes_platform_bot_username(client, valid_init_data):
+    """Quick task 260803-9td: GET /api/blogger/settings must carry the
+    PLATFORM bot's own username so the Mini App's add-admin instructions
+    can name the exact bot the user needs to grant channel-admin rights to,
+    instead of a vague "этого бота". Regression guard: if this field ever
+    goes missing, becomes empty, or gains a leading "@", the frontend's
+    instructions silently degrade back to the ambiguous generic wording."""
+    from app.config import settings as app_settings
+
+    telegram_user_id = 333001777
+    init_data = valid_init_data(user_id=telegram_user_id)
+
+    response = await client.get(
+        "/api/blogger/settings", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert "platform_bot_username" in body
+    assert body["platform_bot_username"] == app_settings.bot_username
+    assert body["platform_bot_username"] == "test_subscription_bot"
+    assert not body["platform_bot_username"].startswith("@")
