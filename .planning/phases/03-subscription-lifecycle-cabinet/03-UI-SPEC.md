@@ -140,8 +140,8 @@ Renewal reminders and grace notifications are Telegram chat messages, not Mini A
 
 | Message | Trigger | Audience | Copy |
 |---------|---------|----------|------|
-| 3-day reminder, auto-renew ON | RENEW-01, daily sweep finds subscription expiring in 3 days | Subscriber | "Через 3 дня продлится подписка на канал «{blogger_name}» — {price} ₽. Мы пришлём запрос на оплату за день до окончания. Управлять автопродлением можно в «Мои подписки»." |
-| 3-day reminder, auto-renew OFF | Same trigger, auto-renew OFF | Subscriber | "Через 3 дня заканчивается подписка на канал «{blogger_name}». Автопродление выключено — чтобы сохранить доступ, продлите вручную в «Мои подписки»." |
+| 3-day reminder, auto-renew ON | RENEW-01, daily sweep finds subscription expiring in 3 days | Subscriber | "Через 3 дня заканчивается подписка на канал «{blogger_name}» — {price} ₽. За день до окончания пришлём ссылку на оплату — продлить нужно вручную. Отключить это можно в «Мои подписки»." |
+| 3-day reminder, auto-renew OFF | Same trigger, auto-renew OFF | Subscriber | "Через 3 дня заканчивается подписка на канал «{blogger_name}». Ссылку на оплату мы не пришлём — чтобы сохранить доступ, продлите вручную в «Мои подписки»." |
 | Renewal payment request (day before expiry) | RENEW-02, daily sweep finds subscription expiring tomorrow, auto-renew ON | Subscriber | "Пора продлить подписку на канал «{blogger_name}» — {price} ₽. [payment link + same instructions as Phase 2's PAY-01 flow]. Пришлите чек в этот чат, как обычно." |
 | Grace period start | RENEW-03, renewal payment window (day-before → expiry) lapsed with no valid receipt | Subscriber | "Не удалось продлить подписку на канал «{blogger_name}» вовремя. Доступ сохранён ещё 24 часа — пришлите чек, чтобы не потерять канал." |
 | Grace period lapsed (revoke) | 24h grace sweep finds no valid resubmission (mirrors `sweep_expired_resubmissions()` structure per D-02/D-03) | Subscriber | "Доступ к каналу «{blogger_name}» закрыт: подписка не была продлена вовремя. Оформить заново можно по ссылке блогера." |
@@ -158,7 +158,7 @@ Renewal reminders and grace notifications are Telegram chat messages, not Mini A
 | Secondary — cancel subscription | "Отменить подписку" |
 | Empty state heading (CAB-05) | "Пока нет подписок" |
 | Empty state body (CAB-05) | "Подписки открываются по ссылке блогера. Если у вас есть такая ссылка — перейдите по ней, чтобы оформить подписку." |
-| Auto-renew toggle label | "Автопродление" |
+| Auto-renew toggle label | "Присылать ссылку на оплату" |
 | Status badge — active | "Активна" |
 | Status badge — expiring | "Истекает" |
 | Status badge — grace period | "Грейс-период" |

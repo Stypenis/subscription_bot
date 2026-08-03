@@ -55,6 +55,7 @@ for every seed helper call in this file (that resolution path is already
 covered end-to-end by tests/test_blogger_bot.py).
 """
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
@@ -664,3 +665,35 @@ async def test_unresolvable_blogger_bot_is_skipped_without_aborting_the_sweep(mo
     # stamp" discipline (mirrors a swallowed TelegramAPIError) -- but no send
     # was ever attempted for it.
     assert broken_subscription_id in reminded_ids
+
+
+def test_reminder_3d_messages_contain_no_stale_autorenewal_vocabulary():
+    """Copy-regression guard (quick-260803-7ja Task 3): neither 3-day
+    reminder constant may claim anything renews automatically, in any case
+    form -- both are manual-renewal prompts."""
+    from app.services import subscription_service
+
+    needle = "автопродл"
+    assert needle not in subscription_service._REMINDER_3D_AUTORENEW_ON_MESSAGE.lower()
+    assert needle not in subscription_service._REMINDER_3D_AUTORENEW_OFF_MESSAGE.lower()
+
+
+@pytest.mark.skipif(
+    not (Path(__file__).resolve().parent.parent / ".planning" / "phases"
+         / "03-subscription-lifecycle-cabinet" / "03-UI-SPEC.md").exists(),
+    reason="03-UI-SPEC.md not present in this checkout (no .planning/ directory)",
+)
+def test_reminder_3d_messages_match_ui_spec_verbatim():
+    """SPEC-sync guard (quick-260803-7ja Task 3): pins the two 3-day
+    reminder constants to their 03-UI-SPEC.md Bot Message Components rows
+    so code and SPEC cannot silently drift apart again."""
+    from app.services import subscription_service
+
+    spec_path = (
+        Path(__file__).resolve().parent.parent / ".planning" / "phases"
+        / "03-subscription-lifecycle-cabinet" / "03-UI-SPEC.md"
+    )
+    spec_text = spec_path.read_text(encoding="utf-8")
+
+    assert subscription_service._REMINDER_3D_AUTORENEW_ON_MESSAGE in spec_text
+    assert subscription_service._REMINDER_3D_AUTORENEW_OFF_MESSAGE in spec_text

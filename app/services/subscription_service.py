@@ -97,15 +97,18 @@ _RESUBMISSION_LAPSED_MESSAGE = (
 
 # 03-UI-SPEC.md Bot Message Components -- exact copy, do not paraphrase.
 # {price} is unused by the OFF variant's template but always passed --
-# str.format() ignores unreferenced keyword arguments.
+# str.format() ignores unreferenced keyword arguments. Both variants are
+# manual-renewal prompts: nothing renews on its own, and neither wording
+# claims otherwise -- mirrors the phrasing quick-260803-667 already shipped
+# in frontend/app.js.
 _REMINDER_3D_AUTORENEW_ON_MESSAGE = (
-    "Через 3 дня продлится подписка на канал «{blogger_name}» — {price} ₽. "
-    "Мы пришлём запрос на оплату за день до окончания. Управлять "
-    "автопродлением можно в «Мои подписки»."
+    "Через 3 дня заканчивается подписка на канал «{blogger_name}» — {price} ₽. "
+    "За день до окончания пришлём ссылку на оплату — продлить нужно вручную. "
+    "Отключить это можно в «Мои подписки»."
 )
 _REMINDER_3D_AUTORENEW_OFF_MESSAGE = (
-    "Через 3 дня заканчивается подписка на канал «{blogger_name}». "
-    "Автопродление выключено — чтобы сохранить доступ, продлите вручную в "
+    "Через 3 дня заканчивается подписка на канал «{blogger_name}». Ссылку на "
+    "оплату мы не пришлём — чтобы сохранить доступ, продлите вручную в "
     "«Мои подписки»."
 )
 _RENEWAL_REQUEST_MESSAGE = (
