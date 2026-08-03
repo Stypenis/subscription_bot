@@ -1887,7 +1887,7 @@
   }
 
   var DASHBOARD_LEFT_BADGE_VARIANTS = {
-    cancelled: { text: "Отменена", badgeClass: "status-badge--neutral" },
+    cancelled: { text: "Не продлит", badgeClass: "status-badge--neutral" },
     revoked: { text: "Закрыт", badgeClass: "status-badge--destructive" },
   };
 
@@ -2652,7 +2652,7 @@
     active: { badge: "Активна", badgeClass: "status-badge--success" },
     expiring: { badge: "Истекает", badgeClass: "status-badge--warning" },
     grace: { badge: "Грейс-период", badgeClass: "status-badge--warning" },
-    cancelled: { badge: "Отменена", badgeClass: "status-badge--neutral" },
+    cancelled: { badge: "Без напоминания", badgeClass: "status-badge--neutral" },
     revoked: { badge: "Доступ закрыт", badgeClass: "status-badge--destructive" },
   };
 
@@ -2832,7 +2832,7 @@
       },
     },
     cancelled: {
-      badge: "Отменена",
+      badge: "Без напоминания",
       badgeClass: "status-badge--neutral",
       showHero: false,
       body: function (item) {
