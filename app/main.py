@@ -165,6 +165,12 @@ async def blogger_telegram_webhook(webhook_secret: str, request: Request) -> dic
     403. Same constant-time-compare discipline note as the platform route
     applies in spirit here too, though a DB-indexed lookup (rather than a
     single fixed-value compare) is the actual mechanism.
+
+    Security property (Quick Task 260803-5eg, T-QT5EG-01): the
+    `webhook_blogger_id` passed into the dispatcher below originates solely
+    from this DB row matched by the path secret -- never from any field of
+    the Telegram update payload -- so a subscriber cannot influence which
+    blogger's branding they are shown.
     """
     async with async_session_maker() as session:
         row = await blogger_bot_service.get_by_webhook_secret(session, webhook_secret)
@@ -173,10 +179,13 @@ async def blogger_telegram_webhook(webhook_secret: str, request: Request) -> dic
                 status_code=status.HTTP_403_FORBIDDEN, detail="Invalid webhook secret"
             )
         bot_instance = await blogger_bot_service.get_blogger_bot(session, row.blogger_id)
+        webhook_blogger_id = row.blogger_id
 
     update_data = await request.json()
     update = Update.model_validate(update_data, context={"bot": bot_instance})
-    await dp.feed_update(bot=bot_instance, update=update)
+    await dp.feed_update(
+        bot=bot_instance, update=update, webhook_blogger_id=webhook_blogger_id
+    )
     return {"ok": True}
 
 
