@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 Phase: 05 (white-label-per-blogger-bots) — EXECUTING
 Plan: 9 of 9 (05-09 complete)
 Status: Phase complete — ready for verification
-Last activity: 2026-08-03 - Completed quick task 260803-5eg: personalized per-blogger /start + bot profile photo sync
+Last activity: 2026-08-03 - Completed quick task 260803-667: removed misleading auto-renewal/cancelled copy, added visual separation to per-blogger /start greeting
 
 1. **260720-mrg**: fixed the visual seam between the new Dashboard hero and the month-switcher row below it (user circled it) — added `margin-bottom` on the hero + matched the switcher's radius to 14px.
 2. **260720-off**: the subscriber-facing offer screen never sent the channel's photo/title or the blogger's About text — confirmed via reading `SubscriberStateOut` (only had `screen`/`status`/`invite_link`). Added `channel_title`/`channel_photo_data_uri`/`about` to that response and `GET /api/subscriber/state`, replaced the generic "💎 Присоединяйтесь к закрытому каналу" hero with the real channel identity (reusing the existing `.preview-card`/`.invisible` anti-layout-shift pattern), added the About text as a description (omitted entirely when empty — no "not filled in" placeholder shown to a subscriber). Existing compact oferta summary + "Открыть полный текст" link + "Принимаю" button unchanged.
@@ -189,6 +189,7 @@ None yet.
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
+| 260803-667 | Removed misleading "автопродление"/"Отменена" copy across dashboard/cabinet/detail (product never auto-charges, only reminds) + emoji block markers for per-blogger /start greeting readability | 2026-08-03 | 19f1600 | [260803-667-frontend-app-js-app-bot-handlers-py-1-mi](./quick/260803-667-frontend-app-js-app-bot-handlers-py-1-mi/) |
 | 260803-5eg | Personalized /start in a blogger's own bot (channel title/photo/price/about instead of platform "Portal" copy) + bot profile photo synced to channel photo on every change | 2026-08-03 | a3d0a95 | [260803-5eg-start-portal-app-bot-handlers-py-on-star](./quick/260803-5eg-start-portal-app-bot-handlers-py-on-star/) |
 | 260803-48l | Per-blogger bot Mini App now marks its menu-button URL (src=blogger_bot) and routes into subscriber preview instead of blogger admin Settings | 2026-08-03 | 3baca48 | [260803-48l-phase-5-mini-app-url-initapp-frontend-ap](./quick/260803-48l-phase-5-mini-app-url-initapp-frontend-ap/) |
 | 260802-3dd | "Мой профиль" preview 2-3s delay + follow-up transition polish | 2026-08-02 | 426bb78 | [260802-3dd-mini-app-2-3-5-white-label](./quick/260802-3dd-mini-app-2-3-5-white-label/) |
