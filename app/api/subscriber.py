@@ -349,11 +349,26 @@ async def post_support_message(
     to the blogger's own bot chat, rate-limited to one new message per 10
     minutes -- both the 500-char cap (SupportMessageIn) and the rate limit
     are enforced server-side (support_service.submit_support_message), so a
-    direct API call cannot bypass either."""
+    direct API call cannot bypass either.
+
+    Forwards via the blogger's OWN bot once they've provisioned an active
+    white-label bot, falling back to the platform bot otherwise -- mirrors
+    resolve_page_bot_username's D-02 fallback rule (blogger_service.py),
+    not get_invite_link's hard 503 above. A text forward has no channel-
+    admin requirement to enforce, unlike minting an invite link, so a
+    blogger who hasn't adopted white-label yet must still be reachable."""
+    blogger = await _resolve_blogger_by_slug(session, blogger_slug)
+    try:
+        target_bot = await blogger_bot_service.get_blogger_bot(session, blogger.id)
+    except (
+        blogger_bot_service.BloggerBotNotConfiguredError,
+        blogger_bot_service.CorruptTokenError,
+    ):
+        target_bot = bot
     try:
         await support_service.submit_support_message(
             session,
-            bot,
+            target_bot,
             telegram_user_id=auth.telegram_user_id,
             blogger_slug=blogger_slug,
             message_text=body.message_text,
