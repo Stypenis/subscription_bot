@@ -106,6 +106,8 @@
   var emptySection = document.getElementById("empty-state-section");
   var addAdminRow = document.getElementById("add-admin-row");
   var channelContinueButton = document.getElementById("channel-continue");
+  var channelsCabinetLink = document.getElementById("channels-cabinet-link");
+  var channelsEmptyCabinetLink = document.getElementById("channels-empty-cabinet-link");
 
   var aboutSection = document.getElementById("about-section");
   var aboutInput = document.getElementById("about-input");
@@ -313,6 +315,15 @@
   // Button, Quick Task 260803-48l) or null when not previewing. Determines
   // where goBack() and showScreen() route preview-exit/back-button.
   var previewEntry = null;
+  // Quick Task 260803-9ex: how the CURRENT cabinet/cabinet-empty screen was
+  // reached. null means the cabinet is a true entry point (today's behavior:
+  // no back button, server-driven routing at app start or the per-blogger
+  // bot's own Menu Button entry). "channelsLink" means it was opened via the
+  // «Мои подписки» footnote link on the channels screen -- showScreen() and
+  // goBack() both read this to give that path a working back button, mirroring
+  // how previewEntry already lets one screen behave differently depending on
+  // how it was entered.
+  var cabinetEntry = null;
   var supportContext = "subscriber"; // "subscriber" (default, 3 existing entry points) | "blogger" (Settings row, quick task 260721-kxc)
   var lastSubscriberState = null; // last GET /api/subscriber/state response
   var lastCabinetData = null; // last GET /api/subscriber/cabinet response
@@ -479,8 +490,17 @@
       // "bloggerBot"-entered preview (per-blogger bot Menu Button) shows NO
       // back button on offer/payment/status — matching what a real
       // subscriber sees on those entry screens, since there is no Settings
-      // screen behind it to return to.
-      backButton.classList.toggle("hidden", !!NO_BACK_SCREENS[name] && previewEntry !== "settings");
+      // screen behind it to return to. Quick Task 260803-9ex: also kept
+      // visible on "cabinet"/"cabinet-empty" when cabinetEntry ===
+      // "channelsLink" — the cabinet was reached via the channels screen's
+      // «Мои подписки» link, so unlike a real entry-point cabinet it DOES
+      // have a meaningful back destination (goBack() routes it there).
+      var cabinetLinkBackVisible =
+        (name === "cabinet" || name === "cabinet-empty") && cabinetEntry === "channelsLink";
+      backButton.classList.toggle(
+        "hidden",
+        !!NO_BACK_SCREENS[name] && previewEntry !== "settings" && !cabinetLinkBackVisible
+      );
     }
 
     if (name === "channels") {
@@ -680,6 +700,18 @@
       // reminder switch on the detail screen may have changed this row's
       // state/badge.
       loadCabinet();
+    } else if (
+      (currentScreen === "cabinet" || currentScreen === "cabinet-empty") &&
+      cabinetEntry === "channelsLink"
+    ) {
+      // Quick Task 260803-9ex: cabinet reached via the channels screen's
+      // «Мои подписки» link. Clear the flag (its provenance is consumed once
+      // used) and return to the channels screen -- no refetch needed,
+      // showScreen("channels") re-renders from lastChannels, which
+      // resolveNonBloggerEntry() already populated before this cabinet was
+      // ever shown, so this is flash-free by construction.
+      cabinetEntry = null;
+      showScreen("channels");
     } else if (tg) {
       tg.close();
     }
@@ -773,6 +805,27 @@
       }
       hapticImpact("medium");
       showScreen("about");
+    });
+  }
+
+  // Quick Task 260803-9ex: both footnote links open the subscriber cabinet
+  // that resolveNonBloggerEntry() used to fall through to automatically --
+  // same loadCabinet() call, now reached by explicit tap instead. Setting
+  // cabinetEntry BEFORE loadCabinet() ensures showScreen()'s back-button
+  // toggle already sees the flag on the very first render of the cabinet.
+  if (channelsCabinetLink) {
+    channelsCabinetLink.addEventListener("click", function () {
+      hapticImpact("light");
+      cabinetEntry = "channelsLink";
+      loadCabinet();
+    });
+  }
+
+  if (channelsEmptyCabinetLink) {
+    channelsEmptyCabinetLink.addEventListener("click", function () {
+      hapticImpact("light");
+      cabinetEntry = "channelsLink";
+      loadCabinet();
     });
   }
 
@@ -3124,6 +3177,12 @@
     // were somehow reused.
     previewMode = false;
     previewEntry = null;
+    // Quick Task 260803-9ex: same defensive reset for cabinetEntry -- this is
+    // a REAL subscriber entry point, so a stale "channelsLink" value here
+    // could put a back button on a genuine subscriber's entry-point cabinet
+    // whose back target (channels screen) is blogger onboarding, which a
+    // real subscriber should never see.
+    cabinetEntry = null;
     subscriberSlug = slug;
     loadSubscriberState();
   }
@@ -3205,13 +3264,19 @@
 
   // --- App entry: decide subscriber-vs-blogger context --------------------
 
-  // D-05 (03-CONTEXT.md): when the settings check below fails (caller is
-  // not a published blogger), distinguish "blogger still onboarding" (has
-  // >=1 bot-admin channel already, per GET /api/blogger/channels — the
-  // exact check the channel picker itself uses) from "genuine non-blogger
-  // subscriber" (no channels at all) BEFORE falling back to the cabinet.
-  // Ordering is: blogger identity first (settings, then channels), then
-  // subscriber (cabinet), then empty (CAB-05) — blogger flow always wins.
+  // Quick Task 260803-9ex: since Phase 5 every blogger has their own,
+  // separate subscriber-facing bot -- this bot (the platform bot, "Portal")
+  // is reached via its Menu Button only by people who want to BECOME
+  // authors, never by subscribers (they use the blogger's own bot instead).
+  // So its Menu Button entry always means author onboarding: render whatever
+  // GET /api/blogger/channels returns and show the channels screen, whether
+  // that is a populated list (still onboarding, unchanged Phase 1 behavior)
+  // or an empty one -- renderChannels([]) already switches to
+  // #empty-state-section with the add-admin instructions, so an empty list
+  // is a fully-handled state, not a fallback into the subscriber cabinet.
+  // The cabinet is now reached from the «Мои подписки» footnote link on that
+  // screen instead (see channelsCabinetLink / channelsEmptyCabinetLink
+  // handlers below).
   function resolveNonBloggerEntry() {
     apiFetch("/api/blogger/channels")
       .then(function (response) {
@@ -3221,14 +3286,8 @@
         return response.json();
       })
       .then(function (channels) {
-        if (channels && channels.length) {
-          // Has bot-admin channels but never published — still the
-          // blogger onboarding flow (unchanged Phase 1 behavior).
-          renderChannels(channels);
-          showScreen("channels");
-        } else {
-          loadCabinet();
-        }
+        renderChannels(channels);
+        showScreen("channels");
       })
       .catch(function () {
         // Network/auth failure on the channels check: fall back to the
@@ -3246,6 +3305,14 @@
   // missing body, parse failure, network rejection) because it already
   // renders its own empty state for a user with no subscriptions.
   function enterBloggerBotEntry() {
+    // Quick Task 260803-9ex: defensive reset -- this is a REAL subscriber
+    // entry point (the per-blogger bot's own Menu Button), covering both of
+    // this function's cabinet fallbacks below. Guarantees a stale
+    // "channelsLink" value can never put a back button on this cabinet,
+    // whose back target (channels screen) is blogger onboarding and must
+    // never show here (that is exactly the 260803-48l bug this function
+    // exists to prevent).
+    cabinetEntry = null;
     apiFetch("/api/blogger/settings")
       .then(function (response) {
         if (!response.ok) {
