@@ -259,7 +259,6 @@
   var subscriptionToggleRow = document.getElementById("subscription-toggle-row");
   var subscriptionToggle = document.getElementById("subscription-toggle");
   var subscriptionCtaButton = document.getElementById("subscription-cta-button");
-  var subscriptionCancelLink = document.getElementById("subscription-cancel-link");
   var subscriptionSupportLink = document.getElementById("subscription-support-link");
 
   var supportSection = document.getElementById("support-section");
@@ -677,8 +676,9 @@
     } else if (currentScreen === "offerFulltext") {
       showScreen("offer");
     } else if (currentScreen === "subscription") {
-      // Re-fetch rather than replay stale cabinet data -- a toggle/cancel
-      // on the detail screen may have changed this row's state/badge.
+      // Re-fetch rather than replay stale cabinet data -- toggling the
+      // reminder switch on the detail screen may have changed this row's
+      // state/badge.
       loadCabinet();
     } else if (tg) {
       tg.close();
@@ -2764,9 +2764,9 @@
   // --- Subscription detail — Screen B (CAB-01 detail, CAB-02/03/04,
   // RENEW-01..03 display). Follows STATUS_VARIANTS' exact shape (badge
   // text+class, body copy, hero flag, CTA text/action, now extended with
-  // the toggle row's visible/enabled flags and the secondary cancel link's
-  // visibility) -- the client only ever maps the server-provided `state`
-  // (and, for "expiring", the server-provided `auto_renew` flag) to a
+  // the toggle row's visible/enabled flags) -- the client only ever maps
+  // the server-provided `state` (and, for "expiring", the server-provided
+  // `auto_renew` flag) to a
   // variant, it never computes the state itself. ---
 
   var SUBSCRIPTION_STATE_VARIANTS = {
@@ -2779,7 +2779,6 @@
       },
       toggleVisible: true,
       toggleEnabled: true,
-      cancelVisible: true,
       cta: function () {
         return null;
       },
@@ -2803,9 +2802,6 @@
       },
       toggleVisible: true,
       toggleEnabled: true,
-      cancelVisible: function (item) {
-        return !!item.auto_renew;
-      },
       cta: function (item) {
         if (item.auto_renew) {
           return null;
@@ -2826,7 +2822,6 @@
       },
       toggleVisible: true,
       toggleEnabled: false,
-      cancelVisible: false,
       cta: function () {
         return { text: "Продлить", action: "renew" };
       },
@@ -2840,7 +2835,6 @@
       },
       toggleVisible: true,
       toggleEnabled: true,
-      cancelVisible: false,
       cta: function () {
         return null;
       },
@@ -2854,7 +2848,6 @@
       },
       toggleVisible: false,
       toggleEnabled: false,
-      cancelVisible: false,
       cta: function () {
         return { text: "Оформить заново", action: "resubscribe" };
       },
@@ -2886,14 +2879,6 @@
       subscriptionCtaButton.textContent = "";
       subscriptionCtaButton.dataset.action = "";
       subscriptionCtaButton.classList.add("hidden");
-    }
-
-    var cancelVisible =
-      typeof variant.cancelVisible === "function"
-        ? variant.cancelVisible(item)
-        : !!variant.cancelVisible;
-    if (subscriptionCancelLink) {
-      subscriptionCancelLink.classList.toggle("hidden", !cancelVisible);
     }
 
     if (subscriptionToggleRow) {
@@ -2978,59 +2963,6 @@
             tg.showAlert("Не удалось изменить напоминание. Попробуйте ещё раз.");
           }
         });
-    });
-  }
-
-  if (subscriptionCancelLink) {
-    subscriptionCancelLink.addEventListener("click", function () {
-      if (!lastSubscriptionDetail || !lastSubscriptionDetail.blogger_slug) {
-        return;
-      }
-      hapticImpact("light");
-      var bloggerSlug = lastSubscriptionDetail.blogger_slug;
-      var message =
-        "Отменить подписку на канал «" + (lastSubscriptionDetail.blogger_name || "") +
-        "»? Доступ сохранится до " + formatCabinetExpiryDate(lastSubscriptionDetail.expires_at) +
-        ", дальше он закроется — напоминание об оплате мы больше не пришлём.";
-
-      if (!(tg && tg.showPopup)) {
-        return;
-      }
-      tg.showPopup(
-        {
-          message: message,
-          buttons: [
-            { id: "confirm", type: "destructive", text: "Отменить подписку" },
-            { id: "dismiss", type: "cancel", text: "Не отменять" },
-          ],
-        },
-        function (buttonId) {
-          if (buttonId !== "confirm") {
-            return;
-          }
-          hapticImpact("medium");
-          apiFetch(
-            "/api/subscriber/subscription/" + encodeURIComponent(bloggerSlug) + "/cancel",
-            { method: "POST" }
-          )
-            .then(function (response) {
-              if (!response.ok) {
-                throw new Error("Request failed: " + response.status);
-              }
-              return response.json();
-            })
-            .then(function (data) {
-              hapticNotify("success");
-              renderSubscriptionDetail(data);
-            })
-            .catch(function () {
-              hapticNotify("error");
-              if (tg && tg.showAlert) {
-                tg.showAlert("Не удалось отменить подписку. Попробуйте ещё раз.");
-              }
-            });
-        }
-      );
     });
   }
 
