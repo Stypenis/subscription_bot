@@ -113,13 +113,13 @@ def _blogger_welcome_text(blogger: Blogger) -> str:
 
     about = (blogger.about or "").strip()
     if about:
-        blocks.append(html.escape(about))
+        blocks.append("\U0001f4dd " + html.escape(about))
 
     if blogger.price is not None:
-        blocks.append(f"Стоимость подписки: {blogger.price} ₽ в месяц")
+        blocks.append(f"\U0001f4b3 Стоимость подписки: {blogger.price} ₽ в месяц")
 
     blocks.append(
-        "Доступ к каналу открывается сразу после оплаты и закрывается при "
+        "\U0001f513 Доступ к каналу открывается сразу после оплаты и закрывается при "
         "отмене или просрочке. Нажмите «Открыть», чтобы оформить подписку."
     )
 

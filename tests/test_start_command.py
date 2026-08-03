@@ -117,6 +117,9 @@ async def test_on_start_personalizes_for_fully_populated_blogger(monkeypatch):
     assert "Тренировки и рецепты для дома" in caption
     assert "990" in caption
     assert "₽" in caption
+    assert "\U0001f4dd" in caption
+    assert "\U0001f4b3" in caption
+    assert "\U0001f513" in caption
     assert handlers._WELCOME_TEXT not in caption
     assert "Portal" not in caption
     assert len(caption) <= 1024
@@ -150,6 +153,7 @@ async def test_on_start_omits_about_block_when_about_is_none(monkeypatch):
     assert "500" in caption
     assert "не заполнено" not in caption
     assert "\n\n\n" not in caption
+    assert "\U0001f4dd" not in caption
 
 
 @pytest.mark.asyncio
@@ -172,6 +176,7 @@ async def test_on_start_omits_about_block_when_about_is_whitespace(monkeypatch):
     assert "750" in caption
     assert "не заполнено" not in caption
     assert "\n\n\n" not in caption
+    assert "\U0001f4dd" not in caption
 
 
 @pytest.mark.asyncio
@@ -193,6 +198,7 @@ async def test_on_start_omits_price_line_when_price_is_none(monkeypatch):
     assert "Канал без цены" in caption
     assert "Описание есть" in caption
     assert "₽" not in caption
+    assert "\U0001f4b3" not in caption
 
 
 @pytest.mark.asyncio
