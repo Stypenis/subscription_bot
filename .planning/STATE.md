@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 Phase: 05 (white-label-per-blogger-bots) — EXECUTING
 Plan: 9 of 9 (05-09 complete)
 Status: Phase complete — ready for verification
-Last activity: 2026-08-03 - Completed quick task 260803-7ja: truncated/italicized greeting About block, renamed reminder toggle to match real behavior, synced 3-day reminder DM copy + 03-UI-SPEC.md
+Last activity: 2026-08-03 - Completed quick task 260803-8ed: blockquote About + combined bold-price/access sentence in per-blogger /start greeting, dropped redundant CTA sentence
 
 1. **260720-mrg**: fixed the visual seam between the new Dashboard hero and the month-switcher row below it (user circled it) — added `margin-bottom` on the hero + matched the switcher's radius to 14px.
 2. **260720-off**: the subscriber-facing offer screen never sent the channel's photo/title or the blogger's About text — confirmed via reading `SubscriberStateOut` (only had `screen`/`status`/`invite_link`). Added `channel_title`/`channel_photo_data_uri`/`about` to that response and `GET /api/subscriber/state`, replaced the generic "💎 Присоединяйтесь к закрытому каналу" hero with the real channel identity (reusing the existing `.preview-card`/`.invisible` anti-layout-shift pattern), added the About text as a description (omitted entirely when empty — no "not filled in" placeholder shown to a subscriber). Existing compact oferta summary + "Открыть полный текст" link + "Принимаю" button unchanged.
@@ -189,6 +189,7 @@ None yet.
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
+| 260803-8ed | Polished per-blogger /start greeting: About block now renders as a native Telegram blockquote instead of an emoji+italic line; price and access-terms collapsed into one sentence with bolded price, dropping the "Нажмите «Открыть»…" CTA that duplicated the inline button. Price line confirmed to be the only pre-accept place a subscriber sees cost (Offer screen shows no price). 276/276 tests pass. | 2026-08-03 | 98b04d5 | [260803-8ed-polish-blogger-bot-start-greeting-format](./quick/260803-8ed-polish-blogger-bot-start-greeting-format/) |
 | — | Word-boundary truncation for greeting About text (was cutting mid-word); honest cancelled-state copy (no longer implies a renew button that doesn't exist/wouldn't count as a renewal anyway per confirm_payment's is_renewal gate) | 2026-08-03 | b685b2f | — |
 | 260803-7ja | Truncated+italicized About block in per-blogger /start greeting (150 chars, correct escape order); renamed reminder toggle "Напоминать о продлении" → "Присылать ссылку на оплату" to match actual behavior; rewrote 3-day reminder DM copy and synced 03-UI-SPEC.md, closing the drift 260803-667 deferred | 2026-08-03 | e14ec5f | [260803-7ja-ux-1-app-bot-handlers-py-blogger-welcome](./quick/260803-7ja-ux-1-app-bot-handlers-py-blogger-welcome/) |
 | 260803-667 | Removed misleading "автопродление"/"Отменена" copy across dashboard/cabinet/detail (product never auto-charges, only reminds) + emoji block markers for per-blogger /start greeting readability | 2026-08-03 | 19f1600 | [260803-667-frontend-app-js-app-bot-handlers-py-1-mi](./quick/260803-667-frontend-app-js-app-bot-handlers-py-1-mi/) |
