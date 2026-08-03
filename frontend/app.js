@@ -2836,7 +2836,7 @@
       badgeClass: "status-badge--neutral",
       showHero: false,
       body: function (item) {
-        return "Напоминание о продлении выключено. Доступ сохранится до " + formatCabinetExpiryDate(item.expires_at) + " — чтобы продолжить, продлите вручную.";
+        return "Напоминание о продлении выключено. Подписка действует до " + formatCabinetExpiryDate(item.expires_at) + ", кнопка продления появится за 3 дня до окончания.";
       },
       toggleVisible: true,
       toggleEnabled: true,

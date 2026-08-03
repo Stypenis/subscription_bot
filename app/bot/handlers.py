@@ -123,7 +123,11 @@ def _blogger_welcome_text(blogger: Blogger) -> str:
         # can slice an HTML entity in half (e.g. "&am" + "p;"), emitting a
         # malformed fragment into an HTML-parsed message (T-7ja-01).
         if len(about) > _GREETING_ABOUT_LIMIT:
-            about = about[:_GREETING_ABOUT_LIMIT].rstrip() + "…"
+            cut = about[:_GREETING_ABOUT_LIMIT]
+            last_space = cut.rfind(" ")
+            if last_space > 0:
+                cut = cut[:last_space]
+            about = cut.rstrip() + "…"
         about_escaped = html.escape(about)
         # The italic wrapper is built by concatenating literal tag strings
         # around the already-escaped value -- never itself passed through
