@@ -216,6 +216,14 @@
   var botSetupAdminChannelTitle = document.getElementById("bot-setup-admin-channel-title");
   var botSetupOpenChannel = document.getElementById("bot-setup-open-channel");
   var botSetupAdminBadge = document.getElementById("bot-setup-admin-badge");
+  // Quick task 260803-ng7: Screen C's two copy variants (channel-specific,
+  // reused as-is from Settings re-entry; generic, new for onboarding where
+  // no channel is linked yet) plus the channel list wrapper, so all three
+  // can be shown/hidden as a unit alongside the "Открыть канал" button.
+  var botSetupAdminChannelCopy = document.getElementById("bot-setup-admin-channel-copy");
+  var botSetupAdminGenericCopy = document.getElementById("bot-setup-admin-generic-copy");
+  var botSetupAdminGenericUsername = document.getElementById("bot-setup-admin-generic-username");
+  var botSetupAdminChannelList = document.getElementById("bot-setup-admin-channel-list");
   var botSetupDoneSection = document.getElementById("bot-setup-done-section");
   var botSetupDoneUsername = document.getElementById("bot-setup-done-username");
   var botSetupDoneButton = document.getElementById("bot-setup-done-button");
@@ -302,10 +310,12 @@
   var selectedChannel = null; // { chat_id, title }
   var currentScreen = "channels";
   var lastSettings = null;
-  // Quick task 260803-9td: the PLATFORM bot's own username, as reported by
-  // GET /api/blogger/settings. Stays null when that response never arrived
-  // or was not ok. Read only to make the add-admin instructions concrete.
-  var platformBotUsername = null;
+  // Quick task 260803-ng7: the module-level PLATFORM bot username variable
+  // from Quick task 260803-9td was removed -- openAddAdminInstructions()
+  // now reads the blogger's OWN bot username from lastBotSetupStatus
+  // instead, since this alert must never name Portal (the whole point of
+  // this task). The backend's platform_bot_username SettingsOut field is
+  // left alone (a separate concern; other clients may read it later).
   var subscriberSlug = null; // blogger_slug this subscriber session is scoped to
   var previewMode = false; // true only while a blogger is viewing their own offer/payment screens read-only
   // Quick Task 260803-48l: read once at load time from the URL's query
@@ -863,8 +873,15 @@
     if (tg && tg.showAlert) {
       var prefix =
         "Откройте настройки вашего канала в Telegram → Администраторы → Добавить администратора → ";
-      var suffix = platformBotUsername
-        ? "выберите @" + platformBotUsername + "."
+      // Quick task 260803-ng7: repointed at the blogger's OWN bot -- this
+      // alert is reached from the channel-picker screen (Шаг 4) and its
+      // empty state, exactly the step this task removes Portal from.
+      // Falls back to generic wording when the own-bot username isn't
+      // known yet, NEVER to the platform bot's username (that would
+      // reintroduce the bug this task fixes).
+      var ownBotUsername = lastBotSetupStatus && lastBotSetupStatus.bot_username;
+      var suffix = ownBotUsername
+        ? "выберите @" + ownBotUsername + "."
         : "выберите этого бота.";
       tg.showAlert(prefix + suffix);
     }
@@ -1409,28 +1426,63 @@
   }
 
   function renderBotSetupAdminScreen() {
-    if (botSetupAdminUsername) {
-      botSetupAdminUsername.textContent =
+    // Quick task 260803-ng7: during onboarding no channel is linked yet
+    // (channel_chat_id is NULL) -- the channel-specific copy/card/deep-link
+    // have nothing to show, so render the generic bot-only variant instead.
+    // Defensive OR on the missing-channel check mirrors this file's
+    // existing defensive-fallback idiom (e.g. resolveNonBloggerEntry's
+    // network-failure fallbacks) -- covers a botSetupEntry mismatch without
+    // ever showing a broken channel card.
+    var noChannelLinked = !(lastSettings && lastSettings.channel_chat_id);
+    var showGeneric = botSetupEntry === "onboarding" || noChannelLinked;
+
+    if (botSetupAdminGenericCopy) {
+      botSetupAdminGenericCopy.classList.toggle("hidden", !showGeneric);
+    }
+    if (botSetupAdminGenericUsername) {
+      botSetupAdminGenericUsername.textContent =
         lastBotSetupStatus && lastBotSetupStatus.bot_username
           ? "@" + lastBotSetupStatus.bot_username
           : "@—";
     }
-    var channelName = (lastSettings && lastSettings.channel_title) || "—";
-    if (botSetupAdminChannelName) {
-      botSetupAdminChannelName.textContent = channelName;
+    if (botSetupAdminChannelCopy) {
+      botSetupAdminChannelCopy.classList.toggle("hidden", showGeneric);
     }
-    if (botSetupAdminChannelTitle) {
-      botSetupAdminChannelTitle.textContent = channelName;
+    if (botSetupAdminChannelList) {
+      botSetupAdminChannelList.classList.toggle("hidden", showGeneric);
     }
-    if (botSetupAdminChannelPhoto) {
-      botSetupAdminChannelPhoto.classList.remove("invisible");
-      if (lastSettings && lastSettings.channel_photo_data_uri) {
-        botSetupAdminChannelPhoto.classList.remove("hidden");
-        botSetupAdminChannelPhoto.src = lastSettings.channel_photo_data_uri;
-      } else {
-        botSetupAdminChannelPhoto.classList.add("hidden");
+    if (botSetupOpenChannel) {
+      botSetupOpenChannel.classList.toggle("hidden", showGeneric);
+    }
+
+    if (!showGeneric) {
+      // Restores today's behavior exactly -- channel-specific title/photo
+      // population untouched.
+      if (botSetupAdminUsername) {
+        botSetupAdminUsername.textContent =
+          lastBotSetupStatus && lastBotSetupStatus.bot_username
+            ? "@" + lastBotSetupStatus.bot_username
+            : "@—";
+      }
+      var channelName = (lastSettings && lastSettings.channel_title) || "—";
+      if (botSetupAdminChannelName) {
+        botSetupAdminChannelName.textContent = channelName;
+      }
+      if (botSetupAdminChannelTitle) {
+        botSetupAdminChannelTitle.textContent = channelName;
+      }
+      if (botSetupAdminChannelPhoto) {
+        botSetupAdminChannelPhoto.classList.remove("invisible");
+        if (lastSettings && lastSettings.channel_photo_data_uri) {
+          botSetupAdminChannelPhoto.classList.remove("hidden");
+          botSetupAdminChannelPhoto.src = lastSettings.channel_photo_data_uri;
+        } else {
+          botSetupAdminChannelPhoto.classList.add("hidden");
+        }
       }
     }
+
+    // Badge reset runs in both cases.
     if (botSetupAdminBadge) {
       botSetupAdminBadge.className = "status-badge status-badge--warning";
       botSetupAdminBadge.textContent = "Ожидаем добавления";
@@ -1488,6 +1540,13 @@
   if (botSetupOpenChannel) {
     botSetupOpenChannel.addEventListener("click", function () {
       hapticImpact("light");
+      // Quick task 260803-ng7: belt-and-braces -- the button is already
+      // hidden when no channel is linked (renderBotSetupAdminScreen()), but
+      // guard the handler itself too rather than firing showAlert with an
+      // empty channel name in the string.
+      if (!(lastSettings && lastSettings.channel_chat_id)) {
+        return;
+      }
       var link = channelDeepLink(lastSettings && lastSettings.channel_chat_id);
       if (link && tg && tg.openTelegramLink) {
         tg.openTelegramLink(link);
@@ -1561,6 +1620,11 @@
   // are done. While visible, it force-hides the standalone
   // #compliance-banner so the same payments_ready gap is never nudged
   // twice (see complianceBanner.classList.toggle above).
+  //
+  // Quick task 260803-ng7: deliberately NOT touched by the onboarding 1-7
+  // renumbering -- this "<n> из 4" progress label is a Settings-screen
+  // widget for already-published bloggers, entirely separate from the
+  // onboarding step sequence. Do not "finish the renumbering" here.
   function renderSetupChecklist(data) {
     if (!setupChecklist) {
       return;
@@ -3527,17 +3591,6 @@
           response
             .json()
             .then(function (data) {
-              // Quick task 260803-9td: capture the platform bot's own
-              // username so the add-admin instructions can name it. Guarded
-              // to a non-empty string; strips a leading "@" defensively
-              // (the backend stores it bare) so a doubled "@@" can never
-              // reach the alert. resolveNonBloggerEntry() below is invoked
-              // from inside this same callback, so the assignment always
-              // runs before the channels screen can render either button.
-              var rawPlatformBotUsername = data && data.platform_bot_username;
-              if (typeof rawPlatformBotUsername === "string" && rawPlatformBotUsername) {
-                platformBotUsername = rawPlatformBotUsername.replace(/^@/, "");
-              }
               if (data && data.published) {
                 showScreen("settings");
               } else {

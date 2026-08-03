@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="app-build" content="20260803g" />
-  <title>Подключение канала</title>
+  <meta name="app-build" content="20260803h" />
+  <title>Свой бот</title>
   <!-- Cache-busting: this ?v= literal must be bumped on every deploy that changes styles.css or app.js,
        otherwise Telegram's in-app browser keeps serving a stale cached bundle. Bump the app-build meta
        tag above AND the #build-marker div's text at the bottom of <body> to the same value at the same
        time -- the self-heal check below reads the meta tag, and the user reads the on-screen marker. -->
-  <link rel="stylesheet" href="/styles.css?v=20260803g" />
+  <link rel="stylesheet" href="/styles.css?v=20260803h" />
   <script>
     // Self-heal against Telegram's in-app WebView reusing a stale, already-loaded
     // instance of this page across close/reopen cycles without ever re-fetching it
@@ -42,8 +42,8 @@
   <header class="miniapp-bar">
     <button class="miniapp-bar__back" id="back-button" type="button" aria-label="Назад">&#8249;</button>
     <div class="miniapp-bar__titles">
-      <div class="miniapp-bar__title" id="header-title">Подключение канала</div>
-      <div class="miniapp-bar__subtitle" id="header-subtitle">Шаг 1 из 4</div>
+      <div class="miniapp-bar__title" id="header-title">Свой бот</div>
+      <div class="miniapp-bar__subtitle" id="header-subtitle">Шаг 1 из 7</div>
     </div>
     <div class="miniapp-bar__icon" aria-hidden="true">&#9679;</div>
   </header>
@@ -66,7 +66,7 @@
       <div class="empty-state__icon empty-state__icon--rich" aria-hidden="true">&#128225;</div>
       <h1 class="empty-state__heading">Каналов пока нет</h1>
       <p class="empty-state__body">
-        Бот увидит канал только после того, как вы добавите его администратором — единственное ручное действие, без BotFather.
+        Канал появится здесь после того, как вы добавите туда администратором своего бота — того, которого подключили на предыдущем шаге.
       </p>
       <button class="add-admin-row" id="add-admin-row-empty" type="button">
         <span class="add-admin-row__icon" aria-hidden="true">+</span>
@@ -415,11 +415,20 @@
          channel identity) rather than Phase 1's multi-channel picker — this
          is a re-grant of admin rights on an already-selected channel, not a
          fresh channel choice. No primary CTA (passive); polls
-         bot_is_channel_admin and auto-advances to Screen D once true. -->
+         bot_is_channel_admin and auto-advances to Screen D once true.
+
+         Quick task 260803-ng7: ONE section, TWO copy variants toggled by
+         .hidden (renderBotSetupAdminScreen(), app.js) -- during onboarding
+         no channel is linked yet (channel_chat_id is NULL), so the
+         channel-specific paragraph/card/deep-link below have nothing to
+         show; #bot-setup-admin-generic-copy names only the bot instead.
+         Screen C reached from Settings for an already-linked channel keeps
+         the channel-specific variant verbatim. -->
     <section id="bot-setup-admin-section" class="hidden">
       <div class="success-hero__heading">Добавьте бота администратором</div>
-      <p class="offer-body">Добавьте <span id="bot-setup-admin-username">@—</span> администратором канала «<span id="bot-setup-admin-channel-name">—</span>», чтобы подписчики могли получать доступ.</p>
-      <ul class="channel-list">
+      <p class="offer-body" id="bot-setup-admin-channel-copy">Добавьте <span id="bot-setup-admin-username">@—</span> администратором канала «<span id="bot-setup-admin-channel-name">—</span>», чтобы подписчики могли получать доступ.</p>
+      <p class="offer-body hidden" id="bot-setup-admin-generic-copy">Добавьте <span id="bot-setup-admin-generic-username">@—</span> администратором вашего закрытого канала — приложение продолжит автоматически, как только это произойдёт.</p>
+      <ul class="channel-list" id="bot-setup-admin-channel-list">
         <li class="list-row">
           <img id="bot-setup-admin-channel-photo" class="preview-card__photo invisible" alt="" />
           <span class="list-row__name" id="bot-setup-admin-channel-title">—</span>
@@ -717,9 +726,9 @@
        resolved for good): a tiny, always-visible build marker so the user can just
        read it off-screen instead of sending a video/screenshot every time we need
        to know which build their client actually has loaded. -->
-  <div id="build-marker" style="position:fixed;bottom:2px;left:6px;font-size:11px;color:rgba(255,255,255,0.35);z-index:9999;pointer-events:none;white-space:nowrap;">build 20260803g</div>
+  <div id="build-marker" style="position:fixed;bottom:2px;left:6px;font-size:11px;color:rgba(255,255,255,0.35);z-index:9999;pointer-events:none;white-space:nowrap;">build 20260803h</div>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="/app.js?v=20260803g"></script>
+  <script src="/app.js?v=20260803h"></script>
 </body>
 </html>
