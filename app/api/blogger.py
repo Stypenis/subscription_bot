@@ -395,10 +395,15 @@ async def get_bot_setup_status(
                 session, blogger, auth.telegram_user_id
             )
 
+    # Quick task 260804-psh: mirrors the get_settings route-layer injection
+    # of the platform's own username (Quick task 260803-9td) -- unconditional
+    # since there is no blogger state under which the platform's own
+    # username is unknown.
     return BotSetupStatusOut(
         status=status_value,
         bot_username=bot_username,
         bot_is_channel_admin=bot_is_channel_admin,
+        platform_bot_username=settings.bot_username,
     )
 
 

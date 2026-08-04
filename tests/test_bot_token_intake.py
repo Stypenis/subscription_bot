@@ -29,6 +29,7 @@ from aiogram.exceptions import TelegramUnauthorizedError
 from sqlalchemy import select
 
 from app.bot import handlers
+from app.config import settings
 from app.db.models import BloggerBot
 from app.db.session import async_session_maker
 from app.services import blogger_bot as blogger_bot_service
@@ -248,6 +249,24 @@ async def test_status_returns_none_with_no_row(client, valid_init_data):
 
 
 @pytest.mark.asyncio
+async def test_status_returns_platform_bot_username_with_no_row(client, valid_init_data):
+    """Task 1: platform_bot_username must be present even in the "none"
+    state -- this is the state Screen B is polled in, before any BloggerBot
+    row exists."""
+    telegram_user_id = 940000025
+    init_data = valid_init_data(user_id=telegram_user_id)
+    await client.get("/api/blogger/channels", headers={"X-Telegram-Init-Data": init_data})
+
+    response = await client.get(
+        "/api/blogger/bot-setup-status", headers={"X-Telegram-Init-Data": init_data}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "none"
+    assert body["platform_bot_username"] == settings.bot_username
+
+
+@pytest.mark.asyncio
 async def test_status_returns_active_with_bot_username_no_live_call_until_active(
     client, valid_init_data, monkeypatch
 ):
@@ -279,6 +298,9 @@ async def test_status_returns_active_with_bot_username_no_live_call_until_active
     # No channel linked yet -- no live Telegram call should be made.
     assert body["bot_is_channel_admin"] is False
     mock_is_still_admin.assert_not_awaited()
+    # Task 1: platform_bot_username (the PLATFORM bot's own username) must
+    # coexist with bot_username (the blogger's own bot) without confusion.
+    assert body["platform_bot_username"] == settings.bot_username
 
 
 @pytest.mark.asyncio
