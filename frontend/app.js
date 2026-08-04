@@ -1337,16 +1337,24 @@
   // --- White-label per-blogger bot token-handoff flow (Phase 5 Plan 06,
   // 05-UI-SPEC.md Screens A-D) -------------------------------------------
 
-  // The platform bot's own chat link, derived from the already-known
-  // page_url (shaped https://t.me/<bot_username>?startapp=<slug>, D-08) --
-  // avoids a new backend field just to link back to the chat this Mini App
-  // is already running inside (Screen B's "Открыть чат с ботом").
+  // The platform bot's own username, read straight off the bot-setup-status
+  // poll response (Screen B's "Открыть чат с ботом"). Quick task 260804-psh:
+  // previously derived from the Settings response's page URL -- wrong,
+  // because the Settings response is only fetched from the Settings screen,
+  // and its page URL is null until a slug exists, which only happens at
+  // publish() (the final onboarding step). During Шаг 2 the link was always
+  // null, so the button fell through to closing the Mini App instead.
+  // lastBotSetupStatus is already populated before Screen A/B ever renders
+  // (set before showScreen("botSetupInstructions") on the onboarding entry
+  // path, and again on every poll) -- shared by platformBotChatLink() below
+  // and the open-chat click handler's alert fallback.
+  function platformBotUsername() {
+    return (lastBotSetupStatus && lastBotSetupStatus.platform_bot_username) || null;
+  }
+
   function platformBotChatLink() {
-    if (!lastSettings || !lastSettings.page_url) {
-      return null;
-    }
-    var match = lastSettings.page_url.match(/^https?:\/\/t\.me\/([^/?]+)/);
-    return match ? "https://t.me/" + match[1] : null;
+    var username = platformBotUsername();
+    return username ? "https://t.me/" + username : null;
   }
 
   // Deep-links to the blogger's own channel via Telegram's "t.me/c/<id>"
@@ -1531,8 +1539,16 @@
       var link = platformBotChatLink();
       if (link && tg && tg.openTelegramLink) {
         tg.openTelegramLink(link);
-      } else if (tg) {
-        tg.close();
+      } else if (tg && tg.showAlert) {
+        // Quick task 260804-psh: closing the Mini App is never a sensible
+        // outcome for an "open chat" affordance -- mirrors
+        // botSetupOpenChannel's alert fallback below.
+        var username = platformBotUsername();
+        tg.showAlert(
+          username
+            ? "Откройте чат с @" + username + " в списке чатов Telegram."
+            : "Откройте чат с этим ботом в списке чатов Telegram."
+        );
       }
     });
   }
