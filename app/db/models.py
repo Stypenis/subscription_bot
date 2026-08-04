@@ -84,6 +84,14 @@ class Blogger(Base):
         DateTime(timezone=True), nullable=True
     )
 
+    # Quick task 260804-psh: the message_id of the proactive "waiting for
+    # your token" message the platform bot sends when the bot-setup flow is
+    # armed, so on_bot_token can resolve that exact message in place on
+    # success rather than appending a second message. Nullable -- unset
+    # until the flow is armed, and cleared alongside bot_setup_started_at
+    # once consumed.
+    bot_setup_wait_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
     __table_args__ = (UniqueConstraint("telegram_user_id", name="uq_bloggers_telegram_user_id"),)
 
 
