@@ -974,6 +974,12 @@ _BOT_TOKEN_ACCEPTED_MESSAGE = (
     "чтобы подписчики могли получать доступ."
 )
 
+# Quick task 260804-psh: edits the proactive "waiting for your token"
+# message (sent on arm, app/api/blogger.py::arm_bot_setup) in place on
+# successful token acceptance -- resolves the wait, no second dangling
+# message is left in the chat.
+_BOT_TOKEN_RECEIVED_EDIT = "✅ Токен получен"
+
 
 async def _blogger_awaiting_bot_token(message: Message) -> bool:
     """Custom aiogram filter: True only when the sending Telegram user is a
@@ -1040,7 +1046,11 @@ async def on_bot_token(message: Message) -> None:
         await blogger_bot_service.create_or_replace_blogger_bot(
             session, blogger.id, token=candidate, bot_username=me.username
         )
+        # Quick task 260804-psh: capture the stored wait-message id before
+        # clearing it, so it can be edited in place below.
+        wait_message_id = blogger.bot_setup_wait_message_id
         blogger.bot_setup_started_at = None
+        blogger.bot_setup_wait_message_id = None
         session.add(blogger)
         await session.commit()
 
@@ -1050,6 +1060,22 @@ async def on_bot_token(message: Message) -> None:
             await message.delete()
         except TelegramAPIError:
             pass
+
+        # Quick task 260804-psh: resolve the proactive "waiting for your
+        # token" message in place -- edit rather than delete-and-resend, so
+        # the blogger does not end up with two consecutive bot messages.
+        # chat_id is always message.from_user.id, the same user the id was
+        # recorded for. Fail-safe: a message the blogger already deleted
+        # must never break token intake.
+        if wait_message_id is not None:
+            try:
+                await platform_bot.edit_message_text(
+                    chat_id=message.from_user.id,
+                    message_id=wait_message_id,
+                    text=_BOT_TOKEN_RECEIVED_EDIT,
+                )
+            except TelegramAPIError:
+                pass
 
         # D-06: register the blogger's own webhook + Mini App menu button,
         # then flip status to "active" only once that registration call has

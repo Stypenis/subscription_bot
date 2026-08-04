@@ -50,6 +50,11 @@ from app.services import blogger_bot as blogger_bot_service
 blogger_router = APIRouter(prefix="/api/blogger", tags=["blogger"])
 media_router = APIRouter(tags=["media"])
 
+_BOT_SETUP_WAITING_MESSAGE = (
+    "Откройте чат с этим ботом и отправьте туда токен из BotFather. "
+    "Мы продолжим автоматически, как только получим его."
+)
+
 _COMPLIANCE_INCOMPLETE_DM_MESSAGE = (
     "Ваша страница опубликована ✅ Но подписчики пока не смогут оплатить "
     "подписку: не заполнены данные самозанятости (ИНН и подтверждение) "
@@ -347,6 +352,24 @@ async def arm_bot_setup(
     blogger.bot_setup_started_at = datetime.now(timezone.utc)
     session.add(blogger)
     await session.commit()
+
+    # Quick task 260804-psh: proactive DM telling the blogger where to paste
+    # the BotFather token, deliberately on the PLATFORM bot (this is a
+    # control-panel DM to the blogger, mirroring the existing 260803-ng7
+    # note on the publish() DM above) -- at this point in onboarding the
+    # blogger has no bot of their own yet, so no other bot could deliver it.
+    # The arm is already committed, so a Telegram-side send failure must
+    # never turn this into an HTTP error for the caller.
+    try:
+        sent = await bot.send_message(auth.telegram_user_id, _BOT_SETUP_WAITING_MESSAGE)
+    except TelegramAPIError:
+        sent = None
+
+    if sent is not None:
+        blogger.bot_setup_wait_message_id = sent.message_id
+        session.add(blogger)
+        await session.commit()
+
     return BotSetupArmOut(armed=True)
 
 
