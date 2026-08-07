@@ -1866,8 +1866,15 @@ html:has(.terminal-scope:not(.hidden)) {
 /* Rule 1 — flat dark panels (D-03). Removes .dashboard-sub-list's drop
    shadow via `box-shadow: none` -- flat, per D-03. border-radius and
    padding on .card-white/.channel-list are left untouched: their existing
-   10px is the one window-frame radius the chrome row is drawn to. */
-.terminal-scope :is(.card-white, .channel-list, .dashboard-sub-list, .setup-checklist) {
+   10px is the one window-frame radius the chrome row is drawn to.
+   .compliance-banner is included here so its background is flattened
+   too — Rule 5/6 above already repaint its text white for the dark
+   theme, but without this the card itself stayed var(--color-card)
+   (runtime-synced), rendering white-on-white in Telegram's light theme.
+   All 4 live instances (#compliance-banner, #channel-admin-banner,
+   #recipient-name-hint, #settings-recipient-name-hint) carry the
+   .compliance-banner class, so this single rule covers all of them. */
+.terminal-scope :is(.card-white, .channel-list, .dashboard-sub-list, .setup-checklist, .compliance-banner) {
   background: var(--color-terminal-panel);
   border: 1px solid var(--color-terminal-border);
   box-shadow: none;
