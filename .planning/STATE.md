@@ -4,17 +4,17 @@ milestone: v1.0
 milestone_name: milestone
 current_phase: 06
 current_phase_name: mini-app
-status: executing
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-08-07T05:25:29.918Z"
+status: verifying
+stopped_at: Completed 06-03-PLAN.md
+last_updated: "2026-08-07T05:34:33.359Z"
 last_activity: 2026-08-07
 last_activity_desc: Phase 06 execution started
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 31
-  completed_plans: 30
-  percent: 83
+  completed_plans: 31
+  percent: 100
 ---
 
 # Project State
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 
 Phase: 06 (mini-app) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-08-07 — Phase 06 execution started
 
 Earlier, 2026-08-03 - Completed quick task 260803-q9p: fixed a header flash on every Mini App open (both Portal and a blogger's white-label bot like Plata) — `frontend/index.html` hardcoded the own-bot wizard title "Свой бот" / "Шаг 1 из 7" as static markup, painted before `initApp()`'s API round trip resolves the real screen. Emptied the header text nodes and hid the back button by default (both are unconditionally written by `showScreen()` on the first real screen, so no behavior changed), added a neutral `<title>`, bumped build id to `20260803i`. 7 new regression tests lock this (RED→GREEN), 287/287 full suite passes. Deployed to Railway same day, build id confirmed live via curl. **User's live Telegram check (2026-08-04): "вроде работает" — a tentative, not fully certain confirmation** that the flash is gone on both bots; no specific counter-example reported, but wasn't asked to walk through the full human-check list (build marker visible, cold open on both bots, onboarding step 1/7, Settings re-entry) item by item, so treat as provisionally resolved rather than exhaustively verified.
@@ -136,6 +136,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P09 | 20min | 1 tasks | 2 files |
 | Phase 06 P01 | 25min | 3 tasks | 3 files |
 | Phase 06 P02 | 20min | 3 tasks | 2 files |
+| Phase 06 P03 | 20min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -176,6 +177,8 @@ Recent decisions affecting current work:
 - [Phase 06]: terminal-scope marker class chosen over a repeated 19-id :is() list for selector-level dark-reskin scoping (06-01)
 - [Phase 06]: Terminal chevron token (hex #0A84FF) added as a dedicated fixed color, since the header back chevron cannot use the reserved green accent or the runtime-synced accent token (06-01)
 - [Phase ?]: [Phase 06 P02]: .miniapp-bar* is the sole unconditional (non-terminal-scope-gated) edit in the phase -- required by D-06 to make the header dark on all 25 screens including the 6 out-of-scope ones
+- [Phase ?]: CLI tag size dropped to 11px sentence-case (not base 13px uppercase) to stay inside dashboard-sub-row's 100px status-badge width budget
+- [Phase ?]: status-badge--success uses the separate --color-terminal-tag-success token, not --color-terminal-accent, keeping the reserved-accent list at exactly two uses
 
 ### Roadmap Evolution
 
@@ -298,8 +301,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-07T05:24:41.619Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-08-07T05:34:33.352Z
+Stopped at: Completed 06-03-PLAN.md
 
 1. Try to reproduce again first — note exact trigger, check if still happening
 2. If yes, check cloudflared's own log during a hang (not checked yet this session)
