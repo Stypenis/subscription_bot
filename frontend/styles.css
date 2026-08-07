@@ -1853,3 +1853,155 @@ html:has(.terminal-scope:not(.hidden)) {
    hidden behind that photo when a blogger has uploaded one -- no change
    needed, the existing scrim already guarantees legibility for the dark
    panels that land on top in plan 06-02. */
+
+/* ============================================================
+   Phase 6 Plan 02 — Flat dark editor-window panels + terminal-chrome
+   (06-UI-SPEC.md). Scoped by `terminal-scope` exactly like plan 06-01's
+   section above. This is the visual core of D-03 (flat, no shadow/
+   gradient/glow) and D-06 (the editor-window chrome row). All rules below
+   are additive; no rule above this comment is modified except the
+   unconditional `.miniapp-bar*` reskin (Task 1 of this plan, D-06).
+   ============================================================ */
+
+/* Rule 1 — flat dark panels (D-03). Removes .dashboard-sub-list's drop
+   shadow via `box-shadow: none` -- flat, per D-03. border-radius and
+   padding on .card-white/.channel-list are left untouched: their existing
+   10px is the one window-frame radius the chrome row is drawn to. */
+.terminal-scope :is(.card-white, .channel-list, .dashboard-sub-list, .setup-checklist) {
+  background: var(--color-terminal-panel);
+  border: 1px solid var(--color-terminal-border);
+  box-shadow: none;
+}
+
+/* Rule 2 — one window radius. .setup-checklist and .dashboard-hero both
+   use 14px on the light theme; unifying them to 10px means every framed
+   surface on a dark screen shares the panel radius the chrome row joins to. */
+.terminal-scope :is(.setup-checklist, .dashboard-hero) {
+  border-radius: 10px;
+}
+
+/* Rule 3 — flatten the dashboard hero (D-03). Replaces the three-stop
+   gradient with the flat panel fill and kills the decorative radial glow
+   -- a gradient plus a glow is exactly the depth D-03 removes.
+   .dashboard-stat-pill is left alone: its translucent white fill/border
+   already reads correctly as an inset chip on the new flat panel. */
+.terminal-scope .dashboard-hero {
+  background: var(--color-terminal-panel);
+  border: 1px solid var(--color-terminal-border);
+}
+
+.terminal-scope .dashboard-hero::before {
+  display: none;
+}
+
+/* Rule 4 — hairlines on dark. -color longhand keeps the existing 0.5px
+   thickness and each list's `:last-child { border-bottom: none }` rule
+   working unchanged. */
+.terminal-scope :is(.list-row, .channel-row, .dashboard-sub-row) {
+  border-bottom-color: var(--color-terminal-border);
+}
+
+/* Rule 5 — avatar/photo placeholder on dark. The inherited var(--color-bg)
+   is runtime-synced (applyTelegramTheme()) and would flash a light disc on
+   a dark panel in a light Telegram theme. */
+.terminal-scope .preview-card__photo {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Rule 6 — preserve the compliance banner's left stripe. Rule 1's `border`
+   shorthand resets .compliance-banner's border-left; restore it here,
+   after Rule 1, using the fixed chevron blue rather than the
+   runtime-synced --color-accent. */
+.terminal-scope .compliance-banner {
+  border-left: 3px solid var(--color-terminal-chevron);
+}
+
+/* Rule 7 — chrome row container. The bottom edge of this border is the
+   hairline that separates chrome from content -- the panel below must not
+   draw its own, see Rule 10. Background matches the panel exactly: D-03
+   calls for flat, with no extra depth layer between chrome and panel. */
+.terminal-chrome {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 32px;
+  padding: 0 var(--space-sm);
+  background: var(--color-terminal-panel);
+  border: 1px solid var(--color-terminal-border);
+  border-radius: 10px 10px 0 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* Rule 8 — traffic-light dots. 8px diameter is --space-sm, 4px gap is
+   --space-xs -- this decorative micro-composition still sits on the
+   spacing scale. Hues are reused from the existing tag tokens; no new
+   colour value is introduced. */
+.terminal-chrome__dots {
+  display: flex;
+  gap: var(--space-xs);
+  flex: none;
+}
+
+.terminal-chrome__dot {
+  width: var(--space-sm);
+  height: var(--space-sm);
+  border-radius: 50%;
+  flex: none;
+  opacity: 0.85;
+}
+
+.terminal-chrome__dot--red {
+  background: var(--color-terminal-tag-destructive);
+}
+
+.terminal-chrome__dot--amber {
+  background: var(--color-terminal-tag-warning);
+}
+
+.terminal-chrome__dot--green {
+  background: var(--color-terminal-tag-success);
+}
+
+/* Rule 9 — file-path label. The truncation guard matters because mono
+   glyphs are wider than the Inter-tuned widths elsewhere in this file. */
+.terminal-chrome__path {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-label-size);
+  font-weight: 400;
+  color: var(--color-terminal-text-secondary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Rule 10 — join the chrome row to its panel. Must be declared after
+   Rule 1: both are specificity (0,2,0), so source order decides whether
+   the panel's own top border is neutralised. Without this the seam shows
+   a doubled 2px line. The universal `*` is intentional -- the next
+   sibling is a div on some screens and a ul on others, and .terminal-chrome
+   only ever exists where this plan places it. */
+.terminal-scope .terminal-chrome + * {
+  border-top: none;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  margin-top: 0;
+}
+
+/* Rule 11 — standalone chrome guard. #subscribers-list carries `hidden`
+   until renderSubscribers() populates it, so its chrome row would
+   otherwise render as a bar with two squared-off bottom corners hanging
+   over an empty-state paragraph. With this guard it reads as a
+   self-contained header chip until the list appears. */
+.terminal-chrome:has(+ .hidden) {
+  border-radius: 10px;
+}
+
+/* Rule 12 — offer oferta stripe continuity. #offer-oferta-block .card-white
+   carries border-left: 3px solid var(--color-accent) at specificity
+   (1,1,0), which survives Rule 1. Its chrome row must match or the stripe
+   appears to start halfway down the panel. */
+.terminal-scope #offer-oferta-block .terminal-chrome {
+  border-left: 3px solid var(--color-accent);
+}
