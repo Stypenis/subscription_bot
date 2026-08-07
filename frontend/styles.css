@@ -1,6 +1,7 @@
 /* Design tokens — 01-UI-SPEC.md (Design System, Spacing Scale, Typography, Color) */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap');
+/* Font loading moved to <link> tags in index.html's <head> (quick fix after 06-mini-app) --
+   CSS @import here would nest the Google Fonts fetch inside this stylesheet's own load,
+   serial and render-blocking instead of parallel. See index.html for the rationale. */
 
 :root {
   /* Color — base UI-chrome values (bg, card, accent, text, text-secondary)
