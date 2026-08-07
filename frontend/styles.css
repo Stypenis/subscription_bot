@@ -2005,12 +2005,27 @@ html:has(.terminal-scope:not(.hidden)) {
   border-radius: 10px;
 }
 
-/* Rule 12 — offer oferta stripe continuity. #offer-oferta-block .card-white
-   carries border-left: 3px solid var(--color-accent) at specificity
-   (1,1,0), which survives Rule 1. Its chrome row must match or the stripe
-   appears to start halfway down the panel. */
+/* Rule 12 — offer oferta accent fix (WR-01 review fix). #offer-oferta-block's
+   .card-white border-left and .label-icon glyph still tracked the runtime-
+   synced --color-accent, which applyTelegramTheme() can rewrite arbitrarily
+   dark against this panel's now-fixed --color-terminal-panel background
+   (Rule 1 above). Swap to the same fixed chevron blue Rule 6 and Rule 8's
+   text list already use for exactly this reason -- matches the pattern,
+   does not touch the pre-existing base rules (specificity (1,2,0) here
+   beats their (1,1,0) regardless of source order). */
+.terminal-scope #offer-oferta-block .card-white {
+  border-left-color: var(--color-terminal-chevron);
+}
+.terminal-scope #offer-oferta-block .label-icon {
+  color: var(--color-terminal-chevron);
+}
+
+/* Rule 13 — offer oferta stripe continuity. #offer-oferta-block .card-white
+   carries border-left: 3px solid var(--color-terminal-chevron) (Rule 12
+   above) at specificity (1,2,0), which survives Rule 1. Its chrome row
+   must match or the stripe appears to start halfway down the panel. */
 .terminal-scope #offer-oferta-block .terminal-chrome {
-  border-left: 3px solid var(--color-accent);
+  border-left: 3px solid var(--color-terminal-chevron);
 }
 
 /* ============================================================
