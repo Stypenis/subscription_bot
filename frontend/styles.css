@@ -2005,3 +2005,91 @@ html:has(.terminal-scope:not(.hidden)) {
 .terminal-scope #offer-oferta-block .terminal-chrome {
   border-left: 3px solid var(--color-accent);
 }
+
+/* ============================================================
+   Phase 6 Plan 03 — CLI status tags, pulse indicator, focused-input
+   accent, build-id bump (06-UI-SPEC.md D-04/D-05). Scoped entirely by
+   `.terminal-scope`, same as plans 06-01/06-02. The base `.status-badge`
+   rule and its four `--color-badge-*` variants (line ~1225) are NOT
+   edited here -- the subscriber cabinet, payment-instructions and
+   subscription screens share that class and must keep the rounded
+   pastel pill. Additive only.
+   ============================================================ */
+
+/* Rule 1 — CLI tag shell (D-05). `border: 1px solid currentColor` gives
+   each variant a hairline in its own hue without four extra border
+   declarations. Radius drops from the base 999px pill to 4px (D-03
+   "flat" governs the whole reskin); padding tightens from the base
+   `4px 10px` since the bracket glyphs (Rule 2) already supply visual
+   containment. Font size drops to 11px and uppercase is dropped: the
+   widest in-scope value ("Доступ закрыт", 13 chars) at 13px + brackets
+   would occupy ~135px of glyphs+padding+border, blowing past
+   `.dashboard-sub-row .status-badge`'s 100px min-width budget (line
+   ~1687) and squeezing `.dashboard-sub-row__name` into inconsistent
+   wrapping -- the exact defect that min-width was added to prevent. At
+   11px sentence-case (matching 06-CONTEXT.md's own `[Активен]` example,
+   which is how CLI output actually reads -- uppercase is an Inter-era
+   pill convention) the widest tag measures ~99px of glyphs plus 18px of
+   padding+border, keeping the group within the existing 100px budget.
+   Do not restore uppercase or 13px without re-checking that budget.
+   `display: inline-block`, `font-weight: 600` and `white-space: nowrap`
+   are inherited from the base rule and not repeated here. */
+.terminal-scope .status-badge {
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Rule 2 — bracket decoration. The underlying DOM is untouched: app.js
+   keeps writing the same plain text into the same element; the brackets
+   exist only in this CSS layer via ::before/::after. opacity: 0.7 reads
+   the brackets as punctuation framing the value, not competing with it. */
+.terminal-scope .status-badge::before {
+  content: "[";
+  opacity: 0.7;
+}
+
+.terminal-scope .status-badge::after {
+  content: "]";
+  opacity: 0.7;
+}
+
+/* Rule 3 — the four hues. rgba tints are the --color-terminal-tag-*
+   token hues at 12% alpha, which CSS cannot derive from a hex custom
+   property without a channel-split token -- hardcoded with a comment
+   naming the token each corresponds to, following this file's existing
+   precedent at .dashboard-stat-pill--up (line ~1574), which hardcodes
+   rgba(52, 199, 89, 0.18) alongside var(--color-success). */
+.terminal-scope .status-badge--success {
+  /* rgba(48, 209, 88, 0.12) = --color-terminal-tag-success at 12% alpha */
+  color: var(--color-terminal-tag-success);
+  background: rgba(48, 209, 88, 0.12);
+}
+
+.terminal-scope .status-badge--warning {
+  /* rgba(255, 159, 10, 0.12) = --color-terminal-tag-warning at 12% alpha */
+  color: var(--color-terminal-tag-warning);
+  background: rgba(255, 159, 10, 0.12);
+}
+
+.terminal-scope .status-badge--neutral {
+  /* rgba(255, 255, 255, 0.08) = --color-terminal-tag-neutral at 12% alpha
+     (the token itself is already a translucent white, so this reuses the
+     same white channel rather than a separate hex). */
+  color: var(--color-terminal-tag-neutral);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.terminal-scope .status-badge--destructive {
+  /* rgba(255, 69, 58, 0.12) = --color-terminal-tag-destructive at 12% alpha */
+  color: var(--color-terminal-tag-destructive);
+  background: rgba(255, 69, 58, 0.12);
+}
+
+/* Rule 4 — mono family. .status-badge is already in Plan 06-01 Rule 2's
+   mono Label-role selector list (line ~1720, `.terminal-scope :is(...
+   .status-badge ...)`), so no font-family declaration is needed here. */
