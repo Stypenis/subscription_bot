@@ -2093,3 +2093,53 @@ html:has(.terminal-scope:not(.hidden)) {
 /* Rule 4 — mono family. .status-badge is already in Plan 06-01 Rule 2's
    mono Label-role selector list (line ~1720, `.terminal-scope :is(...
    .status-badge ...)`), so no font-family declaration is needed here. */
+
+/* Rule 5 — Dashboard revenue pulse indicator (D-04). Mirrors the
+   @keyframes screen-enter three-part shape (keyframes, applying rule,
+   reduced-motion guard, line ~430). rgba(48, 209, 88, ...) is
+   --color-terminal-accent (#30D158) expressed in channels because CSS
+   cannot derive an alpha variant from a hex custom property -- same
+   precedent as .dashboard-stat-pill--up (line ~1574). */
+@keyframes pulse-dot-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 6px rgba(48, 209, 88, 0);
+  }
+}
+
+/* Unscoped deliberately: .pulse-dot exists in exactly one place in the
+   markup (dashboard-hero__label-row, sibling-first-child of
+   #dashboard-revenue-value, never a child -- app.js overwrites that
+   element's text content on every render), so an unscoped rule keeps the
+   component self-contained and greppable. flex: none stops the dot
+   collapsing when the label row is tight. Reuses the file's existing
+   ease-out convention rather than introducing a new curve. */
+.pulse-dot {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-terminal-accent);
+  animation: pulse-dot-glow 1.6s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-dot {
+    animation: none;
+  }
+}
+
+/* Rule 6 — focused-input accent border (D-04). .text-input, .about-textarea
+   and .price-input all declare border: none; outline: none, so the focus
+   affordance belongs on the containing panel. Specificity (0,3,0), above
+   Plan 06-02 Rule 1's panel rule at (0,2,0), so source order does not
+   matter. :has() is already load-bearing in this file. This completes the
+   reserved-accent list -- pulse dot, success tag hue (--color-terminal-
+   tag-success, a separate token), focused input -- no further element may
+   take this reserved accent token. */
+.terminal-scope .card-white:has(:is(.text-input, .about-textarea, .price-input):focus) {
+  border-color: var(--color-terminal-accent);
+}
