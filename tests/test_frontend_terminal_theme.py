@@ -234,6 +234,185 @@ def test_runtime_synced_tokens_are_not_repainted_dark():
     )
 
 
+def _strip_css_comments(css):
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def _css_selector_body_pairs(css):
+    """Approximate (selector, body) pairs for every leaf rule in styles.css.
+
+    Strips comments, then drops `@media (...) {` wrapper openings (this
+    file's only nesting -- the reduced-motion guards) so the inner rule's
+    selector/body still split cleanly on the next top-level `{`/`}` pair.
+    Not a general CSS parser -- sufficient for this file's flat, hand-authored
+    shape (mirrors this module's existing regex-over-source-text approach
+    rather than introducing a CSS parsing dependency).
+    """
+    text = _strip_css_comments(css)
+    text = re.sub(r"@media[^{]*\{", "", text)
+    pairs = []
+    for chunk in text.split("}"):
+        if "{" not in chunk:
+            continue
+        selector, body = chunk.split("{", 1)
+        pairs.append((selector.strip(), body))
+    return pairs
+
+
+# Terminal-chrome placement contract (06-02-PLAN.md) -- one occurrence per
+# in-scope screen/panel, disambiguated by id where a screen has more than
+# one .card-white.
+EXPECTED_CHROME_PATH_COUNTS = {
+    "~/settings/config.json": 7,
+    "~/offer/terms.md": 2,
+    "~/onboarding/channels.ts": 1,
+    "~/onboarding/about.md": 1,
+    "~/onboarding/pricing.json": 1,
+    "~/onboarding/compliance.env": 1,
+    "~/onboarding/deploy.log": 1,
+    "~/dashboard/revenue.ts": 1,
+    "~/dashboard/period.ts": 1,
+    "~/dashboard/subscribers.ts": 1,
+}
+
+
+def test_terminal_chrome_rows_match_the_placement_contract():
+    assert INDEX_HTML.count('class="terminal-chrome"') == 17
+    assert INDEX_HTML.count("terminal-chrome__path") == 17
+    assert len(re.findall(r"terminal-chrome__dot ", INDEX_HTML)) == 51
+
+    labels = re.findall(r'terminal-chrome__path">([^<]*)<', INDEX_HTML)
+    counts = {}
+    for label in labels:
+        counts[label] = counts.get(label, 0) + 1
+    assert counts == EXPECTED_CHROME_PATH_COUNTS, (
+        f"terminal-chrome__path label multiset changed -- expected "
+        f"{EXPECTED_CHROME_PATH_COUNTS}, found {counts}"
+    )
+
+    chrome_tags = re.findall(r'<div class="terminal-chrome"[^>]*>', INDEX_HTML)
+    assert len(chrome_tags) == 17
+    for tag in chrome_tags:
+        assert 'aria-hidden="true"' in tag, f"chrome row missing aria-hidden: {tag}"
+        for forbidden in ("role=", "tabindex=", "href=", "onclick="):
+            assert forbidden not in tag, f"chrome row carries {forbidden}: {tag}"
+
+
+def test_pulse_dot_is_dashboard_revenue_only():
+    assert INDEX_HTML.count("pulse-dot") == 1
+
+    dashboard_start = INDEX_HTML.index('<section id="dashboard-section"')
+    next_section = INDEX_HTML.index("<section", dashboard_start + 1)
+    dashboard_slice = INDEX_HTML[dashboard_start:next_section]
+    assert "pulse-dot" in dashboard_slice, (
+        "pulse-dot span is not inside dashboard-section"
+    )
+
+    for line in INDEX_HTML.splitlines():
+        if "pulse-dot" in line:
+            assert "dashboard-metric-joined" not in line
+            assert "dashboard-metric-left" not in line
+
+
+def test_pulse_animation_respects_reduced_motion():
+    assert "@keyframes pulse-dot-glow" in STYLES_CSS
+
+    media_blocks = re.findall(
+        r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\n\}",
+        STYLES_CSS,
+        re.S,
+    )
+    assert any(
+        ".pulse-dot" in block and "animation: none" in block
+        for block in media_blocks
+    ), "no prefers-reduced-motion block sets .pulse-dot { animation: none }"
+
+    assert STYLES_CSS.count("prefers-reduced-motion") == 2
+
+
+def test_status_badge_pill_preserved_outside_terminal_scope():
+    base_match = re.search(r"^\.status-badge \{([^}]*)\}", STYLES_CSS, re.M)
+    assert base_match, "base .status-badge rule not found"
+    base_body = base_match.group(1)
+    for expected in ("border-radius: 999px", "text-transform: uppercase", "padding: 4px 10px"):
+        assert expected in base_body, (
+            f"base .status-badge rule no longer declares {expected!r} -- "
+            f"the reskin must not touch the shared pill"
+        )
+
+    for variant in ("success", "warning", "neutral", "destructive"):
+        variant_match = re.search(
+            r"^\.status-badge--%s \{([^}]*)\}" % variant, STYLES_CSS, re.M
+        )
+        assert variant_match, f"base .status-badge--{variant} rule not found"
+        assert f"--color-badge-{variant}" in variant_match.group(1), (
+            f".status-badge--{variant} no longer references its "
+            f"--color-badge-{variant}-* token pair"
+        )
+
+    for pseudo in ("::before", "::after"):
+        for match in re.finditer(re.escape(f".status-badge{pseudo}"), STYLES_CSS):
+            preceding = STYLES_CSS[max(0, match.start() - len(".terminal-scope ")) : match.start()]
+            assert preceding == ".terminal-scope ", (
+                f"unscoped .status-badge{pseudo} rule found -- every bracket "
+                f"pseudo-element must be .terminal-scope prefixed"
+            )
+
+
+def test_reserved_accent_is_not_over_applied():
+    total = STYLES_CSS.count("var(--color-terminal-accent)")
+    assert total == 2, (
+        f"var(--color-terminal-accent) must occur exactly twice (pulse dot "
+        f"background, focused-input border) -- found {total}"
+    )
+
+    matched = 0
+    for selector, body in _css_selector_body_pairs(STYLES_CSS):
+        occurrences = body.count("var(--color-terminal-accent)")
+        if occurrences:
+            matched += occurrences
+            assert ".pulse-dot" in selector or ":focus" in selector, (
+                f"var(--color-terminal-accent) used outside .pulse-dot/:focus "
+                f"rules: selector={selector!r}"
+            )
+    assert matched == 2
+
+
+def test_shared_base_rules_untouched_by_the_reskin():
+    expectations = {
+        r"^\.card-white \{([^}]*)\}": "background: var(--color-card)",
+        r"^\.channel-list \{([^}]*)\}": "background: var(--color-card)",
+        r"^\.setup-checklist \{([^}]*)\}": "background: var(--color-card)",
+        r"^\.dashboard-sub-list \{([^}]*)\}": "box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06)",
+    }
+    for pattern, expected_declaration in expectations.items():
+        match = re.search(pattern, STYLES_CSS, re.M)
+        assert match, f"base rule matching {pattern!r} not found"
+        assert expected_declaration in match.group(1), (
+            f"base rule {pattern!r} no longer declares {expected_declaration!r} "
+            f"-- every dark repaint this phase adds must be an additive "
+            f"scoped override, never an edit to the shared base rule"
+        )
+
+
+def test_terminal_scope_selectors_never_leak_to_out_of_scope_sections():
+    for selector, body in _css_selector_body_pairs(STYLES_CSS):
+        for section_id in OUT_OF_SCOPE_SECTION_IDS:
+            id_selector = f"#{section_id}"
+            if id_selector in selector:
+                assert "terminal-scope" not in selector, (
+                    f"selector combines terminal-scope with out-of-scope "
+                    f"section id: {selector!r}"
+                )
+                assert (
+                    "var(--color-terminal-panel)" not in body
+                    and "var(--color-terminal-bg)" not in body
+                ), (
+                    f"out-of-scope section id {section_id!r} styled with a "
+                    f"terminal background in selector {selector!r}"
+                )
+
+
 def test_no_decorative_file_path_label_matches_a_real_repo_path():
     labels = re.findall(r"~/[A-Za-z0-9_./-]+", INDEX_HTML)
     offenders = []
