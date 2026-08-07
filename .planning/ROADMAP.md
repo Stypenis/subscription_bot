@@ -245,3 +245,26 @@ Plans:
 - [x] 05-04-PLAN.md — Sweep migration (per-blogger bot resolution)
 - [x] 05-05-PLAN.md — handlers call-site fixes (D-11 tricky sites)
 - [ ] 05-06-PLAN.md — Frontend (Settings row + 4-screen flow)
+
+### Phase 6: Визуальный редизайн Mini App
+
+**Goal:** The Mini App's four in-scope screen groups (onboarding, Settings, Dashboard, subscriber offer) render in a dark terminal/code-editor visual language — grid background, monospaced data and labels, flat editor-window panels with chrome rows, a pulsing live indicator on revenue, and CLI-style status tags — with the shared header restyled on every screen and zero change to `frontend/app.js`'s DOM contract.
+**Requirements**: D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08 (decision IDs from `06-CONTEXT.md` — this phase has no REQUIREMENTS.md IDs, it delivers no functional requirement)
+**Depends on:** Phase 5
+**Plans:** 3 plans
+
+Plans:
+
+**Wave 1**
+
+- [ ] 06-01-PLAN.md — DOM-contract regression harness, terminal design tokens + JetBrains Mono, `terminal-scope` marker on 19 sections, dark grid canvas and mono/Inter typography split (D-01, D-02, D-07, D-08)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 06-02-PLAN.md — Header bar restyle on every screen, flat dark editor-window panels, and 17 chrome rows with file-path labels (D-03, D-06, D-07)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 06-03-PLAN.md — Bracketed CLI status tags, Dashboard revenue pulse indicator, focused-input accent, regression assertions and build-id bump (D-04, D-05)
+
+**UI hint**: yes
