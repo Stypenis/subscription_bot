@@ -176,7 +176,16 @@ body {
   background: rgba(0, 0, 0, 0.04);
 }
 
-/* Header bar — persistent structural component, every screen (01-UI-SPEC.md) */
+/* Header bar — persistent structural component, every screen (01-UI-SPEC.md).
+   Phase 6 (D-06): intentionally dark on ALL 25 screens, including the six
+   out-of-scope screens (payment-section, status-section, cabinet-section,
+   cabinet-empty-section, subscription-section, support-section) whose
+   bodies stay light per 06-UI-SPEC.md's scope. A dark header sitting above
+   a still-light body on those six is a confirmed, accepted transitional
+   look, not a bug -- a conditional/two-variant header treatment (dark only
+   on in-scope screens) was explicitly considered and rejected in favour of
+   one consistent header everywhere. Do not "fix" this by branching the
+   header's styling on terminal-scope. */
 .miniapp-bar {
   display: flex;
   align-items: center;
@@ -184,8 +193,8 @@ body {
   position: relative;
   height: 44px;
   padding: 0 var(--space-md);
-  background: var(--color-card);
-  border-bottom: 0.5px solid var(--color-hairline);
+  background: var(--color-terminal-panel);
+  border-bottom: 0.5px solid var(--color-terminal-border);
 }
 
 .miniapp-bar__back {
@@ -199,7 +208,7 @@ body {
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--color-accent);
+  color: var(--color-terminal-chevron);
   font-size: 20px;
 }
 
@@ -213,12 +222,13 @@ body {
 .miniapp-bar__title {
   font-size: var(--font-body-size);
   font-weight: 600;
+  color: var(--color-terminal-text);
 }
 
 .miniapp-bar__subtitle {
   font-size: var(--font-label-size);
   font-weight: 400;
-  color: var(--color-text-secondary);
+  color: var(--color-terminal-text-secondary);
 }
 
 .miniapp-bar__icon {
@@ -230,7 +240,7 @@ body {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  color: var(--color-text-secondary);
+  color: var(--color-terminal-text-secondary);
 }
 
 /* Screen content */
