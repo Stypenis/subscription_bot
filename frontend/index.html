@@ -57,7 +57,7 @@
 
   <main class="screen">
     <!-- Non-empty state: list of bot's already-admin channels + "add another" row -->
-    <section id="channel-list-section" class="hidden">
+    <section id="channel-list-section" class="hidden terminal-scope">
       <div class="screen__label">Ваши каналы</div>
       <ul class="channel-list" id="channel-list" role="list"></ul>
       <button class="add-admin-row" id="add-admin-row" type="button">
@@ -69,7 +69,7 @@
     </section>
 
     <!-- Empty state (D-05): no empty list, just add-admin instructions -->
-    <section id="empty-state-section" class="empty-state hidden">
+    <section id="empty-state-section" class="empty-state hidden terminal-scope">
       <div class="empty-state__icon empty-state__icon--rich" aria-hidden="true">&#128225;</div>
       <h1 class="empty-state__heading">Каналов пока нет</h1>
       <p class="empty-state__body">
@@ -83,7 +83,7 @@
     </section>
 
     <!-- Screen 2 — About text (ONBD-02) -->
-    <section id="about-section" class="hidden">
+    <section id="about-section" class="hidden terminal-scope">
       <div class="screen__label">О себе</div>
       <div class="card-white">
         <textarea
@@ -99,7 +99,7 @@
     </section>
 
     <!-- Screen 3 — Price + live preview (ONBD-03, ONBD-05) -->
-    <section id="price-section" class="hidden">
+    <section id="price-section" class="hidden terminal-scope">
       <div class="screen__label">Цена подписки</div>
       <div class="card-white price-field">
         <input id="price-input" class="price-input" type="number" min="1" step="1" value="500" inputmode="numeric" />
@@ -119,7 +119,7 @@
     <!-- Screen 3.5 — Payment link + compliance self-attestation (COMP-01, D-06/D-09) -->
     <!-- Always shown, no skip action; every field below is optional and never
          disables the "Опубликовать" CTA (D-02/D-03/D-09). -->
-    <section id="compliance-section" class="hidden">
+    <section id="compliance-section" class="hidden terminal-scope">
       <div class="screen__label">Приём оплат</div>
 
       <div class="card-white">
@@ -168,7 +168,7 @@
     </section>
 
     <!-- Screen 4 — Published confirmation (ONBD-04) -->
-    <section id="published-section" class="hidden">
+    <section id="published-section" class="hidden terminal-scope">
       <div class="success-hero success-hero--publish">
         <div class="success-hero__emoji" aria-hidden="true">&#127881;</div>
         <div class="success-hero__heading">Страница опубликована</div>
@@ -182,7 +182,7 @@
 
     <!-- Screen 5 — Settings / cabinet (PRICE-01). Reuses the prototype's
          "Категория 1.5" settings list (Цена, О себе, Ссылка на страницу). -->
-    <section id="settings-section" class="hidden">
+    <section id="settings-section" class="hidden terminal-scope">
       <section id="setup-checklist" class="setup-checklist hidden" aria-label="Настройка профиля">
         <div class="setup-checklist__head">
           <span class="setup-checklist__title">Настройте профиль</span>
@@ -288,7 +288,7 @@
     </section>
 
     <!-- Screen 5a — Price edit sub-screen (PRICE-01, PRICE-02) -->
-    <section id="price-edit-section" class="hidden">
+    <section id="price-edit-section" class="hidden terminal-scope">
       <div class="screen__label">Цена подписки</div>
       <div class="card-white price-field">
         <input id="settings-price-input" class="price-input" type="number" min="1" step="1" inputmode="numeric" />
@@ -304,7 +304,7 @@
          endpoint the onboarding about screen uses (about-only save never
          overwrites price, see save_onboarding_details). Same 300-char
          paste-safe limit as Screen 2 (attachAboutLimit, app.js). -->
-    <section id="about-edit-section" class="hidden">
+    <section id="about-edit-section" class="hidden terminal-scope">
       <div class="screen__label">О себе</div>
       <div class="card-white">
         <textarea
@@ -321,7 +321,7 @@
 
     <!-- Screen reached from the settings compliance banner — same field
          shape as Screen 3.5, saved independently via PATCH /compliance. -->
-    <section id="settings-compliance-section" class="hidden">
+    <section id="settings-compliance-section" class="hidden terminal-scope">
       <div class="screen__label">Приём оплат</div>
 
       <div class="card-white">
@@ -373,7 +373,7 @@
     <!-- Screen reached from the "Фон страницы" row on Settings (quick task
          260722-6z0) — uploads/replaces/removes the blogger's custom offer-page
          background image (bytea in Postgres, mirrors channel_photo storage). -->
-    <section id="background-edit-section" class="hidden">
+    <section id="background-edit-section" class="hidden terminal-scope">
       <div class="screen__label">Фон страницы</div>
       <div class="card-white">
         <img id="settings-background-preview" class="invisible" alt="" style="width:100%;border-radius:10px;display:block;margin-bottom:var(--space-sm);max-height:200px;object-fit:cover;" />
@@ -390,7 +390,7 @@
          into a Mini App field (T-05-06-01) — it is always sent as a plain
          chat message (D-04); this CTA only arms the awaiting-token flag
          (POST /api/blogger/bot-setup/arm) and advances to Screen B. -->
-    <section id="bot-setup-instructions-section" class="hidden">
+    <section id="bot-setup-instructions-section" class="hidden terminal-scope">
       <div class="screen__label">Свой бот</div>
       <div class="card-white">
         <p class="offer-body">Чтобы подписчики видели бота с вашим именем и аватаркой, создайте своего бота через @BotFather. Платформа настроит его автоматически — дальше всё работает как раньше.</p>
@@ -410,7 +410,7 @@
     <!-- Screen B — waiting for the token to arrive as a chat message. No
          primary CTA (passive); polls GET /api/blogger/bot-setup-status and
          auto-advances to Screen C once status becomes "active". -->
-    <section id="bot-setup-waiting-section" class="hidden">
+    <section id="bot-setup-waiting-section" class="hidden terminal-scope">
       <div class="success-hero__heading">Ждём токен</div>
       <p class="offer-body">Откройте чат с этим ботом и отправьте туда токен из BotFather. Мы продолжим автоматически, как только получим его.</p>
       <button class="secondary-link" id="bot-setup-open-bot-chat" type="button">Открыть чат с ботом</button>
@@ -431,7 +431,7 @@
          show; #bot-setup-admin-generic-copy names only the bot instead.
          Screen C reached from Settings for an already-linked channel keeps
          the channel-specific variant verbatim. -->
-    <section id="bot-setup-admin-section" class="hidden">
+    <section id="bot-setup-admin-section" class="hidden terminal-scope">
       <div class="success-hero__heading">Добавьте бота администратором</div>
       <p class="offer-body" id="bot-setup-admin-channel-copy">Добавьте <span id="bot-setup-admin-username">@—</span> администратором канала «<span id="bot-setup-admin-channel-name">—</span>», чтобы подписчики могли получать доступ.</p>
       <p class="offer-body hidden" id="bot-setup-admin-generic-copy">Добавьте <span id="bot-setup-admin-generic-username">@—</span> администратором вашего закрытого канала — приложение продолжит автоматически, как только это произойдёт.</p>
@@ -450,7 +450,7 @@
     <!-- Screen D — confirmation. Reuses the success-hero pattern verbatim
          (Phase 1 Step 4 / Phase 2 Screen 4 precedent). "Готово" returns to
          Settings, whose row now shows the bot's @username. -->
-    <section id="bot-setup-done-section" class="hidden">
+    <section id="bot-setup-done-section" class="hidden terminal-scope">
       <div class="success-hero">
         <div class="success-hero__check" aria-hidden="true">&#10003;</div>
         <div class="success-hero__heading">Бот подключён</div>
@@ -461,7 +461,7 @@
 
     <!-- Subscriber Screen 1 — Offer (OFFER-01, OFFER-02). Server-driven:
          shown only when GET /api/subscriber/state returns screen=offer. -->
-    <section id="offer-section" class="hidden">
+    <section id="offer-section" class="hidden terminal-scope">
       <div class="preview-banner hidden" id="offer-preview-banner">
         &#128065; Вы видите эту страницу так же, как её видит подписчик. Кнопка «Принимаю» здесь не работает.
       </div>
@@ -492,7 +492,7 @@
     </section>
 
     <!-- Subscriber Screen 1a — Offer full text (read-only, back returns to Screen 1) -->
-    <section id="offer-fulltext-section" class="hidden">
+    <section id="offer-fulltext-section" class="hidden terminal-scope">
       <div class="card-white">
         <p class="offer-body"><strong>1. Термины</strong><br>«Автор» — блогер, ведущий закрытый Telegram-канал и предлагающий платную подписку на него; действует как самозанятый (плательщик налога на профессиональный доход) от своего имени.<br>«Подписчик» — пользователь, принимающий условия настоящей оферты и оплачивающий подписку.<br>«Бот» — Telegram-бот, технический посредник: принимает данные о подписке, проверяет чеки об оплате и управляет доступом к каналу по поручению Автора. Бот не является стороной договора и не принимает платежи на свои счета.</p>
         <p class="offer-body"><strong>2. Предмет оферты</strong><br>Автор предоставляет Подписчику доступ к закрытому Telegram-каналу на срок один месяц с даты подтверждения оплаты. Условия доступа (цена, описание) устанавливает Автор самостоятельно и отображает их в Боте.</p>
@@ -616,7 +616,7 @@
          aboutEdit). Month switcher (default) and custom-range mode are
          mutually exclusive, toggled by the "Свой период"/"По месяцам" text
          links (04-UI-SPEC.md Screen A). -->
-    <section id="dashboard-section" class="hidden">
+    <section id="dashboard-section" class="hidden terminal-scope">
       <!-- Unified hero card (quick-260720-dsh) -- merges the old separate
            greeting hero + Пришли/Ушли metric-cards + dark revenue card into
            ONE dominant card: revenue is the headline figure directly under
@@ -699,7 +699,7 @@
          to "settings"). Reuses the Dashboard's own .dashboard-sub-list/
          .dashboard-sub-row/.dashboard-avatar/.dashboard-section-empty shell
          conventions verbatim -- no new list styling. -->
-    <section id="subscribers-section" class="hidden">
+    <section id="subscribers-section" class="hidden terminal-scope">
       <div class="screen__label">Подписчики</div>
       <ul class="dashboard-sub-list hidden" id="subscribers-list" role="list"></ul>
       <p class="dashboard-section-empty" id="subscribers-empty">Пока нет активных подписчиков.</p>

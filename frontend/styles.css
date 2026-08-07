@@ -1,5 +1,6 @@
 /* Design tokens — 01-UI-SPEC.md (Design System, Spacing Scale, Typography, Color) */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap');
 
 :root {
   /* Color — base UI-chrome values (bg, card, accent, text, text-secondary)
@@ -69,6 +70,32 @@
      distinct from --color-tile-payment-bg's darker cyan at a glance. */
   --color-tile-bot-bg: #5AC8FA;
 
+  /* Phase 6 (06-UI-SPEC.md Color) -- dark terminal/code-editor reskin
+     tokens for the 19 in-scope screens (see frontend/index.html's
+     terminal-scope marker class). Fixed and theme-independent, same
+     rationale as the badge/dashboard/tile groups above -- these are
+     ADDITIONS alongside, and must never replace, the five variables
+     applyTelegramTheme() rewrites live from tg.themeParams (--color-bg,
+     --color-card, --color-accent, --color-text, --color-text-secondary,
+     see the warning comment at the top of this block). */
+  --color-terminal-bg: #0C0C1D;
+  --color-terminal-panel: #1A1A3E;
+  --color-terminal-grid: rgba(255, 255, 255, 0.04);
+  --color-terminal-border: rgba(255, 255, 255, 0.08);
+  --color-terminal-text: var(--color-on-dark);
+  --color-terminal-text-secondary: var(--color-on-dark-secondary);
+  --color-terminal-accent: #30D158;
+  /* Dedicated fixed token for the .miniapp-bar back chevron -- it may take
+     neither the reserved green accent above (06-01-PLAN.md "Planner
+     resolution of an internal UI-SPEC contradiction") nor the runtime-
+     synced --color-accent, which applyTelegramTheme() can rewrite to
+     something arbitrarily dark on the fixed #1A1A3E header. */
+  --color-terminal-chevron: #0A84FF;
+  --color-terminal-tag-success: #30D158;
+  --color-terminal-tag-warning: #FF9F0A;
+  --color-terminal-tag-neutral: rgba(255, 255, 255, 0.5);
+  --color-terminal-tag-destructive: #FF453A;
+
   /* Spacing scale (8-point) */
   --space-xs: 4px;
   --space-sm: 8px;
@@ -80,6 +107,7 @@
 
   /* Typography */
   --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
   --font-body-size: 16px;
   --font-label-size: 13px;
   --font-heading-size: 20px;
@@ -100,6 +128,17 @@ html, body {
   font-weight: 400;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Phase 6 -- canvas ownership. The root element's background propagates to
+   the viewport, so the terminal background (Task 3) must be set on `html`
+   to cover the full viewport even when a screen is shorter than it. If
+   `body` painted its own copy of --color-bg on top, it would mask that.
+   Today this is a visual no-op (html and body carry the identical value
+   above); it becomes load-bearing once html:has(.terminal-scope:not(.hidden))
+   is added in Task 3. */
+body {
+  background: transparent;
 }
 
 /* Press feedback (design polish quick win #1) — dim-on-press for card/
