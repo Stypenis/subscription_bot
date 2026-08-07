@@ -59,6 +59,14 @@
     <!-- Non-empty state: list of bot's already-admin channels + "add another" row -->
     <section id="channel-list-section" class="hidden terminal-scope">
       <div class="screen__label">Ваши каналы</div>
+      <!-- Phase 6 Plan 02: decorative editor-window chrome row (06-UI-SPEC.md).
+           aria-hidden because the dots are not buttons and the path is flavour
+           text, not navigation -- it corresponds to no real file in this repo.
+           Always a sibling of its panel, never a child: app.js clears several
+           of these panels with innerHTML = "" (#channel-list, #subscribers-list,
+           the dashboard sub-lists), which would silently erase a nested chrome
+           row on first render. -->
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/onboarding/channels.ts</span></div>
       <ul class="channel-list" id="channel-list" role="list"></ul>
       <button class="add-admin-row" id="add-admin-row" type="button">
         <span class="add-admin-row__icon" aria-hidden="true">+</span>
@@ -85,6 +93,7 @@
     <!-- Screen 2 — About text (ONBD-02) -->
     <section id="about-section" class="hidden terminal-scope">
       <div class="screen__label">О себе</div>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/onboarding/about.md</span></div>
       <div class="card-white">
         <textarea
           id="about-input"
@@ -101,6 +110,7 @@
     <!-- Screen 3 — Price + live preview (ONBD-03, ONBD-05) -->
     <section id="price-section" class="hidden terminal-scope">
       <div class="screen__label">Цена подписки</div>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/onboarding/pricing.json</span></div>
       <div class="card-white price-field">
         <input id="price-input" class="price-input" type="number" min="1" step="1" value="500" inputmode="numeric" />
         <span class="price-input__suffix">₽ / мес</span>
@@ -122,6 +132,7 @@
     <section id="compliance-section" class="hidden terminal-scope">
       <div class="screen__label">Приём оплат</div>
 
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/onboarding/compliance.env</span></div>
       <div class="card-white">
         <label class="field-label" for="inn-input">ИНН</label>
         <input
@@ -173,6 +184,7 @@
         <div class="success-hero__emoji" aria-hidden="true">&#127881;</div>
         <div class="success-hero__heading">Страница опубликована</div>
       </div>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/onboarding/deploy.log</span></div>
       <div class="card-white link-row">
         <span class="link-row__value" id="published-link"></span>
       </div>
@@ -229,6 +241,7 @@
       </div>
 
       <div class="screen__label">Подписка</div>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/settings/config.json</span></div>
       <ul class="channel-list" id="settings-list" role="list">
         <li class="list-row" id="settings-price-row">
           <span class="list-row__icon list-row__icon--price" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6" fill="var(--color-tile-price-bg)"/></svg></span>
@@ -290,6 +303,7 @@
     <!-- Screen 5a — Price edit sub-screen (PRICE-01, PRICE-02) -->
     <section id="price-edit-section" class="hidden terminal-scope">
       <div class="screen__label">Цена подписки</div>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/settings/config.json</span></div>
       <div class="card-white price-field">
         <input id="settings-price-input" class="price-input" type="number" min="1" step="1" inputmode="numeric" />
         <span class="price-input__suffix">₽ / мес</span>
@@ -306,6 +320,7 @@
          paste-safe limit as Screen 2 (attachAboutLimit, app.js). -->
     <section id="about-edit-section" class="hidden terminal-scope">
       <div class="screen__label">О себе</div>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/settings/config.json</span></div>
       <div class="card-white">
         <textarea
           id="settings-about-input"
@@ -324,6 +339,7 @@
     <section id="settings-compliance-section" class="hidden terminal-scope">
       <div class="screen__label">Приём оплат</div>
 
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/settings/config.json</span></div>
       <div class="card-white">
         <label class="field-label" for="settings-inn-input">ИНН</label>
         <input
@@ -375,6 +391,7 @@
          background image (bytea in Postgres, mirrors channel_photo storage). -->
     <section id="background-edit-section" class="hidden terminal-scope">
       <div class="screen__label">Фон страницы</div>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/settings/config.json</span></div>
       <div class="card-white">
         <img id="settings-background-preview" class="invisible" alt="" style="width:100%;border-radius:10px;display:block;margin-bottom:var(--space-sm);max-height:200px;object-fit:cover;" />
         <p class="offer-body">Загрузите фото — оно станет фоном вашей публичной страницы подписки. JPG, PNG или WebP, до 5 МБ.</p>
@@ -392,6 +409,7 @@
          (POST /api/blogger/bot-setup/arm) and advances to Screen B. -->
     <section id="bot-setup-instructions-section" class="hidden terminal-scope">
       <div class="screen__label">Свой бот</div>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/settings/config.json</span></div>
       <div class="card-white">
         <p class="offer-body">Чтобы подписчики видели бота с вашим именем и аватаркой, создайте своего бота через @BotFather. Платформа настроит его автоматически — дальше всё работает как раньше.</p>
       </div>
@@ -435,6 +453,7 @@
       <div class="success-hero__heading">Добавьте бота администратором</div>
       <p class="offer-body" id="bot-setup-admin-channel-copy">Добавьте <span id="bot-setup-admin-username">@—</span> администратором канала «<span id="bot-setup-admin-channel-name">—</span>», чтобы подписчики могли получать доступ.</p>
       <p class="offer-body hidden" id="bot-setup-admin-generic-copy">Добавьте <span id="bot-setup-admin-generic-username">@—</span> администратором вашего закрытого канала — приложение продолжит автоматически, как только это произойдёт.</p>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/settings/config.json</span></div>
       <ul class="channel-list" id="bot-setup-admin-channel-list">
         <li class="list-row">
           <img id="bot-setup-admin-channel-photo" class="preview-card__photo invisible" alt="" />
@@ -479,6 +498,7 @@
       </div>
       <div id="offer-oferta-block">
         <div class="screen__label"><span class="label-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg></span>Оферта</div>
+        <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/offer/terms.md</span></div>
         <div class="card-white">
           <p class="offer-body">Оформляя подписку, вы соглашаетесь с условиями доступа к закрытому каналу блогера, порядком оплаты и продления. Оплата производится напрямую по ссылке блогера; доступ к каналу открывается автоматически после проверки чека.</p>
           <a class="offer-fulltext-link" id="offer-fulltext-link" href="#">Открыть полный текст →</a>
@@ -493,6 +513,7 @@
 
     <!-- Subscriber Screen 1a — Offer full text (read-only, back returns to Screen 1) -->
     <section id="offer-fulltext-section" class="hidden terminal-scope">
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/offer/terms.md</span></div>
       <div class="card-white">
         <p class="offer-body"><strong>1. Термины</strong><br>«Автор» — блогер, ведущий закрытый Telegram-канал и предлагающий платную подписку на него; действует как самозанятый (плательщик налога на профессиональный доход) от своего имени.<br>«Подписчик» — пользователь, принимающий условия настоящей оферты и оплачивающий подписку.<br>«Бот» — Telegram-бот, технический посредник: принимает данные о подписке, проверяет чеки об оплате и управляет доступом к каналу по поручению Автора. Бот не является стороной договора и не принимает платежи на свои счета.</p>
         <p class="offer-body"><strong>2. Предмет оферты</strong><br>Автор предоставляет Подписчику доступ к закрытому Telegram-каналу на срок один месяц с даты подтверждения оплаты. Условия доступа (цена, описание) устанавливает Автор самостоятельно и отображает их в Боте.</p>
@@ -626,6 +647,7 @@
            there is no month-over-month baseline in the API response, so the
            up/down arrow + label are semantic gain-vs-loss indicators, NOT a
            computed numeric delta. -->
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/dashboard/revenue.ts</span></div>
       <div class="dashboard-hero">
         <div class="dashboard-hero__greet">Привет 👋</div>
         <div class="dashboard-hero__label-row">
@@ -653,6 +675,7 @@
         </div>
       </div>
 
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/dashboard/period.ts</span></div>
       <div class="card-white month-switcher-row" id="dashboard-month-row">
         <button class="month-switcher__nav" id="dashboard-month-prev" type="button" aria-label="Предыдущий месяц">&#8249;</button>
         <span class="month-switcher__label" id="dashboard-month-label">—</span>
@@ -701,6 +724,7 @@
          conventions verbatim -- no new list styling. -->
     <section id="subscribers-section" class="hidden terminal-scope">
       <div class="screen__label">Подписчики</div>
+      <div class="terminal-chrome" aria-hidden="true"><span class="terminal-chrome__dots"><span class="terminal-chrome__dot terminal-chrome__dot--red"></span><span class="terminal-chrome__dot terminal-chrome__dot--amber"></span><span class="terminal-chrome__dot terminal-chrome__dot--green"></span></span><span class="terminal-chrome__path">~/dashboard/subscribers.ts</span></div>
       <ul class="dashboard-sub-list hidden" id="subscribers-list" role="list"></ul>
       <p class="dashboard-section-empty" id="subscribers-empty">Пока нет активных подписчиков.</p>
     </section>
