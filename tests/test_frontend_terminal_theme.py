@@ -99,8 +99,12 @@ RUNTIME_SYNCED_TOKENS = {
 
 def test_every_app_js_element_id_exists_in_index_html():
     app_js_ids = set(re.findall(r'getElementById\(\s*"([^"]+)"\s*\)', APP_JS))
-    assert len(app_js_ids) == 165, (
-        f"expected exactly 165 distinct getElementById ids in app.js -- a "
+    # 166, not the phase's original 165: the post-launch loading-cursor fix added
+    # one new getElementById("app-loading") call site (hideAllSections()). This is
+    # a deliberate, tracked addition -- update this guard deliberately, not
+    # incidentally, if the count changes again.
+    assert len(app_js_ids) == 166, (
+        f"expected exactly 166 distinct getElementById ids in app.js -- a "
         f"changed count means a call site was added or removed; update this "
         f"guard deliberately, not incidentally, found {len(app_js_ids)}"
     )
@@ -110,6 +114,30 @@ def test_every_app_js_element_id_exists_in_index_html():
     assert not missing, (
         f"app.js references getElementById ids missing from index.html "
         f"(a reskin edit severed a DOM reference): {missing}"
+    )
+
+
+def test_app_loading_cursor_visible_by_default_and_hidden_by_hideallsections():
+    # The loading cursor must NOT start .hidden -- it exists precisely to be
+    # visible during the gap before initApp() picks a real screen.
+    match = re.search(r'<div id="app-loading"([^>]*)>', INDEX_HTML)
+    assert match, "expected a <div id=\"app-loading\"> in index.html"
+    opening_tag_attrs = match.group(1)
+    assert "terminal-scope" in opening_tag_attrs, (
+        "app-loading must carry the terminal-scope class so the dark canvas "
+        "paints from the first frame, before initApp() resolves"
+    )
+    assert "hidden" not in re.findall(r'class="([^"]*)"', opening_tag_attrs + ">")[0].split(), (
+        "app-loading must not start .hidden -- it is the pre-content loading state"
+    )
+
+    # hideAllSections() must hide it, exactly like every real section, so it never
+    # lingers behind (or reappears over) a real screen.
+    hide_fn_match = re.search(r"function hideAllSections\(\) \{([\s\S]*?)\n  \}", APP_JS)
+    assert hide_fn_match, "expected a hideAllSections() function in app.js"
+    assert re.search(r'appLoadingEl\.classList\.add\(\s*"hidden"\s*\)', hide_fn_match.group(1)), (
+        "hideAllSections() must hide #app-loading (via appLoadingEl) alongside "
+        "every real section"
     )
 
 
@@ -327,7 +355,10 @@ def test_pulse_animation_respects_reduced_motion():
         for block in media_blocks
     ), "no prefers-reduced-motion block sets .pulse-dot { animation: none }"
 
-    assert STYLES_CSS.count("prefers-reduced-motion") == 2
+    # 3, not the phase's original 2 (pre-existing screen-enter guard + pulse-dot):
+    # the post-launch loading-cursor fix added a third prefers-reduced-motion
+    # block for .app-loading__cursor's blink animation.
+    assert STYLES_CSS.count("prefers-reduced-motion") == 3
 
 
 def test_status_badge_pill_preserved_outside_terminal_scope():

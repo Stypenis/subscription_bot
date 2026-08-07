@@ -65,6 +65,21 @@
   </header>
 
   <main class="screen">
+    <!-- Quick fix after 06-mini-app went live: initApp() always needs at least one
+         API round trip before it knows which real screen to show (every <section>
+         below starts "hidden" for exactly that reason -- see the comment above the
+         header). Before this fix that gap painted nothing at all, and with the dark
+         terminal canvas now the default look, "nothing" read as a stalled/broken app
+         instead of "loading". This div is NOT terminal-scope-marked as a <section>
+         (so it is invisible to the 19-section In-Scope Screen Contract and its
+         tests) but DOES carry the terminal-scope CLASS so html:has(.terminal-scope
+         :not(.hidden)) paints the dark canvas from the very first frame -- no
+         light-then-dark flash. app.js's hideAllSections() (the single choke point
+         every showScreen() call runs through) hides it as soon as a real screen is
+         chosen; it is not re-shown after that. -->
+    <div id="app-loading" class="terminal-scope" aria-hidden="true">
+      <span class="app-loading__cursor">_</span>
+    </div>
     <!-- Non-empty state: list of bot's already-admin channels + "add another" row -->
     <section id="channel-list-section" class="hidden terminal-scope">
       <div class="screen__label">Ваши каналы</div>

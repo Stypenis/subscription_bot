@@ -100,6 +100,10 @@
   var headerTitle = document.getElementById("header-title");
   var headerSubtitle = document.getElementById("header-subtitle");
   var backButton = document.getElementById("back-button");
+  // Quick fix after 06-mini-app went live: visible-by-default loading cursor
+  // shown before initApp()'s API round trip resolves. hideAllSections() below
+  // hides it the instant a real screen is chosen and it is never re-shown.
+  var appLoadingEl = document.getElementById("app-loading");
 
   var listSection = document.getElementById("channel-list-section");
   var listEl = document.getElementById("channel-list");
@@ -470,6 +474,7 @@
   };
 
   function hideAllSections() {
+    appLoadingEl.classList.add("hidden");
     listSection.classList.add("hidden");
     emptySection.classList.add("hidden");
     aboutSection.classList.add("hidden");

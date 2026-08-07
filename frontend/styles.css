@@ -2166,3 +2166,44 @@ html:has(.terminal-scope:not(.hidden)) {
 .terminal-scope .card-white:has(:is(.text-input, .about-textarea, .price-input):focus) {
   border-color: var(--color-terminal-accent);
 }
+
+/* App-loading indicator (quick fix after 06-mini-app went live). Shown from the very
+   first frame (not .hidden in the raw markup) so initApp()'s unavoidable API round
+   trip has a visible "something is happening" cue instead of the app jumping from
+   nothing straight to a fully-formed screen. A blinking terminal cursor, not a
+   spinner or "Загрузка..." text, matching this phase's own editor-window metaphor.
+   Hidden by app.js's hideAllSections() (the single choke point every showScreen()
+   call runs through) the instant a real screen is chosen, and never re-shown --
+   .hidden's display:none !important (line ~396) wins with no extra rule needed here.
+   #app-loading itself carries the terminal-scope CLASS (not a <section>, so invisible
+   to the 19-section In-Scope Screen Contract and its test) purely so
+   html:has(.terminal-scope:not(.hidden)) paints the dark canvas from frame one --
+   see index.html for the full rationale. */
+#app-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50vh;
+}
+
+.app-loading__cursor {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-display-size);
+  color: var(--color-terminal-text-secondary);
+  animation: app-loading-blink 1s step-end infinite;
+}
+
+@keyframes app-loading-blink {
+  0%, 50% {
+    opacity: 1;
+  }
+  50.01%, 100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-loading__cursor {
+    animation: none;
+  }
+}
