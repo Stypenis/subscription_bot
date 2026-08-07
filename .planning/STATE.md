@@ -6,14 +6,14 @@ current_phase: 06
 current_phase_name: mini-app
 status: executing
 stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-08-07T05:16:29.824Z"
+last_updated: "2026-08-07T05:25:29.918Z"
 last_activity: 2026-08-07
 last_activity_desc: Phase 06 execution started
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 31
-  completed_plans: 29
+  completed_plans: 30
   percent: 83
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 ## Current Position
 
 Phase: 06 (mini-app) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-08-07 — Phase 06 execution started
 
@@ -135,6 +135,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P08 | 20min | 2 tasks | 4 files |
 | Phase 05 P09 | 20min | 1 tasks | 2 files |
 | Phase 06 P01 | 25min | 3 tasks | 3 files |
+| Phase 06 P02 | 20min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -174,6 +175,7 @@ Recent decisions affecting current work:
 - [Phase 05-09]: get_invite_link now resolves the blogger's own bot via blogger_bot_service.get_blogger_bot before minting (D-02/D-10), closing the fourth and final platform-bot-hardcoding gap found by 05-08's investigation; unresolvable bot raises HTTPException 503 "Blogger bot unavailable" -- a single-request, no-fallthrough shape distinct from the sweep skip-and-continue (05-04) and status-poll bool-fallback (05-08) patterns, chosen because there is no "next blogger" to fall through to and no safe default to return
 - [Phase 06]: terminal-scope marker class chosen over a repeated 19-id :is() list for selector-level dark-reskin scoping (06-01)
 - [Phase 06]: Terminal chevron token (hex #0A84FF) added as a dedicated fixed color, since the header back chevron cannot use the reserved green accent or the runtime-synced accent token (06-01)
+- [Phase ?]: [Phase 06 P02]: .miniapp-bar* is the sole unconditional (non-terminal-scope-gated) edit in the phase -- required by D-06 to make the header dark on all 25 screens including the 6 out-of-scope ones
 
 ### Roadmap Evolution
 
@@ -296,7 +298,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-07T05:16:29.817Z
+Last session: 2026-08-07T05:24:41.619Z
 Stopped at: Completed 06-01-PLAN.md
 
 1. Try to reproduce again first — note exact trigger, check if still happening
