@@ -10,3 +10,6 @@ __pycache__/
 .env
 .env.local
 
+# graphify (regenerate via `graphify update .`)
+graphify-out/
+
