@@ -135,8 +135,8 @@ html, body {
    to cover the full viewport even when a screen is shorter than it. If
    `body` painted its own copy of --color-bg on top, it would mask that.
    Today this is a visual no-op (html and body carry the identical value
-   above); it becomes load-bearing once html:has(.terminal-scope:not(.hidden))
-   is added in Task 3. */
+   above); it becomes load-bearing once the html-level dark-canvas :has()
+   switch is added in Task 3. */
 body {
   background: transparent;
 }
@@ -1677,3 +1677,169 @@ body {
   min-width: 100px;
   text-align: center;
 }
+
+/* ============================================================
+   Phase 6 — Dark terminal/code-editor reskin (06-UI-SPEC.md)
+   Scoped entirely by the `terminal-scope` marker class (added to exactly
+   19 <section> elements in frontend/index.html, see 06-01-PLAN.md's
+   In-Scope Screen Contract) so out-of-scope screens are provably
+   untouched. Additive only -- no rule above this comment is modified.
+   ============================================================ */
+
+/* Rule 1 — dark grid canvas (D-01). `.hidden` is `display: none !important`
+   and showScreen() (app.js) keeps exactly one <section> un-hidden at a
+   time, so this matches only while an in-scope screen is showing.
+   Graceful degradation: if :has() were unsupported the page would simply
+   stay on the light --color-bg canvas rather than break -- :has() is
+   already load-bearing elsewhere in this file (.list-row:has(.list-row__icon)). */
+html:has(.terminal-scope:not(.hidden)) {
+  background-color: var(--color-terminal-bg);
+  background-image:
+    linear-gradient(var(--color-terminal-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-terminal-grid) 1px, transparent 1px);
+  background-size: var(--space-lg) var(--space-lg);
+  color: var(--color-terminal-text);
+}
+
+/* Rule 2 — mono for the Label role (D-02): field labels, section labels,
+   status text, counters, and small metadata. */
+.terminal-scope :is(
+  .screen__label,
+  .field-label,
+  .char-counter,
+  .status-badge,
+  .list-row__value,
+  .price-input__suffix,
+  .dashboard-hero__label,
+  .dashboard-hero__pill,
+  .dashboard-stat-pill__label,
+  .dashboard-sub-row__date,
+  .month-switcher__label,
+  .setup-checklist__progress
+) {
+  font-family: var(--font-family-mono);
+}
+
+/* Rule 3 — mono for the Display role (D-02): the two hero figures (revenue,
+   subscriber-count) and the price input. .price-input declares
+   `font-family: var(--font-family)` explicitly at specificity (0,1,0); this
+   rule is (0,2,0) and later in the file, so it wins. */
+.terminal-scope :is(
+  .dashboard-hero__figure,
+  .dashboard-stat-pill__value,
+  .price-input
+) {
+  font-family: var(--font-family-mono);
+}
+
+/* Rule 4 — prose stays Inter (D-02, the deliberate half of the two-font
+   split). No rule below applies var(--font-family-mono) to any of these --
+   long Cyrillic prose in mono was explicitly rejected by the user. Do NOT
+   "finish the job" by converting these:
+   .offer-body, .instruction-list li, .about-textarea, .text-input,
+   .checkbox-row label, .cta-button, .secondary-link, .empty-state__heading,
+   .empty-state__body, .success-hero__heading, .trust-copy,
+   .compliance-banner__label, .compliance-banner__body, .list-row__name,
+   .channel-row__title, .preview-card__title, .offer-hero__name,
+   .setup-step__label, .setup-checklist__title, .dashboard-sub-row__name,
+   .status-body, .dashboard-section-empty, .dashboard-hero__greet,
+   .miniapp-bar__title, .miniapp-bar__subtitle */
+
+/* Rule 5 — primary text on dark. */
+.terminal-scope :is(
+  .offer-body,
+  .instruction-list li,
+  .checkbox-row label,
+  .status-body,
+  .about-textarea,
+  .text-input,
+  .price-input,
+  .list-row__name,
+  .channel-row__title,
+  .preview-card__title,
+  .setup-step__label,
+  .setup-checklist__title,
+  .compliance-banner__label,
+  .empty-state__heading,
+  .success-hero__heading,
+  .dashboard-sub-row__name,
+  .month-switcher__label,
+  .offer-hero__name
+) {
+  color: var(--color-terminal-text);
+}
+
+/* Rule 6 — secondary text on dark. */
+.terminal-scope :is(
+  .screen__label,
+  .field-label,
+  .char-counter,
+  .empty-state__body,
+  .compliance-banner__body,
+  .trust-copy,
+  .dashboard-section-empty,
+  .dashboard-sub-row__date,
+  .setup-checklist__progress,
+  .price-input__suffix,
+  .list-row__value,
+  .dashboard-hero__greet
+) {
+  color: var(--color-terminal-text-secondary);
+}
+
+/* Rule 7 — placeholders on dark. opacity: 1 overrides WebKit's own reduced
+   default opacity, which would otherwise drop placeholder text below
+   readable contrast on the #1A1A3E panel background. */
+.terminal-scope :is(.text-input, .about-textarea, .price-input)::placeholder {
+  color: var(--color-terminal-text-secondary);
+  opacity: 1;
+}
+
+/* Rule 8 — navigational blue on dark. The destructive variant must come
+   after (same specificity, source order decides) so it keeps its meaning
+   instead of being overridden by the general navigational-blue rule. */
+.terminal-scope :is(
+  .secondary-link,
+  .add-admin-row,
+  .offer-fulltext-link,
+  .link-row__value,
+  .month-switcher__nav
+) {
+  color: var(--color-terminal-chevron);
+}
+
+.terminal-scope .secondary-link--destructive {
+  color: var(--color-terminal-tag-destructive);
+}
+
+/* Rule 9 — press feedback and selection on dark. The base rules
+   (.channel-row:active/.list-row:active { background: rgba(0,0,0,0.04) },
+   .channel-row--selected { background: rgba(0,122,255,0.06) }) are
+   invisible on a dark panel -- a neutral white tint replaces them here,
+   not the reserved green accent. */
+.terminal-scope :is(.channel-row, .list-row):active {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.terminal-scope .channel-row--selected {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Rule 10 — mono width guard. JetBrains Mono's fixed advance is roughly
+   5-10% wider per character than Inter at the same size, Cyrillic worst
+   case. .dashboard-hero__pill carries white-space: nowrap and flex: none
+   inside .dashboard-hero__label-row, so a wider pill can push the sibling
+   label out of the row -- the label yields instead. */
+.terminal-scope .dashboard-hero__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Rule 11 — offer screen with a custom background photo.
+   #offer-section.offer-section--has-bg sets a full-bleed photo with a
+   ::before scrim and min-height: 100vh. The terminal grid is intentionally
+   hidden behind that photo when a blogger has uploaded one -- no change
+   needed, the existing scrim already guarantees legibility for the dark
+   panels that land on top in plan 06-02. */
