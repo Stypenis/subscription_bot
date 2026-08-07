@@ -45,19 +45,19 @@ expected: Tapping into the About textarea, ИНН field, or price field on in-sc
 result: [pending]
 
 ### 8. On-device build-marker confirmation after deploy
-expected: After deploying, fully closing and reopening the Mini App on a real device shows build marker 20260807b in the bottom-left (not a stale cached id).
+expected: After deploying, fully closing and reopening the Mini App on a real device shows build marker 20260807c in the bottom-left (not a stale cached id).
 result: [pending]
 
-### 9. Fast first paint after tapping into the Mini App (no black-screen stall)
-expected: Opening the Mini App (fresh, or via a blogger's own bot) shows the app's own content within a normal loading time — no extended black screen showing only Telegram's native "Portal"/bot-name header and the bottom-left build marker with nothing else. Live-tested after the 20260807b font-loading fix (moved Google Fonts from a render-blocking CSS @import to preconnected &lt;link&gt; tags in index.html — see commit 1786c45).
+### 9. Fast, smooth first paint after tapping into the Mini App (no black void, no empty-then-pop-in)
+expected: Opening the Mini App (fresh, or via a blogger's own bot) shows a blinking dark-terminal loading cursor immediately, then the real screen replaces it once initApp()'s API call resolves — no extended black void showing only Telegram's native "Portal"/bot-name header (fixed in commit 1786c45, font-loading), and no jarring "nothing, then everything pops in at once" jump (fixed in commit 61dcd1c, loading cursor). Live build to check: 20260807c.
 result: [pending]
 
 ## Summary
 
-total: 8
+total: 9
 passed: 0
 issues: 0
-pending: 8
+pending: 9
 skipped: 0
 blocked: 0
 
