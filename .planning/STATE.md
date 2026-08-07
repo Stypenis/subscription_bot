@@ -4,9 +4,9 @@ milestone: v1.0
 milestone_name: milestone
 current_phase: 05
 current_phase_name: white-label-per-blogger-bots
-status: verifying
-stopped_at: Phase 6 context gathered
-last_updated: "2026-08-07T01:15:45.526Z"
+status: executing
+stopped_at: Phase 06 UI-SPEC approved
+last_updated: "2026-08-07T04:51:06.453Z"
 last_activity: 2026-08-04
 last_activity_desc: "Completed quick task 260804-psh: fixed bot-setup onboarding "waiting for token" flow (see Quick Tasks Completed table below for full detail). Deployed and confirmed live (build marker 20260804a); live Telegram verification still pending from the user."
 progress:
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-07-10)
 
 Phase: 05 (white-label-per-blogger-bots) — EXECUTING
 Plan: 9 of 9 (05-09 complete)
-Status: Phase complete — ready for verification
+Status: Ready to execute
 Last activity: 2026-08-04 - Completed quick task 260804-psh: fixed bot-setup onboarding "waiting for token" flow (see Quick Tasks Completed table below for full detail). Deployed and confirmed live (build marker 20260804a); live Telegram verification still pending from the user.
 
 Earlier, 2026-08-03 - Completed quick task 260803-q9p: fixed a header flash on every Mini App open (both Portal and a blogger's white-label bot like Plata) — `frontend/index.html` hardcoded the own-bot wizard title "Свой бот" / "Шаг 1 из 7" as static markup, painted before `initApp()`'s API round trip resolves the real screen. Emptied the header text nodes and hid the back button by default (both are unconditionally written by `showScreen()` on the first real screen, so no behavior changed), added a neutral `<title>`, bumped build id to `20260803i`. 7 new regression tests lock this (RED→GREEN), 287/287 full suite passes. Deployed to Railway same day, build id confirmed live via curl. **User's live Telegram check (2026-08-04): "вроде работает" — a tentative, not fully certain confirmation** that the flash is gone on both bots; no specific counter-example reported, but wasn't asked to walk through the full human-check list (build marker visible, cold open on both bots, onboarding step 1/7, Settings re-entry) item by item, so treat as provisionally resolved rather than exhaustively verified.
@@ -293,12 +293,12 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-07T01:15:45.518Z
-Stopped at: Phase 6 context gathered
+Last session: 2026-08-07T01:36:19.759Z
+Stopped at: Phase 06 UI-SPEC approved
 
 1. Try to reproduce again first — note exact trigger, check if still happening
 2. If yes, check cloudflared's own log during a hang (not checked yet this session)
 3. If still unclear, stop debugging the tunnel and do a real Railway deploy instead — removes the tunnel as a variable entirely, and Phase 2 UAT test 5 needs one anyway
 4. Once resolved (or deployed to Railway): finish 04-UAT.md's 3 remaining live tests (dashboard/support/billing)
 
-Resume file: .planning/phases/06-mini-app/06-CONTEXT.md
+Resume file: .planning/phases/06-mini-app/06-UI-SPEC.md
