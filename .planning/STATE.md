@@ -2,18 +2,18 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 05
-current_phase_name: white-label-per-blogger-bots
+current_phase: 06
+current_phase_name: mini-app
 status: executing
-stopped_at: Phase 06 UI-SPEC approved
-last_updated: "2026-08-07T04:51:06.453Z"
-last_activity: 2026-08-04
-last_activity_desc: "Completed quick task 260804-psh: fixed bot-setup onboarding "waiting for token" flow (see Quick Tasks Completed table below for full detail). Deployed and confirmed live (build marker 20260804a); live Telegram verification still pending from the user."
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-08-07T05:16:29.824Z"
+last_activity: 2026-08-07
+last_activity_desc: Phase 06 execution started
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 28
-  completed_plans: 28
+  total_plans: 31
+  completed_plans: 29
   percent: 83
 ---
 
@@ -24,14 +24,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-10)
 
 **Core value:** Подписчик платит — мгновенно получает доступ к закрытому каналу блогера; перестаёт платить или отменяет — доступ автоматически закрывается.
-**Current focus:** Phase 05 — white-label-per-blogger-bots
+**Current focus:** Phase 06 — mini-app
 
 ## Current Position
 
-Phase: 05 (white-label-per-blogger-bots) — EXECUTING
-Plan: 9 of 9 (05-09 complete)
+Phase: 06 (mini-app) — EXECUTING
+Plan: 2 of 3
 Status: Ready to execute
-Last activity: 2026-08-04 - Completed quick task 260804-psh: fixed bot-setup onboarding "waiting for token" flow (see Quick Tasks Completed table below for full detail). Deployed and confirmed live (build marker 20260804a); live Telegram verification still pending from the user.
+Last activity: 2026-08-07 — Phase 06 execution started
 
 Earlier, 2026-08-03 - Completed quick task 260803-q9p: fixed a header flash on every Mini App open (both Portal and a blogger's white-label bot like Plata) — `frontend/index.html` hardcoded the own-bot wizard title "Свой бот" / "Шаг 1 из 7" as static markup, painted before `initApp()`'s API round trip resolves the real screen. Emptied the header text nodes and hid the back button by default (both are unconditionally written by `showScreen()` on the first real screen, so no behavior changed), added a neutral `<title>`, bumped build id to `20260803i`. 7 new regression tests lock this (RED→GREEN), 287/287 full suite passes. Deployed to Railway same day, build id confirmed live via curl. **User's live Telegram check (2026-08-04): "вроде работает" — a tentative, not fully certain confirmation** that the flash is gone on both bots; no specific counter-example reported, but wasn't asked to walk through the full human-check list (build marker visible, cold open on both bots, onboarding step 1/7, Settings re-entry) item by item, so treat as provisionally resolved rather than exhaustively verified.
 
@@ -134,6 +134,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 260802-42z P01 | 3min | 2 tasks | 4 files |
 | Phase 05 P08 | 20min | 2 tasks | 4 files |
 | Phase 05 P09 | 20min | 1 tasks | 2 files |
+| Phase 06 P01 | 25min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -171,6 +172,8 @@ Recent decisions affecting current work:
 - [Phase 05-08]: resolve_page_bot_username is the single source both get_settings and publish call for page_url's bot username -- active-row-with-null-username falls back to platform bot alongside no-bot/pending/revoked
 - [Phase 05-08]: CHAT_ADMIN_REQUIRED investigation confirmed sweep revoke sites already resolve the blogger's own bot correctly (downstream symptom of the page_url gap, not a bug); found a separate unfixed bug in app/api/subscriber.py's get_invite_link (hardcodes platform bot instead of resolving blogger_bot_service.get_blogger_bot), flagged for its own follow-up plan
 - [Phase 05-09]: get_invite_link now resolves the blogger's own bot via blogger_bot_service.get_blogger_bot before minting (D-02/D-10), closing the fourth and final platform-bot-hardcoding gap found by 05-08's investigation; unresolvable bot raises HTTPException 503 "Blogger bot unavailable" -- a single-request, no-fallthrough shape distinct from the sweep skip-and-continue (05-04) and status-poll bool-fallback (05-08) patterns, chosen because there is no "next blogger" to fall through to and no safe default to return
+- [Phase 06]: terminal-scope marker class chosen over a repeated 19-id :is() list for selector-level dark-reskin scoping (06-01)
+- [Phase 06]: Terminal chevron token (hex #0A84FF) added as a dedicated fixed color, since the header back chevron cannot use the reserved green accent or the runtime-synced accent token (06-01)
 
 ### Roadmap Evolution
 
@@ -293,12 +296,12 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-07T01:36:19.759Z
-Stopped at: Phase 06 UI-SPEC approved
+Last session: 2026-08-07T05:16:29.817Z
+Stopped at: Completed 06-01-PLAN.md
 
 1. Try to reproduce again first — note exact trigger, check if still happening
 2. If yes, check cloudflared's own log during a hang (not checked yet this session)
 3. If still unclear, stop debugging the tunnel and do a real Railway deploy instead — removes the tunnel as a variable entirely, and Phase 2 UAT test 5 needs one anyway
 4. Once resolved (or deployed to Railway): finish 04-UAT.md's 3 remaining live tests (dashboard/support/billing)
 
-Resume file: .planning/phases/06-mini-app/06-UI-SPEC.md
+Resume file: None
