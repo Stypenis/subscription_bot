@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramUnauthorizedError
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandObject, CommandStart
 from aiogram.filters.callback_data import CallbackData
 from aiogram.filters.chat_member_updated import (
     ADMINISTRATOR,
@@ -44,6 +44,7 @@ from app.config import settings
 from app.db.models import Blogger, BloggerBot, ChannelLink, PlatformInvoice, Subscriber, Subscription
 from app.db.session import async_session_maker
 from app.services import (
+    acquisition_service,
     billing_service,
     channel_access,
     channel_service,
@@ -152,7 +153,36 @@ def _blogger_welcome_text(blogger: Blogger) -> str:
 
 
 @start_router.message(CommandStart())
-async def on_start(message: Message, webhook_blogger_id: int | None = None) -> None:
+async def on_start(
+    message: Message,
+    command: CommandObject | None = None,
+    webhook_blogger_id: int | None = None,
+) -> None:
+    # Quick task 260810-mmy (D-mmy-07): gated on `webhook_blogger_id is None`,
+    # NOT on `blogger is None` below -- these differ in exactly one case, a
+    # deleted blogger behind a still-live white-label bot (see the warning
+    # log a few lines down), which falls through to the platform greeting.
+    # That traffic is still a blogger's own bot, and its /start payload
+    # carries that blogger's semantics, not Portal's -- so acquisition
+    # recording must never run for it. This makes non-interference with the
+    # white-label branch structural, not incidental. This reads the bot
+    # /start payload (aiogram's CommandObject) -- a different transport and
+    # value space from the Mini App initData start_param slug that
+    # blogger_service.resolve_own_blogger handles; this plan touches nothing
+    # there. Wrapped so analytics can never stop a user from getting their
+    # greeting.
+    if webhook_blogger_id is None and command is not None and message.from_user is not None:
+        try:
+            async with async_session_maker() as session:
+                await acquisition_service.record_touch(
+                    session, message.from_user.id, command.args
+                )
+        except Exception:
+            logger.warning(
+                "on_start: acquisition_service.record_touch failed, continuing",
+                exc_info=True,
+            )
+
     blogger: Blogger | None = None
     if webhook_blogger_id is not None:
         async with async_session_maker() as session:

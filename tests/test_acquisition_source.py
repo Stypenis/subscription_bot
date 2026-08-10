@@ -19,15 +19,21 @@ Covers, in order matching the plan's three tasks:
    unperturbed.
 """
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
+from aiogram.filters import CommandObject
+from aiogram.types import BufferedInputFile, InlineKeyboardMarkup
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import text
+from sqlalchemy import select, text
 
-from app.db.session import engine
+from app.bot import handlers
+from app.db.models import AcquisitionTouch
+from app.db.session import async_session_maker, engine
+from app.services import acquisition_service, blogger_service
 
 NEW_REVISION = "b9d3dc8ae09f"
 
@@ -103,3 +109,117 @@ async def test_acquisition_migration_round_trips_against_real_postgres():
     async with engine.begin() as conn:
         assert await _column_exists(conn) is True
         assert await _table_exists(conn) is True
+
+
+# --- Task 2: normalize_source / record_touch / on_start recording -----------
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("instagram_bio", "instagram_bio"),
+        (None, None),
+        ("", None),
+        ("  ", None),
+        ("has space", None),
+        ("привет", None),
+        ("x" * 65, None),
+    ],
+)
+def test_normalize_source(raw, expected):
+    assert acquisition_service.normalize_source(raw) == expected
+
+
+async def _touch_source(telegram_user_id: int) -> str | None:
+    async with async_session_maker() as session:
+        result = await session.execute(
+            select(AcquisitionTouch).where(
+                AcquisitionTouch.telegram_user_id == telegram_user_id
+            )
+        )
+        row = result.scalar_one_or_none()
+        return row.source if row is not None else None
+
+
+@pytest.mark.asyncio
+async def test_on_start_records_first_touch_and_greeting_is_unchanged(monkeypatch):
+    monkeypatch.setattr(handlers.settings, "public_base_url", "https://example.com")
+    message = AsyncMock()
+    message.from_user.id = 970000001
+    command = CommandObject(command="start", args="instagram_bio", prefix="/")
+
+    await handlers.on_start(message, command=command)
+
+    assert await _touch_source(970000001) == "instagram_bio"
+
+    message.answer_photo.assert_awaited_once()
+    _, kwargs = message.answer_photo.call_args
+    assert isinstance(kwargs.get("photo"), BufferedInputFile)
+    assert kwargs.get("caption") == handlers._WELCOME_TEXT
+    reply_markup = kwargs.get("reply_markup")
+    assert isinstance(reply_markup, InlineKeyboardMarkup)
+    button = reply_markup.inline_keyboard[0][0]
+    assert button.web_app is not None
+    assert button.web_app.url == "https://example.com"
+
+
+@pytest.mark.asyncio
+async def test_on_start_second_start_keeps_first_touch(monkeypatch):
+    monkeypatch.setattr(handlers.settings, "public_base_url", "https://example.com")
+    message = AsyncMock()
+    message.from_user.id = 970000002
+
+    await handlers.on_start(
+        message, command=CommandObject(command="start", args="instagram_bio", prefix="/")
+    )
+    await handlers.on_start(
+        message, command=CommandObject(command="start", args="telegram_ads", prefix="/")
+    )
+
+    assert await _touch_source(970000002) == "instagram_bio"
+
+
+@pytest.mark.asyncio
+async def test_on_start_no_command_writes_no_row(monkeypatch):
+    monkeypatch.setattr(handlers.settings, "public_base_url", "https://example.com")
+    message = AsyncMock()
+    message.from_user.id = 970000003
+
+    await handlers.on_start(message)
+
+    assert await _touch_source(970000003) is None
+
+
+@pytest.mark.asyncio
+async def test_on_start_args_none_writes_no_row(monkeypatch):
+    monkeypatch.setattr(handlers.settings, "public_base_url", "https://example.com")
+    message = AsyncMock()
+    message.from_user.id = 970000004
+
+    await handlers.on_start(
+        message, command=CommandObject(command="start", args=None, prefix="/")
+    )
+
+    assert await _touch_source(970000004) is None
+
+
+@pytest.mark.asyncio
+async def test_on_start_white_label_traffic_writes_no_row(monkeypatch):
+    monkeypatch.setattr(handlers.settings, "public_base_url", "https://example.com")
+    async with async_session_maker() as session:
+        blogger = await blogger_service.get_or_create_blogger(session, 970000005)
+        blogger.channel_title = "Канал блогера"
+        session.add(blogger)
+        await session.commit()
+        blogger_id = blogger.id
+
+    message = AsyncMock()
+    message.from_user.id = 970000006  # a different Telegram user -- a subscriber DMing the blogger's own bot
+
+    await handlers.on_start(
+        message,
+        command=CommandObject(command="start", args="instagram_bio", prefix="/"),
+        webhook_blogger_id=blogger_id,
+    )
+
+    assert await _touch_source(970000006) is None
