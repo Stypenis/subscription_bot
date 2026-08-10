@@ -92,6 +92,18 @@ class Blogger(Base):
     # once consumed.
     bot_setup_wait_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
+    # Quick task 260810-mmy: the raw Portal /start deep-link payload
+    # (t.me/<PortalBot>?start=<label>) that first brought this Telegram user
+    # to the bot, recorded once at row-creation time via
+    # acquisition_service.consume_touch and never updated afterwards.
+    # Nullable because every blogger created before this feature shipped has
+    # no such value -- absent means unknown, not "direct" -- and because a
+    # blogger created with no deep-link payload (e.g. opened via Menu
+    # Button) legitimately has none. Width 64 mirrors Telegram's own
+    # deep-link payload bound (see acquisition_service._SOURCE_RE), so this
+    # column can never hold a value the validator would reject.
+    acquisition_source: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
     __table_args__ = (UniqueConstraint("telegram_user_id", name="uq_bloggers_telegram_user_id"),)
 
 
@@ -510,4 +522,44 @@ class BloggerSupportMessage(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class AcquisitionTouch(Base):
+    """Quick task 260810-mmy: a short-lived staging row for a Telegram user
+    who has tapped a tagged Portal deep link (t.me/<PortalBot>?start=<label>)
+    but has no Blogger row yet at that moment (app/bot/handlers.py::on_start,
+    platform-bot branch only -- never written for white-label-bot traffic).
+
+    Consumed and deleted the instant that same Telegram user's Blogger row is
+    actually created (app/services/blogger_service.py::get_or_create_blogger,
+    via acquisition_service.consume_touch) -- its value is transferred
+    verbatim into Blogger.acquisition_source at that point and this row is
+    gone. Rows for a user who never becomes a blogger are simply left in
+    place (no TTL/cleanup job is in scope for this quick task).
+
+    The UniqueConstraint on telegram_user_id is what implements
+    first-touch-wins (D-mmy-03): a repeat /start with a different payload
+    hits on_conflict_do_nothing and the original recorded source survives.
+
+    This is a Postgres table, not process memory (D-mmy-02): the window
+    between a deep-link tap and the user's first Mini App open is unbounded
+    (they may return days later), and the Railway web process restarts on
+    every deploy -- an in-process dict would silently lose exactly the
+    attribution this feature exists to capture.
+    """
+
+    __tablename__ = "acquisition_touches"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    source: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "telegram_user_id", name="uq_acquisition_touches_telegram_user_id"
+        ),
     )
