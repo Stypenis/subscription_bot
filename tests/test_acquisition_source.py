@@ -223,3 +223,124 @@ async def test_on_start_white_label_traffic_writes_no_row(monkeypatch):
     )
 
     assert await _touch_source(970000006) is None
+
+
+# --- Task 3: transfer into Blogger.acquisition_source + non-interference ----
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_blogger_claims_parked_touch_on_first_creation():
+    telegram_user_id = 970000010
+    async with async_session_maker() as session:
+        await acquisition_service.record_touch(session, telegram_user_id, "instagram_bio")
+
+    async with async_session_maker() as session:
+        blogger = await blogger_service.get_or_create_blogger(session, telegram_user_id)
+
+    assert blogger.acquisition_source == "instagram_bio"
+    assert await _touch_source(telegram_user_id) is None
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_blogger_second_call_is_idempotent_and_no_error():
+    telegram_user_id = 970000011
+    async with async_session_maker() as session:
+        await acquisition_service.record_touch(session, telegram_user_id, "instagram_bio")
+
+    async with async_session_maker() as session:
+        first = await blogger_service.get_or_create_blogger(session, telegram_user_id)
+    assert first.acquisition_source == "instagram_bio"
+
+    async with async_session_maker() as session:
+        second = await blogger_service.get_or_create_blogger(session, telegram_user_id)
+
+    assert second.id == first.id
+    assert second.acquisition_source == "instagram_bio"
+
+
+@pytest.mark.asyncio
+async def test_existing_blogger_never_retro_attributed():
+    telegram_user_id = 970000012
+    async with async_session_maker() as session:
+        blogger = await blogger_service.get_or_create_blogger(session, telegram_user_id)
+        assert blogger.acquisition_source is None
+
+    async with async_session_maker() as session:
+        await acquisition_service.record_touch(session, telegram_user_id, "instagram_bio")
+
+    async with async_session_maker() as session:
+        blogger = await blogger_service.get_or_create_blogger(session, telegram_user_id)
+
+    assert blogger.acquisition_source is None
+    assert await _touch_source(telegram_user_id) == "instagram_bio"
+
+
+@pytest.mark.asyncio
+async def test_get_or_create_blogger_with_no_touch_row_leaves_source_none():
+    telegram_user_id = 970000013
+
+    async with async_session_maker() as session:
+        blogger = await blogger_service.get_or_create_blogger(session, telegram_user_id)
+
+    assert blogger.acquisition_source is None
+
+
+# Non-interference contract (T-mmy-03): these three regression cases prove
+# resolve_own_blogger's slug authorization boundary -- a DIFFERENT transport
+# (Mini App initData start_param) and value space (a secrets.token_urlsafe(9)
+# slug) from this quick task's bot /start payload -- is completely unchanged
+# by this plan, even in the presence of a parked acquisition touch row for
+# the same Telegram user.
+
+
+@pytest.mark.asyncio
+async def test_resolve_own_blogger_slug_lookup_unaffected_by_touch_row():
+    owner_id = 970000020
+    async with async_session_maker() as session:
+        await acquisition_service.record_touch(session, owner_id, "instagram_bio")
+        blogger = await blogger_service.get_or_create_blogger(session, owner_id)
+        page_url, slug = await blogger_service.publish(
+            session,
+            blogger,
+            chat_id=970000020123,
+            inn=None,
+            attested=False,
+            payment_link=None,
+        )
+
+    async with async_session_maker() as session:
+        resolved = await blogger_service.resolve_own_blogger(session, owner_id, slug)
+
+    assert resolved.id == blogger.id
+
+
+@pytest.mark.asyncio
+async def test_resolve_own_blogger_raises_no_such_blogger_for_unknown_slug():
+    owner_id = 970000021
+    async with async_session_maker() as session:
+        await acquisition_service.record_touch(session, owner_id, "instagram_bio")
+
+    async with async_session_maker() as session:
+        with pytest.raises(blogger_service.NoSuchBloggerError):
+            await blogger_service.resolve_own_blogger(session, owner_id, "no-such-slug")
+
+
+@pytest.mark.asyncio
+async def test_resolve_own_blogger_raises_not_owner_for_mismatched_user():
+    owner_id = 970000022
+    other_id = 970000023
+    async with async_session_maker() as session:
+        await acquisition_service.record_touch(session, owner_id, "instagram_bio")
+        blogger = await blogger_service.get_or_create_blogger(session, owner_id)
+        _, slug = await blogger_service.publish(
+            session,
+            blogger,
+            chat_id=970000021456,
+            inn=None,
+            attested=False,
+            payment_link=None,
+        )
+
+    async with async_session_maker() as session:
+        with pytest.raises(blogger_service.NotBloggerOwnerError):
+            await blogger_service.resolve_own_blogger(session, other_id, slug)

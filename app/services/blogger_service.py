@@ -10,6 +10,7 @@ publish() (Plan 03) implements RESEARCH.md Pattern 3 (slug/deep-link
 generation) and Pitfall 2 (DB-level channel-claim uniqueness).
 """
 import base64
+import logging
 import secrets
 
 from aiogram import Bot
@@ -19,7 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.models import Blogger, ChannelLink
+from app.services import acquisition_service
 from app.services import blogger_bot as blogger_bot_service
+
+logger = logging.getLogger(__name__)
 
 INN_VALID_LENGTHS = (10, 12)
 
@@ -122,18 +126,50 @@ def normalize_payment_link(link: str | None) -> str | None:
 
 
 async def get_or_create_blogger(session: AsyncSession, telegram_user_id: int) -> Blogger:
-    """Idempotently ensure a Blogger row exists for this authenticated user."""
-    await session.execute(
+    """Idempotently ensure a Blogger row exists for this authenticated user.
+
+    Quick task 260810-mmy (D-mmy-05/D-mmy-06): first-ever creation also
+    claims any parked acquisition touch (app/services/acquisition_service.py)
+    for this Telegram user into the new row's `acquisition_source`. This is
+    creation-only, so an already-existing blogger's source is immutable --
+    it is never retro-attributed or overwritten by a later touch. The
+    parked touch row is deleted the instant it is transferred.
+    """
+    # `.returning(Blogger.id)` chained onto the existing conflict-tolerant
+    # insert: under Postgres, on_conflict_do_nothing returns no row when the
+    # row already existed, so a non-None `created_id` is a precise,
+    # race-free "this call is what created the row" signal -- a timestamp
+    # comparison or a pre-read select would be both racy (a concurrent
+    # request could create the row between the read and the insert) and an
+    # extra round trip.
+    result = await session.execute(
         insert(Blogger)
         .values(telegram_user_id=telegram_user_id)
         .on_conflict_do_nothing(constraint="uq_bloggers_telegram_user_id")
+        .returning(Blogger.id)
     )
+    created_id = result.scalar_one_or_none()
     await session.commit()
 
     result = await session.execute(
         select(Blogger).where(Blogger.telegram_user_id == telegram_user_id)
     )
-    return result.scalar_one()
+    blogger = result.scalar_one()
+
+    if created_id is not None:
+        source = await acquisition_service.consume_touch(session, telegram_user_id)
+        if source is not None:
+            blogger.acquisition_source = source
+            session.add(blogger)
+            await session.commit()
+            await session.refresh(blogger)
+            logger.info(
+                "get_or_create_blogger: attributed acquisition_source=%s to blogger_id=%s",
+                source,
+                blogger.id,
+            )
+
+    return blogger
 
 
 async def resolve_own_blogger(
